@@ -34,14 +34,23 @@ def _kokoro():
     return _pipeline
 
 
-def synth(text: str, voice: str, speed: float) -> tuple[np.ndarray, list[tuple[str, float, float]]]:
-    """Return audio and token timings (absolute seconds)."""
-    key = hashlib.sha256(f"kokoro-82M|{voice}|{speed}|{text}".encode()).hexdigest()[:24]
+def synth(text: str, voice: str, speed: float, engine_cfg: dict | None = None) -> tuple[np.ndarray, list[tuple[str, float, float]]]:
+    """Return audio and token timings (absolute seconds). `engine_cfg` (config voice block) selects a non-Kokoro engine."""
+    eng = (engine_cfg or {}).get("engine", "kokoro")
+    ident = f"kokoro-82M|{voice}|{speed}" if eng == "kokoro" else json.dumps(engine_cfg, sort_keys=True)
+    key = hashlib.sha256(f"{ident}|{text}".encode()).hexdigest()[:24]
     CACHE.mkdir(parents=True, exist_ok=True)
     wav, js = CACHE / f"{key}.wav", CACHE / f"{key}.json"
     if wav.exists() and js.exists():
         audio, _ = sf.read(wav, dtype="float32")
         return audio, [tuple(t) for t in json.loads(js.read_text())]
+    if eng != "kokoro":
+        from .voices import synth as expressive
+
+        audio, tokens = expressive(text, engine_cfg)
+        sf.write(wav, audio, SR)
+        js.write_text(json.dumps(tokens))
+        return audio, tokens
     pipe = _kokoro()
     chunks, tokens, offset = [], [], 0.0
     for r in pipe(text, voice=voice, speed=speed, split_pattern=r"\n+"):
@@ -59,15 +68,18 @@ def synth(text: str, voice: str, speed: float) -> tuple[np.ndarray, list[tuple[s
 
 def narrate_episode(ep: Episode, ep_dir: Path, out: Path) -> dict:
     pol = load_policy()
-    voice = ep.voice or pol["voice"]["default_voice"]
-    speed = ep.speed or pol["voice"]["speed"]
+    vcfg = dict(pol["voice"])
+    if ep.voice_engine:
+        vcfg.update(ep.voice_engine)
+    voice = ep.voice or vcfg.get("default_voice", "bf_emma")
+    speed = ep.speed or vcfg.get("speed", 1.0)
     (out / "narration").mkdir(parents=True, exist_ok=True)
     fps = ep.fps
     scenes, frame, t_start = [], 0, time.time()
     for sc in ep.scenes:
         words, cue_idx = split_display(sc.narration, ep.pronunciations)
         if words:
-            audio, tokens = synth(spoken_text(words), voice, speed)
+            audio, tokens = synth(spoken_text(words), voice, speed, vcfg)
             dur = len(audio) / SR
             align(words, tokens) if tokens else proportional(words, dur)
         else:
@@ -96,7 +108,8 @@ def narrate_episode(ep: Episode, ep_dir: Path, out: Path) -> dict:
         "episode": ep.id, "composition": ep.composition, "kind": ep.kind,
         "fps": fps, "width": ep.width, "height": ep.height,
         "frames": frame, "seconds": round(frame / fps, 3),
-        "voice": voice, "speed": speed, "engine": "kokoro-82M",
+        "voice": voice if vcfg.get("engine", "kokoro") == "kokoro" else vcfg, "speed": speed,
+        "engine": "kokoro-82M" if vcfg.get("engine", "kokoro") == "kokoro" else vcfg["engine"],
         "narration_wall_seconds": round(time.time() - t_start, 1),
         "music": ep.music, "scenes": scenes,
     }

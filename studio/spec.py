@@ -60,6 +60,7 @@ class Episode(BaseModel):
     height: int = 1080
     fps: int = 30
     voice: Optional[str] = None
+    voice_engine: Optional[dict] = None              # overrides config voice block (engine, design, ...)
     speed: float = 1.0
     music: dict = {"mood": "curious", "seed": 1, "level_db": -24}
     pronunciations: dict[str, str] = {}               # display word -> spoken respelling

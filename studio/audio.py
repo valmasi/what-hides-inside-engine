@@ -145,6 +145,31 @@ def _resample(x: np.ndarray, sr_in: int) -> np.ndarray:
     return np.interp(np.linspace(0, len(x) - 1, n_out), np.arange(len(x)), x).astype("float32")
 
 
+MUSIC_DIR = Path(__file__).resolve().parents[1] / "assets" / "music"
+
+
+def library_bed(seconds: float, track: str, xfade: float = 2.0) -> np.ndarray:
+    """An approved library track (assets/music/<track>.mp3, generated in the lab with ACE-Step 1.5, MIT), looped with
+    equal-power crossfades to the episode length, 0.4 s fade-in and 2.5 s fade-out."""
+    src = MUSIC_DIR / f"{track}.mp3"
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(src), "-f", "f32le", "-ac", "2", "-ar", str(SR), "-"],
+                         check=True, capture_output=True).stdout
+    a = np.frombuffer(raw, "float32").reshape(-1, 2).copy()
+    n, x = int(seconds * SR) + SR, int(xfade * SR)
+    out = a.copy()
+    while len(out) < n:
+        k = np.linspace(0, np.pi / 2, x)[:, None]
+        tail, head = out[-x:] * np.cos(k), a[:x] * np.sin(k)
+        out = np.concatenate([out[:-x], tail + head, a[x:]])
+    out = out[:n]
+    fi, fo = int(0.4 * SR), int(2.5 * SR)
+    out[:fi] *= np.linspace(0, 1, fi)[:, None]
+    end = int(seconds * SR)
+    out[max(0, end - fo):end] *= np.linspace(1, 0, min(fo, end))[:, None]
+    out[end:] = 0
+    return out[: int(seconds * SR)].astype("float32")
+
+
 def build_stems(build: Path) -> dict:
     tl = json.loads((build / "timeline.json").read_text())
     fps, total = tl["fps"], tl["seconds"]
@@ -168,7 +193,7 @@ def build_stems(build: Path) -> dict:
             elif cue == "start":
                 _place(fx, sfx(kind), start, 0.5)
     m = tl.get("music") or {}
-    bed = music_bed(total, m.get("mood", "curious"), int(m.get("seed", 1)))
+    bed = library_bed(total, m["track"]) if m.get("track") else music_bed(total, m.get("mood", "curious"), int(m.get("seed", 1)))
     sf.write(build / "stem_voice.wav", voice[: int(total * SR)], SR)
     sf.write(build / "stem_fx.wav", fx[: int(total * SR)], SR)
     sf.write(build / "stem_music.wav", bed, SR)
