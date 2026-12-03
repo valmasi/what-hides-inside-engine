@@ -15,5 +15,6 @@ runs:
     - shell: bash
       run: |
         for d in episodes config records research; do [ -e "private/$d" ] && ln -sfn "private/$d" "$d"; done
+        mkdir -p assets && [ -e private/assets/register.yml ] && ln -sfn ../private/assets/register.yml assets/register.yml
         git -C private config user.name "studio-bot"
         git -C private config user.email "actions@users.noreply.github.com"

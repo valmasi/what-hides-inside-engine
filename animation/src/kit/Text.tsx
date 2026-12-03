@@ -66,7 +66,7 @@ export const Chip: React.FC<{ text: string; at?: number; bg?: string; color?: st
   const p = spring({ frame: f - at, fps, config: { damping: 12, stiffness: 180 } });
   return (
     <div style={{ display: "inline-flex", alignItems: "center", gap: size * 0.3, padding: `${size * 0.32}px ${size * 0.6}px`, background: bg,
-      borderRadius: size, fontFamily: display, fontWeight: 800, fontSize: size, color, boxShadow: "0 12px 30px rgba(0,0,0,0.25)",
+      borderRadius: size, fontFamily: display, fontWeight: 800, fontSize: size, color, whiteSpace: "nowrap", boxShadow: "0 12px 30px rgba(0,0,0,0.25)",
       transform: `scale(${p})`, opacity: Math.min(1, p * 2) }}>
       {icon}
       {text}
@@ -99,8 +99,8 @@ export const Captions: React.FC<{ y: number; size?: number }> = ({ y, size = 82 
         const said = t >= w.s - 0.03;
         return (
           <span key={i} style={{ fontFamily: display, fontWeight: 900, fontSize: size, color: on ? YELLOW : said ? "#fff" : "rgba(255,255,255,0.85)",
-            textShadow: outline(5), marginRight: "0.24em", display: "inline-block", textTransform: "uppercase",
-            transform: `scale(${on ? 1.12 : 1}) translateY(${on ? -6 : 0}px)` }}>
+            textShadow: outline(5), margin: "0 0.21em", display: "inline-block", textTransform: "uppercase",
+            transform: `scale(${on ? 1.07 : 1}) translateY(${on ? -6 : 0}px)`, transformOrigin: "50% 60%" }}>
             {w.w.replace(/[“”"]/g, "")}
           </span>
         );

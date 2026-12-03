@@ -40,7 +40,7 @@ const Hook: React.FC = () => {
       <Camera shakeAt={[hit]} push={[0, 120, 1.0, 1.08]}>
         <Terminal x={540} y={1180} lit={f > hit + 4} screen={f > hit + 4 ? "OK" : "TAP"} />
         <Rings x={540} y={1060} at={hit} max={520} color="#9ff7ff" />
-        <Card3D width={W} height={H} pose={{ rx: -0.5 + 0.35 * p + bounce, ry: -2.6 * (1 - p) + 0.25, rz: 0.4 * (1 - p), y: 3.2 - 3.0 * p, z: 1.2 - 0.6 * p, scale: 1.05 }} />
+        <Card3D width={W} height={H} pose={{ rx: -0.5 + 0.35 * p + bounce, ry: -2.6 * (1 - p) + 0.25, rz: 0.4 * (1 - p), y: 3.2 - 2.9 * p, z: 1.2 - 0.6 * p, scale: 0.56 }} />
         <SpeedLines x={540} y={1000} at={hit} />
         <div style={{ position: "absolute", left: 0, right: 0, top: 820, textAlign: "center" }}>
           <Stamp text="BEEP!" at={hit + 2} bg="#00c271" size={130} rotate={-6} />
@@ -85,12 +85,12 @@ const Field: React.FC<{ dur: number }> = ({ dur }) => {
     <AbsoluteFill>
       <Backdrop pal="night" seed={3} />
       <Camera push={[0, dur, 1.0, 1.1]}>
-        <Terminal x={540} y={1420} scale={0.8} />
-        <Rings x={540} y={1260} at={0} max={700} every={14} color="#7df9ff" width={12} />
-        <Flow d="M 540 1240 C 520 1100, 560 980, 540 860" at={22} n={10} color="#ffe35a" size={22} w={W} h={H} />
-        <Card3D width={W} height={H} pose={{ rx: -0.25 + 0.08 * Math.sin(f / 25), ry: 0.35 * Math.sin(f / 40), y: 0.9, scale: 1.15 }} xray={xray} glow={glow} colors={["#3d5afe", "#00c2ff"]} />
-        <Pop at={70} style={{ position: "absolute", left: 640, top: 470 }}><Fluent name="High voltage" size={210} glow="#ffe35a" /></Pop>
-        <div style={{ position: "absolute", left: 0, right: 0, top: 1060, textAlign: "center" }}>
+        <Terminal x={540} y={1150} scale={0.5} />
+        <Rings x={540} y={1080} at={0} max={620} every={14} color="#7df9ff" width={12} />
+        <Flow d="M 540 1040 C 520 980, 560 920, 540 860" at={22} n={10} color="#ffe35a" size={22} w={W} h={H} />
+        <Card3D width={W} height={H} pose={{ rx: -0.25 + 0.08 * Math.sin(f / 25), ry: 0.35 * Math.sin(f / 40), y: 0.68, scale: 0.55 }} xray={xray} glow={glow} colors={["#3d5afe", "#00c2ff"]} />
+        <Pop at={70} style={{ position: "absolute", left: 800, top: 430 }}><Fluent name="High voltage" size={190} glow="#ffe35a" /></Pop>
+        <div style={{ position: "absolute", left: 0, right: 0, top: 930, textAlign: "center" }}>
           <Chip text="invisible radio field" at={14} icon={<Fluent name="Satellite antenna" size={56} />} />
         </div>
       </Camera>
@@ -123,7 +123,7 @@ const Crypto: React.FC = () => {
             </div>
           </div>
         </Pop>
-        <div style={{ position: "absolute", left: 0, right: 0, top: 1000, textAlign: "center", fontFamily: "monospace", fontWeight: 900, fontSize: 74,
+        <div style={{ position: "absolute", left: 0, right: 0, top: 1000, textAlign: "center", fontFamily: "monospace", fontWeight: 900, fontSize: 60,
           color: f >= lock + 24 ? YELLOW : "#fff", letterSpacing: "0.06em", textShadow: "0 0 24px rgba(0,255,255,0.6), 0 6px 0 rgba(0,0,0,0.35)" }}>{shown}</div>
         <div style={{ position: "absolute", left: 0, right: 0, top: 1120, textAlign: "center" }}>
           <Chip text="one-time code: a cryptogram" at={lock + 26} />
@@ -132,7 +132,7 @@ const Crypto: React.FC = () => {
       <div style={{ position: "absolute", left: 60, right: 60, top: 260 }}>
         <Headline text="A fresh *secret code*, every tap" at={2} size={84} />
       </div>
-      <Pop at={lock + 30} style={{ position: "absolute", left: 60, top: 880 }}><Fluent name="Locked" size={150} /></Pop>
+      <Pop at={lock + 30} style={{ position: "absolute", left: 780, top: 400 }}><Fluent name="Locked" size={150} /></Pop>
     </AbsoluteFill>
   );
 };
@@ -160,8 +160,8 @@ const Route: React.FC<{ dur: number }> = ({ dur }) => {
             <Pop at={8 + i * 10} from="left" style={{ position: "absolute", left: 140, top: s.y - 90 }}>
               <Float amp={8} seed={i}><Fluent name={s.icon} size={180} glow={t * 800 + 360 >= s.y ? "#ffffff" : undefined} /></Float>
             </Pop>
-            <Pop at={14 + i * 10} from="right" style={{ position: "absolute", left: 370, top: s.y - 50 }}>
-              <Chip text={s.label} size={50} />
+            <Pop at={14 + i * 10} from="right" style={{ position: "absolute", left: 360, top: s.y - 45 }}>
+              <Chip text={s.label} size={42} />
             </Pop>
           </React.Fragment>
         ))}
