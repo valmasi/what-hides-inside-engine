@@ -133,7 +133,7 @@ def cmd_publish_preview(a):
     gw = Gateway()
     prefix = f"previews/{ep.id}/{a.run_id}"
     files = [b / f"{ep.id}.mp4", b / "contact_sheet.jpg", b / "captions.srt", b / "captions.vtt", b / "qa.json",
-             b / "timeline.json", b / "loudness.json"] + sorted((b / "frames").glob("*.jpg")) + sorted(b.glob("thumb_*.png"))
+             b / "timeline.json", b / "loudness.json", b / "audit.json"] + sorted((b / "frames").glob("*.jpg")) + sorted(b.glob("thumb_*.png"))
     manifest = []
     for f in files:
         if f.exists():

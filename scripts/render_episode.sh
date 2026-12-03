@@ -20,4 +20,5 @@ for T in $(python -c "import yaml;print(' '.join(yaml.safe_load(open('$EP/episod
   (cd animation && npx remotion still src/index.ts Thumb "../$B/thumb_$T.png" --props="{\"id\":\"$T\"}" --log=error)
 done
 python -m studio.cli qa "$EP" ${SKIP_ASR:+--skip-asr} | tee "$B/qa.txt"
+[ "$KIND" = "short" ] && { python scripts/shorts_audit.py "$B" || true; }
 cat "$B/timings.env"
