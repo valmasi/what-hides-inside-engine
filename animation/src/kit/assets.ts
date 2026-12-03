@@ -12,6 +12,7 @@ export const FLUENT = [
   "Party popper", "Thinking face", "Face with open mouth", "Star-struck", "Smiling face with sunglasses", "Exploding head",
   "Shield", "Electric plug", "Robot", "Counterclockwise arrows button", "Stopwatch", "Receipt", "Office building", "Envelope",
   "Bow and arrow", "Spiral calendar", "Gem stone", "Repeat button", "Mantelpiece clock", "Abacus", "Link", "Hourglass not done", "Calendar", "Money with wings", "Mobile phone off", "Locked with key", "Straight ruler", "Water wave", "Flashlight", "Rainbow", "T-shirt", "Test tube", "Potable water", "Exclamation question mark", "Balance scale",
+  "Bar chart", "Coin", "Factory", "Fire", "Identification card", "Input numbers", "Lab coat", "Locked with pen", "Magnet", "Mobile phone with arrow", "Petri dish", "Star", "Thermometer", "Warning", "Wastebasket", "Wind face", "Wrench",
 ] as const;
 export type FluentName = (typeof FLUENT)[number];
 export const fluentSlug = (n: string) => n.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
