@@ -8,16 +8,25 @@
     "render": "remotion render"
   },
   "dependencies": {
+    "@react-three/fiber": "9.4.0",
     "@remotion/cli": "4.0.548",
     "@remotion/google-fonts": "4.0.548",
+    "@remotion/lottie": "4.0.548",
+    "@remotion/motion-blur": "4.0.548",
+    "@remotion/noise": "4.0.548",
     "@remotion/paths": "4.0.548",
     "@remotion/shapes": "4.0.548",
+    "@remotion/three": "4.0.548",
+    "@remotion/transitions": "4.0.548",
+    "lottie-web": "5.13.0",
     "react": "19.2.0",
     "react-dom": "19.2.0",
-    "remotion": "4.0.548"
+    "remotion": "4.0.548",
+    "three": "0.181.2"
   },
   "devDependencies": {
     "@types/react": "19.2.2",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "@types/three": "0.181.0"
   }
 }

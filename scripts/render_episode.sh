@@ -9,6 +9,7 @@ ORIENT=$([ "$KIND" = "short" ] && echo Portrait || echo Landscape)
 B="build/$COMP"
 t=$(date +%s); python -m studio.cli narrate "$EP"; echo "narrate_s=$(( $(date +%s)-t ))" >> "$B/timings.env"
 t=$(date +%s); python -m studio.cli sound "$EP"; echo "sound_s=$(( $(date +%s)-t ))" >> "$B/timings.env"
+python scripts/fetch_kit_assets.py > "$B/kit_assets.log"
 cd animation
 t=$(date +%s)
 npx remotion render src/index.ts "$ORIENT" "../$B/picture.mp4" --props="../$B/props.json" --concurrency="${RENDER_CONCURRENCY:-2}" --muted --log=info 2>&1 | grep -vE "^\s*$" | grep -E "Rendered|Encoded|error|Error|warn" | tail -20

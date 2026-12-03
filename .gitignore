@@ -13,3 +13,4 @@ secrets/
 *.safetensors
 *.pth
 *.onnx
+animation/public/kit/
