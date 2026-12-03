@@ -173,7 +173,7 @@ const BeatView: React.FC<{ b: BeatSpec; pal: PalName; head?: string; dur: number
   const { fps } = useVideoConfig();
   // `cue` on an item (or a step) pins it to the moment that word is spoken, relative to this beat's start.
   const when = (x: Item) => (x.cue && sc.cues[x.cue] !== undefined ? Math.round(sc.cues[x.cue] * fps) - start : 0) + (x.at ?? 0);
-  const items = (b.items ?? []).map((it) => ({ ...it, at: when(it), ...(it.steps ? { steps: it.steps.map((s: Item) => ({ ...s, at: when(s) })) } : {}) }));
+  const items: Item[] = (b.items ?? []).map((it) => ({ ...it, at: when(it), ...(it.steps ? { steps: it.steps.map((s: Item) => ({ ...s, at: when(s) })) } : {}) }));
   const shakes = items.filter((i) => i.stamp).map((i) => i.at + 1);
   return (
     <AbsoluteFill>
