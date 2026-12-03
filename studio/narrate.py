@@ -37,7 +37,7 @@ def _kokoro():
 def synth(text: str, voice: str, speed: float, engine_cfg: dict | None = None) -> tuple[np.ndarray, list[tuple[str, float, float]]]:
     """Return audio and token timings (absolute seconds). `engine_cfg` (config voice block) selects a non-Kokoro engine."""
     eng = (engine_cfg or {}).get("engine", "kokoro")
-    ident = f"kokoro-82M|{voice}|{speed}" if eng == "kokoro" else json.dumps(engine_cfg, sort_keys=True)
+    ident = f"kokoro-82M|{voice}|{speed}" if eng == "kokoro" else "rev2|" + json.dumps(engine_cfg, sort_keys=True)  # rev2: per-sentence verify + timing
     key = hashlib.sha256(f"{ident}|{text}".encode()).hexdigest()[:24]
     CACHE.mkdir(parents=True, exist_ok=True)
     wav, js = CACHE / f"{key}.wav", CACHE / f"{key}.json"
@@ -82,8 +82,9 @@ def narrate_episode(ep: Episode, ep_dir: Path, out: Path) -> dict:
             audio, tokens = synth(spoken_text(words), voice, speed, vcfg)
             dur = len(audio) / SR
             align(words, tokens) if tokens else proportional(words, dur)
+            timed = getattr(align, "coverage", 1.0) if tokens else 0.0
         else:
-            audio, dur = np.zeros(1, "float32"), 0.0
+            audio, dur, timed = np.zeros(1, "float32"), 0.0, 1.0
         sf.write(out / "narration" / f"{sc.id}.wav", audio, SR)
         total = max(sc.pad_before + dur + sc.pad_after, sc.min_seconds)
         nframes = int(math.ceil(total * fps))
@@ -99,6 +100,7 @@ def narrate_episode(ep: Episode, ep_dir: Path, out: Path) -> dict:
             "voice_seconds": round(dur, 3),
             "words": [{"w": w.text, "s": round(w.start + shift, 3), "e": round(w.end + shift, 3)} for w in words],
             "cues": {k: round(v + shift, 3) for k, v in cue_times(words, cue_idx, dur).items()},
+            "timed_fraction": round(timed, 3),
             "claims": sc.claims,
             "illustrative": sc.illustrative,
             "props": sc.props,

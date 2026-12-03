@@ -102,6 +102,9 @@ def run(video: Path, ep_dir: Path, build: Path, kind: str, asr: dict | None = No
         gates.append(gate("true_peak_no_clipping", okp, loud))
     if asr:
         gates.append(gate("captions_match_narration", asr["wer"] <= q["caption_max_wer"], asr))
+    # captions and animation cues follow real word timings: almost every word must be timed directly, not guessed
+    tf = {sc["id"]: sc.get("timed_fraction", 1.0) for sc in tl["scenes"] if sc.get("words")}
+    gates.append(gate("word_timing_reliable", all(v >= 0.85 for v in tf.values()), tf))
     # editorial / evidence gates
     ev_path = ep_dir.parent / "evidence.yml" if not (ep_dir / "evidence.yml").exists() else ep_dir / "evidence.yml"
     claims_used = sorted({c for sc in tl["scenes"] for c in sc["claims"]})

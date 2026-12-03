@@ -166,13 +166,20 @@ const ItemView: React.FC<{ it: Item; dur: number; k: number }> = ({ it, dur, k }
   return null;
 };
 
-const BeatView: React.FC<{ b: BeatSpec; pal: PalName; head?: string; dur: number; seed: number; tag: boolean; push: boolean }> = ({ b, pal, head, dur, seed, tag, push }) => {
-  const shakes = (b.items ?? []).filter((i) => i.stamp).map((i) => (i.at ?? 0) + 1);
+const BeatView: React.FC<{ b: BeatSpec; pal: PalName; head?: string; dur: number; seed: number; tag: boolean; push: boolean; start: number }> = ({
+  b, pal, head, dur, seed, tag, push, start,
+}) => {
+  const sc = useScene();
+  const { fps } = useVideoConfig();
+  // `cue` on an item (or a step) pins it to the moment that word is spoken, relative to this beat's start.
+  const when = (x: Item) => (x.cue && sc.cues[x.cue] !== undefined ? Math.round(sc.cues[x.cue] * fps) - start : 0) + (x.at ?? 0);
+  const items = (b.items ?? []).map((it) => ({ ...it, at: when(it), ...(it.steps ? { steps: it.steps.map((s: Item) => ({ ...s, at: when(s) })) } : {}) }));
+  const shakes = items.filter((i) => i.stamp).map((i) => i.at + 1);
   return (
     <AbsoluteFill>
       <Backdrop pal={b.pal ?? pal} seed={seed} />
       <Camera push={push || b.push ? [0, dur, 1.0, 1.05] : undefined} drift={8} shakeAt={shakes}>
-        {(b.items ?? []).map((it, k) => <ItemView key={k} it={it} dur={dur} k={k + seed * 31} />)}
+        {items.map((it, k) => <ItemView key={k} it={it} dur={dur} k={k + seed * 31} />)}
       </Camera>
       {(b.head ?? head) && <div style={{ position: "absolute", left: 80, right: 80, top: 50 }}><Headline text={(b.head ?? head)!} at={3} size={72} /></div>}
       {tag && <IllustrativeTag x={36} y={36} />}
@@ -185,12 +192,14 @@ export const L2: React.FC<{ pal?: PalName; head?: string; beats?: BeatSpec[]; it
   pal = "grape", head, beats, items, push = false, captions = true,
 }) => {
   const sc = useScene();
+  const { fps } = useVideoConfig();
   const list: BeatSpec[] = beats && beats.length ? beats : [{ items: items ?? [] }];
   const seed = Math.floor(random(sc.id) * 1000);
+  const startOf = (b: BeatSpec, i: number) => (i === 0 || !b.cue || sc.cues[b.cue] === undefined ? 0 : Math.round(sc.cues[b.cue] * fps));
   return (
     <AbsoluteFill style={{ background: "#120a2a" }}>
       <CueBeats beats={list.map((b, i) => ({ cue: b.cue, tx: b.tx ?? (["push", "cube", "iris", "slide-left", "flip"] as Tx[])[i % 5],
-        render: (d: number) => <BeatView b={b} pal={pal} head={head} dur={d} seed={seed + i} tag={sc.illustrative} push={push} /> }))} />
+        render: (d: number) => <BeatView b={b} pal={pal} head={head} dur={d} seed={seed + i} tag={sc.illustrative} push={push} start={startOf(b, i)} /> }))} />
       {captions && <Captions y={858} size={62} />}
     </AbsoluteFill>
   );

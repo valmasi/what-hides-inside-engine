@@ -70,6 +70,7 @@ def align(words: list[Word], tokens: list[tuple[str, float, float]]) -> list[Wor
             w.start = t0 if w.start < 0 else min(w.start, t0)
             w.end = max(w.end, t1)
         pos = j + len(n)
+    align.coverage = sum(1 for w in words if w.start >= 0) / max(1, len(words))  # share timed directly, before interpolation
     _interpolate(words)
     return words
 
