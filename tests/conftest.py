@@ -6,7 +6,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 HAS_DATA = (ROOT / "config" / "studio.yml").exists() and (ROOT / "episodes").exists()
-NEEDS_DATA = {"test_all_episodes_and_ledgers_validate", "test_policy_blocks_spend_upload_and_minutes", "test_pause_file_blocks"}
+NEEDS_DATA = {"test_all_episodes_and_ledgers_validate", "test_policy_blocks_spend_upload_and_minutes", "test_pause_file_blocks",
+              "test_qa_gates_fail_on_wrong_resolution_and_missing_review"}
 
 
 def pytest_collection_modifyitems(config, items):

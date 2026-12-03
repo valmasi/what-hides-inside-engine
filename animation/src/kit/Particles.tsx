@@ -81,6 +81,7 @@ export const Flow: React.FC<{ d: string; at?: number; n?: number; color?: string
       {Array.from({ length: n }, (_, i) => {
         const t = ((f / fps) * 0.7 * speed + i / n) % 1;
         const pt = getPointAtLength(d, t * len);
+        if (!pt) return null;
         return <circle key={i} cx={pt.x} cy={pt.y} r={size / 2} fill={color} opacity={grow} style={{ filter: `drop-shadow(0 0 10px ${color})` }} />;
       })}
     </svg>
