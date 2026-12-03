@@ -2,3 +2,4 @@
 kokoro==0.9.4
 misaki[en]==0.9.4
 faster-whisper==1.2.1
+qwen-tts==0.1.1           # Apache-2.0 Qwen3-TTS: the owner's chosen voice (sample 13, designed British man)
