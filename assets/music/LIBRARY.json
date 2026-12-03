@@ -1,0 +1,32 @@
+[
+ {
+  "file": "01-bright-pop.mp3",
+  "label": "bright-pop",
+  "bpm": 120,
+  "key": "C Major",
+  "caption": "upbeat energetic electronic pop instrumental, bright synth plucks, punchy drums, groovy bass, positive and curious mood, modern YouTube explainer background music, no vocals",
+  "seed": 1001,
+  "seconds": 60.0,
+  "compute_s": 284.3
+ },
+ {
+  "file": "02-funky-bounce.mp3",
+  "label": "funky-bounce",
+  "bpm": 112,
+  "key": "G Major",
+  "caption": "playful funky instrumental, slap bass, hand claps, bright brass stabs and marimba, cheerful and bouncy, feel-good, no vocals",
+  "seed": 1002,
+  "seconds": 60.0,
+  "compute_s": 324.0
+ },
+ {
+  "file": "03-uplifting-drive.mp3",
+  "label": "uplifting-drive",
+  "bpm": 124,
+  "key": "D Major",
+  "caption": "uplifting indie electronic instrumental, driving four-on-the-floor beat, shimmering guitars and synth arpeggios, optimistic and energetic, no vocals",
+  "seed": 1003,
+  "seconds": 60.0,
+  "compute_s": 330.0
+ }
+]
