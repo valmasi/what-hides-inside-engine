@@ -153,7 +153,10 @@ export const Counter: React.FC<{ to: number; from?: number; at?: number; dur?: n
 };
 
 /** Log-scale size ruler from 5 mm down to 1 nm, with labelled markers that slide in. */
-export const SizeRuler: React.FC<{ y: number; marks: { at: number; label: string; color: string; frame: number; up?: boolean }[]; fill?: number }> = ({ y, marks, fill = 1 }) => {
+// minX/maxX: where labels may sit (svg x; the default keeps them inside a 1080-wide Short); boxW: label box width;
+// lift: raise (up) or lower (down) one label to clear a neighbour.
+export const SizeRuler: React.FC<{ y: number; marks: { at: number; label: string; color: string; frame: number; up?: boolean; lift?: number }[]; fill?: number;
+  minX?: number; maxX?: number; boxW?: number }> = ({ y, marks, fill = 1, minX = 0, maxX = 1080, boxW = 580 }) => {
   const f = useCurrentFrame();
   // log10 metres: 5 mm = -2.3, 1 nm = -9
   const x0 = 110, x1 = 970;
@@ -173,12 +176,12 @@ export const SizeRuler: React.FC<{ y: number; marks: { at: number; label: string
       {marks.map((m, i) => {
         const p = interpolate(f, [m.frame, m.frame + 14], [0, 1], { ...clamp, easing: (x) => 1 - Math.pow(1 - x, 3) });
         const up = m.up ?? i % 2 === 0;
-        const yy = up ? 150 : 270;
+        const yy = up ? 150 - (m.lift ?? 0) : 270 + (m.lift ?? 0);
         return (
           <g key={i} opacity={p} transform={`translate(0, ${(1 - p) * (up ? -40 : 40)})`}>
             <path d={`M ${X(m.at)} ${up ? 168 : 252} L ${X(m.at)} ${yy}`} stroke={m.color} strokeWidth={8} strokeLinecap="round" />
             <circle cx={X(m.at)} cy={up ? 168 : 252} r={12} fill={m.color} stroke="#fff" strokeWidth={4} />
-            <foreignObject x={Math.min(Math.max(X(m.at) - 290, 0), 1080 - 580)} y={up ? yy - 96 : yy + 6} width={580} height={96}>
+            <foreignObject x={Math.min(Math.max(X(m.at) - boxW / 2, minX), maxX - boxW)} y={up ? yy - 96 : yy + 6} width={boxW} height={96}>
               <div style={{ display: "flex", justifyContent: "center" }}>
                 <div style={{ background: m.color, color: "#fff", fontFamily: display, fontWeight: 900, fontSize: 40, padding: "8px 24px", borderRadius: 40,
                   whiteSpace: "nowrap", boxShadow: "0 8px 18px rgba(0,0,0,0.3)" }}>{m.label}</div>

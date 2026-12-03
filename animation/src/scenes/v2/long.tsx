@@ -134,7 +134,7 @@ const ItemView: React.FC<{ it: Item; dur: number; k: number }> = ({ it, dur, k }
     return <Card3D width={W} height={H} xray={xr} glow={xr * (0.5 + 0.5 * Math.sin(f / 6))}
       pose={{ rx: -0.3 + 0.06 * Math.sin(f / 30), ry: (c.spin ? f / 40 : 0.3 * Math.sin(f / 45)) - 2 * (1 - p), x: c.x ?? 0, y: c.y ?? 0, scale: c.scale ?? 0.9 }} />;
   }
-  if (it.ruler) return <div style={{ position: "absolute", left: 420, top: 0, width: 1080 }}><SizeRuler y={it.y ?? 520} marks={it.ruler} /></div>;
+  if (it.ruler) return <div style={{ position: "absolute", left: 420, top: 0, width: 1080 }}><SizeRuler y={it.y ?? 520} marks={it.ruler} minX={-380} maxX={1460} boxW={1000} /></div>;
   if (it.bars) {
     const vals: number[] = it.bars;
     const x = it.x ?? 460, y = it.y ?? 260, w = it.w ?? 1000, h = it.h ?? 460;
@@ -166,6 +166,9 @@ const ItemView: React.FC<{ it: Item; dur: number; k: number }> = ({ it, dur, k }
   return null;
 };
 
+// Long headings shrink to one line instead of running under the ILLUSTRATIVE tag (Poppins Black ~0.6 em per character).
+const headSize = (text: string, maxW: number) => Math.round(Math.min(72, maxW / (0.6 * text.replace(/\*/g, "").length)));
+
 const BeatView: React.FC<{ b: BeatSpec; pal: PalName; head?: string; dur: number; seed: number; tag: boolean; push: boolean; start: number }> = ({
   b, pal, head, dur, seed, tag, push, start,
 }) => {
@@ -181,7 +184,8 @@ const BeatView: React.FC<{ b: BeatSpec; pal: PalName; head?: string; dur: number
       <Camera push={push || b.push ? [0, dur, 1.0, 1.05] : undefined} drift={8} shakeAt={shakes}>
         {items.map((it, k) => <ItemView key={k} it={it} dur={dur} k={k + seed * 31} />)}
       </Camera>
-      {(b.head ?? head) && <div style={{ position: "absolute", left: 80, right: 80, top: 50 }}><Headline text={(b.head ?? head)!} at={3} size={72} /></div>}
+      {(b.head ?? head) && <div style={{ position: "absolute", left: tag ? 300 : 80, right: tag ? 300 : 80, top: 50 }}>
+        <Headline text={(b.head ?? head)!} at={3} size={headSize((b.head ?? head)!, tag ? 1320 : 1760)} /></div>}
       {tag && <IllustrativeTag x={36} y={36} />}
     </AbsoluteFill>
   );
