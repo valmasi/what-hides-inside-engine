@@ -3,8 +3,8 @@
     python lab/voice_lab.py chatterbox <run_id>   # Chatterbox (MIT), built-in voice, expressive settings
     python lab/voice_lab.py qwen <run_id>         # Qwen3-TTS (Apache-2.0): preset English speakers + designed voices
 
-Each sample goes to R2 as voice-lab/<run>/<NN>-<label>.mp3 (private; the summary job signs a review link).
-Timings (seconds of compute per second of audio) are written to voice-lab/<run>/<family>.json so the
+Samples (generic test script only, no episode content) are written to build/voice-lab/ and attached to the run.
+Timings (seconds of compute per second of audio) are written to build/voice-lab/<family>.json so the
 production choice can account for CPU cost. No real person's voice is cloned: only built-in or text-designed voices.
 """
 from __future__ import annotations
@@ -96,11 +96,8 @@ if __name__ == "__main__":
     try:
         {"chatterbox": chatterbox, "qwen": qwen}[family](results)
     finally:
-        from studio.storage import Gateway
-
-        gw = Gateway()
-        for r in results:
-            gw.put(OUT / r["file"], f"voice-lab/{run}/{r['file']}")
+        OUT.mkdir(parents=True, exist_ok=True)
         (OUT / f"{family}.json").write_text(json.dumps(results, indent=1))
-        gw.put(OUT / f"{family}.json", f"voice-lab-meta/{run}/{family}.json")
+        for w in OUT.glob("*.wav"):
+            w.unlink()
     print(json.dumps(results, indent=1))

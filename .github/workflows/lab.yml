@@ -1,6 +1,6 @@
 name: Voice and music lab
 # Owner-triggered only. Generates sample voices (Chatterbox, Qwen3-TTS) and upbeat music beds (ACE-Step 1.5) on free
-# public-repo runners, stores them privately in R2 and signs a 7-day review link. Nothing is published anywhere.
+# public-repo runners from a generic test script (no episode content, no secrets) and attaches them to the run.
 on:
   workflow_dispatch:
     inputs:
@@ -8,8 +8,6 @@ on:
       music_seconds: {description: "Length of each music sample", default: "60"}
 permissions: {contents: read}
 env:
-  STUDIO_GATEWAY_URL: ${{ secrets.STUDIO_GATEWAY_URL }}
-  STUDIO_UPLOAD_TOKEN: ${{ secrets.STUDIO_UPLOAD_TOKEN }}
   PIP_INDEX_CPU: https://download.pytorch.org/whl/cpu
 jobs:
   chatterbox:
@@ -25,6 +23,9 @@ jobs:
           pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url "$PIP_INDEX_CPU"
           pip install -q chatterbox-tts==0.1.7 pydantic pyyaml
       - run: python lab/voice_lab.py chatterbox "${{ github.run_id }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: voices-chatterbox, path: build/voice-lab, retention-days: 7, if-no-files-found: ignore}
   qwen:
     if: contains(inputs.parts, 'qwen')
     runs-on: ubuntu-latest
@@ -38,6 +39,9 @@ jobs:
           pip install -q torch==2.9.1 torchaudio==2.9.1 --index-url "$PIP_INDEX_CPU"
           pip install -q qwen-tts pydantic pyyaml
       - run: python lab/voice_lab.py qwen "${{ github.run_id }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: voices-qwen, path: build/voice-lab, retention-days: 7, if-no-files-found: ignore}
   music:
     if: contains(inputs.parts, 'music')
     runs-on: ubuntu-latest
@@ -64,29 +68,12 @@ jobs:
           pip install -q --no-deps -e ./ace
       - env: {ACESTEP_INIT_LLM: "false"}
         run: python lab/music_lab.py ace "${{ github.run_id }}" "${{ inputs.music_seconds }}"
-  review:
-    # Review links are written only to the owner's PRIVATE repo (records/reviews/), never to this public run page.
-    needs: [chatterbox, qwen, music]
-    if: always()
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/private-data
-        with: {deploy_key: "${{ secrets.DATA_DEPLOY_KEY }}"}
-      - uses: actions/setup-python@v5
-        with: {python-version: "3.12"}
-      - run: pip install -q pydantic pyyaml numpy
-      - run: |
-          mkdir -p private/records/reviews
-          python - <<'PY' > "private/records/reviews/lab-${{ github.run_id }}.md"
-          from studio.storage import Gateway
-          gw, run = Gateway(), "${{ github.run_id }}"
-          print(f"# Voice and music lab {run}", end="\n\n")
-          for p, name in (("voice-lab", "Voices"), ("music-lab", "Music")):
-              try:
-                  print(f"- **{name}** (7 days): {gw.sign(f'{p}/{run}')}")
-              except Exception as e:
-                  print(f"- {name}: no samples ({type(e).__name__})")
-          PY
-          cd private && git add records/reviews && git commit -qm "Lab review links ${{ github.run_id }}" && git push -q
-          echo "Review links saved in the private studio repo (records/reviews/lab-${{ github.run_id }}.md)." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: music-ace-step
+          path: |
+            build/music-lab/*.mp3
+            build/music-lab/music.json
+          retention-days: 7
+          if-no-files-found: ignore

@@ -3,7 +3,7 @@ run on a CPU runner with the language-model planner off (DiT only, turbo, 8 step
 
     python lab/music_lab.py <ace-step checkout> <run_id> [seconds]
 
-Uploads music-lab/<run>/<NN>-<label>.mp3 to R2 with a JSON of prompts, seeds and compute time.
+Writes build/music-lab/<NN>-<label>.mp3 (attached to the run) with a JSON of prompts, seeds and compute time.
 """
 from __future__ import annotations
 
@@ -33,7 +33,6 @@ def main():
     from acestep.inference import GenerationConfig, GenerationParams, generate_music
     from acestep.llm_inference import LLMHandler
 
-    from studio.storage import Gateway
 
     out = Path("build/music-lab").resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -42,7 +41,7 @@ def main():
     status = dit.initialize_service(project_root=str(ace), config_path="acestep-v15-turbo", device="cpu")
     print("init:", str(status)[:300], f"({time.time() - t0:.0f}s)", flush=True)
     llm = LLMHandler()  # not initialised: planner off (pure DiT mode)
-    gw, results = Gateway(), []
+    results = []
     for n, (label, bpm, key, caption) in enumerate(TRACKS, 1):
         t = time.time()
         params = GenerationParams(task_type="text2music", caption=caption, instrumental=True, lyrics="[Instrumental]",
@@ -56,13 +55,11 @@ def main():
         mp3 = out / f"{n:02d}-{label}.mp3"
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-af", "loudnorm=I=-16:TP=-1.5", "-b:a", "192k",
                         str(mp3)], check=True)
-        gw.put(mp3, f"music-lab/{run}/{mp3.name}")
         r = {"file": mp3.name, "label": label, "bpm": bpm, "key": key, "caption": caption, "seed": 1000 + n,
              "seconds": seconds, "compute_s": round(time.time() - t, 1)}
         results.append(r)
         print(json.dumps(r), flush=True)
     (out / "music.json").write_text(json.dumps(results, indent=1))
-    gw.put(out / "music.json", f"music-lab-meta/{run}/music.json")
     if not results:
         raise SystemExit("No track generated.")
 
