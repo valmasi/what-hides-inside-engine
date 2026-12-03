@@ -178,7 +178,7 @@ export const SizeRuler: React.FC<{ y: number; marks: { at: number; label: string
           <g key={i} opacity={p} transform={`translate(0, ${(1 - p) * (up ? -40 : 40)})`}>
             <path d={`M ${X(m.at)} ${up ? 168 : 252} L ${X(m.at)} ${yy}`} stroke={m.color} strokeWidth={8} strokeLinecap="round" />
             <circle cx={X(m.at)} cy={up ? 168 : 252} r={12} fill={m.color} stroke="#fff" strokeWidth={4} />
-            <foreignObject x={Math.min(Math.max(X(m.at) - 230, 10), 610)} y={up ? yy - 96 : yy + 6} width={460} height={96}>
+            <foreignObject x={Math.min(Math.max(X(m.at) - 290, 0), 1080 - 580)} y={up ? yy - 96 : yy + 6} width={580} height={96}>
               <div style={{ display: "flex", justifyContent: "center" }}>
                 <div style={{ background: m.color, color: "#fff", fontFamily: display, fontWeight: 900, fontSize: 40, padding: "8px 24px", borderRadius: 40,
                   whiteSpace: "nowrap", boxShadow: "0 8px 18px rgba(0,0,0,0.3)" }}>{m.label}</div>

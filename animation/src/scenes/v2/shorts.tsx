@@ -568,8 +568,8 @@ const WhatRulers = ({ dur }: { dur: number }) => (
   <Bg pal="sunset" seed={64} tag>
     <Camera push={[0, dur, 1.0, 1.04]} shakeAt={[Math.round(dur * 0.75)]}>
       <SizeRuler y={850} fill={1} marks={[
-        { at: -9, label: "California: down to 1 nm", color: "#3a7bff", frame: 30, up: true },
-        { at: -4.7, label: "EU method: from 20 µm", color: "#ff2e63", frame: 70, up: false },
+        { at: -9, label: "1 nm", color: "#3a7bff", frame: 30, up: true },
+        { at: -4.7, label: "20 µm", color: "#ff2e63", frame: 70, up: false },
       ]} />
       <Center top={990}><Chip text="California → down to 1 nm" at={30} size={50} bg="#cfe0ff" /></Center>
       <Center top={1085}><Chip text="EU method → from 20 µm" at={70} size={50} bg="#ffd0dc" /></Center>
