@@ -1,0 +1,15 @@
+build/
+.cache/
+node_modules/
+animation/out/
+animation/src/generated/
+__pycache__/
+*.pyc
+.env
+secrets/
+*.mp4
+*.wav
+*.mov
+*.safetensors
+*.pth
+*.onnx

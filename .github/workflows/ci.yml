@@ -1,0 +1,35 @@
+name: CI
+# Engine checks. Uses the private studio data when the deploy key is available (pushes by the owner);
+# forks and pull requests get no secrets and run only the code-only checks.
+on: {push: {}, pull_request: {}, workflow_dispatch: {}}
+permissions: {contents: read}
+concurrency: {group: "ci-${{ github.ref }}", cancel-in-progress: true}
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - id: k
+        env: {K: "${{ secrets.DATA_DEPLOY_KEY }}"}
+        run: echo "has=$([ -n "$K" ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+      - if: steps.k.outputs.has == 'yes'
+        uses: ./.github/actions/private-data
+        with: {deploy_key: "${{ secrets.DATA_DEPLOY_KEY }}"}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+      - run: pip install -q -r requirements.txt pytest
+      - if: steps.k.outputs.has == 'yes'
+        run: python -m studio.cli validate > /dev/null && echo "episodes valid"
+      - run: python -m pytest -q tests
+  animation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults: {run: {working-directory: animation}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "22", cache: npm, cache-dependency-path: animation/package-lock.json}
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - run: npx tsc --noEmit

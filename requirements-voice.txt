@@ -1,0 +1,4 @@
+# narration + caption verification (installed only in render jobs; torch comes from the CPU index)
+kokoro==0.9.4
+misaki[en]==0.9.4
+faster-whisper==1.2.1

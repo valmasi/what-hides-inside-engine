@@ -1,0 +1,19 @@
+name: Private studio data
+description: >
+  Checks out the owner's private studio data (episodes, config, records, research) next to this public engine
+  with a deploy key, and links it into the workspace. Nothing from it is printed or uploaded as an artifact.
+inputs:
+  deploy_key: {description: "DATA_DEPLOY_KEY secret", required: true}
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v4
+      with:
+        repository: valmasi/ai-animation-studio
+        ssh-key: ${{ inputs.deploy_key }}
+        path: private
+    - shell: bash
+      run: |
+        for d in episodes config records research; do [ -e "private/$d" ] && ln -sfn "private/$d" "$d"; done
+        git -C private config user.name "studio-bot"
+        git -C private config user.email "actions@users.noreply.github.com"

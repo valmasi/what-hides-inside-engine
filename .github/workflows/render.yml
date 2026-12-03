@@ -1,0 +1,55 @@
+name: Render episode
+run-name: Render ${{ inputs.episode }}
+# Owner-triggered only. Renders one episode from the private studio data on a free public-repo runner, runs the QA
+# gates, stores the result privately in R2 and commits the run record (with the signed review link) to the PRIVATE
+# repo. This public run page shows only progress lines; no media, script text or links are attached here.
+on:
+  workflow_dispatch:
+    inputs:
+      episode: {description: "Episode folder, e.g. episodes/B-contactless/short-1", required: true}
+permissions: {contents: read}
+concurrency: {group: "render-${{ inputs.episode }}", cancel-in-progress: false}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    env:
+      STUDIO_GATEWAY_URL: ${{ secrets.STUDIO_GATEWAY_URL }}
+      STUDIO_UPLOAD_TOKEN: ${{ secrets.STUDIO_UPLOAD_TOKEN }}
+      RENDER_CONCURRENCY: "4"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/private-data
+        with: {deploy_key: "${{ secrets.DATA_DEPLOY_KEY }}"}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - name: Pause switch
+        run: pip install -q -r requirements.txt && python -c "from studio.policy import require_not_paused as r; r(); print('not paused')"
+      - run: bash scripts/setup_render.sh > /dev/null
+      - uses: actions/cache@v4
+        with:
+          path: |
+            .cache/tts
+            ~/.cache/huggingface
+          key: voice-${{ hashFiles('requirements-voice.txt') }}-${{ github.run_id }}
+          restore-keys: voice-${{ hashFiles('requirements-voice.txt') }}-
+      - uses: actions/setup-node@v4
+        with: {node-version: "22", cache: npm, cache-dependency-path: animation/package-lock.json}
+      - run: cd animation && npm ci --no-audit --no-fund && npx remotion browser ensure
+      - name: Render (detailed log kept private)
+        run: |
+          mkdir -p build
+          set -o pipefail
+          bash scripts/render_episode.sh "${{ inputs.episode }}" > build/render.log 2>&1 || { tail -5 build/render.log | grep -iE "error|fail" || true; exit 1; }
+          grep -E "^(narrate_s|sound_s|remotion_render_s)=" build/render.log || true
+      - name: Store privately, record the run in the private repo
+        if: always()
+        run: |
+          EP="${{ inputs.episode }}"; COMP=$(python -c "import yaml;print(yaml.safe_load(open('$EP/episode.yml'))['composition'])")
+          cp build/render.log "build/$COMP/render.log" 2>/dev/null || true
+          python -m studio.cli publish-preview "$EP" --run-id "${{ github.run_id }}" > build/publish.log 2>&1 || echo "::warning::preview upload failed"
+          python scripts/record_run.py "$EP" "${{ github.run_id }}" > build/summary.md
+          python scripts/storyboard.py "$EP" > /dev/null 2>&1 || true
+          mkdir -p private/records/reviews && cp build/summary.md "private/records/reviews/render-${{ github.run_id }}.md"
+          cd private && git add records episodes && (git diff --cached --quiet || (git commit -qm "Run record ${{ github.run_id }}: $EP" && git pull -q --rebase && git push -q))
+          echo "Run recorded in the private studio repo (records/runs/${{ github.run_id }}.json)." >> "$GITHUB_STEP_SUMMARY"
