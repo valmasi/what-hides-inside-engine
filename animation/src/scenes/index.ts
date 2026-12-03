@@ -5,6 +5,7 @@ import * as BS from "./shortsB";
 import * as A from "./pilotA";
 import * as C from "./pilotC";
 import { TapV2 } from "./v2/tap";
+import * as V2 from "./v2/shorts";
 
 // Scene registry: episode.yml `component:` names resolve here.
 export const registry: Record<string, React.FC<any>> = {
@@ -16,4 +17,5 @@ export const registry: Record<string, React.FC<any>> = {
   ...(A as unknown as Record<string, React.FC<any>>),
   ...(C as unknown as Record<string, React.FC<any>>),
   TapV2,
+  ...(V2 as unknown as Record<string, React.FC<any>>),
 };
