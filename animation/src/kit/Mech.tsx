@@ -147,7 +147,7 @@ export const Counter: React.FC<{ to: number; from?: number; at?: number; dur?: n
   return (
     <div style={{ fontFamily: display, fontWeight: 900, fontSize: size, color, lineHeight: 1, textAlign: "center",
       textShadow: "0 8px 0 rgba(0,0,0,0.25), 0 0 40px rgba(255,255,255,0.35)", opacity: f >= at ? 1 : 0 }}>
-      {prefix}{Math.round(v).toLocaleString("en-GB")}{suffix}
+      {Math.round(v) === Math.round(to) ? prefix : ""}{Math.round(v).toLocaleString("en-GB")}{Math.round(v) === Math.round(to) ? suffix : ""}
     </div>
   );
 };
@@ -162,12 +162,12 @@ export const SizeRuler: React.FC<{ y: number; marks: { at: number; label: string
   const w = interpolate(fill, [0, 1], [0, x1 - x0]);
   return (
     <svg width={1080} height={420} style={{ position: "absolute", left: 0, top: y - 210, overflow: "visible" }}>
-      <rect x={x0 - 20} y={170} width={x1 - x0 + 40} height={80} rx={22} fill="rgba(255,255,255,0.95)" style={{ filter: "drop-shadow(0 12px 20px rgba(0,0,0,0.3))" }} />
+      <rect x={x0 - 20} y={166} width={x1 - x0 + 40} height={92} rx={24} fill="rgba(255,255,255,0.95)" style={{ filter: "drop-shadow(0 12px 20px rgba(0,0,0,0.3))" }} />
       <rect x={x0} y={232} width={w} height={10} rx={5} fill="#3a7bff" />
       {ticks.map((t) => (
         <g key={t.t}>
           <rect x={X(t.l) - 2} y={176} width={4} height={34} fill="#1a1440" />
-          <text x={X(t.l)} y={232} textAnchor="middle" fontFamily={display} fontWeight={800} fontSize={20} fill="#1a1440">{t.t}</text>
+          <text x={X(t.l)} y={232} textAnchor="middle" fontFamily={display} fontWeight={800} fontSize={25} fill="#1a1440">{t.t}</text>
         </g>
       ))}
       {marks.map((m, i) => {
@@ -180,7 +180,7 @@ export const SizeRuler: React.FC<{ y: number; marks: { at: number; label: string
             <circle cx={X(m.at)} cy={up ? 168 : 252} r={12} fill={m.color} stroke="#fff" strokeWidth={4} />
             <foreignObject x={Math.min(Math.max(X(m.at) - 230, 10), 610)} y={up ? yy - 96 : yy + 6} width={460} height={96}>
               <div style={{ display: "flex", justifyContent: "center" }}>
-                <div style={{ background: m.color, color: "#fff", fontFamily: display, fontWeight: 900, fontSize: 34, padding: "8px 22px", borderRadius: 40,
+                <div style={{ background: m.color, color: "#fff", fontFamily: display, fontWeight: 900, fontSize: 40, padding: "8px 24px", borderRadius: 40,
                   whiteSpace: "nowrap", boxShadow: "0 8px 18px rgba(0,0,0,0.3)" }}>{m.label}</div>
               </div>
             </foreignObject>

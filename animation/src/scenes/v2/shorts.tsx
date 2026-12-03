@@ -308,7 +308,7 @@ const HandsReduce = ({ dur }: { dur: number }) => {
       <Camera push={[0, dur, 1.0, 1.06]}>
         <Gear x={360} y={900} r={90} teeth={10} angle={a} />
         <Gear x={650} y={860} r={250} teeth={30} angle={-a / 3} glow={0.3} />
-        <Center top={540}><Stamp text="12 : 1" at={10} bg="#ff2e63" size={130} rotate={-5} /></Center>
+        <Center top={400}><Stamp text="12 : 1" at={10} bg="#ff2e63" size={120} rotate={-5} /></Center>
         <Center top={1200}><Chip text="hour hand: once every 12 hours" at={20} size={40} /></Center>
       </Camera>
     </Bg>
@@ -339,9 +339,9 @@ export const HandsV2: React.FC = () => (
 const HoldHook = () => (
   <Bg pal="grape" seed={41}>
     <Camera shakeAt={[8, 40]} push={[0, 80, 1.0, 1.06]}>
-      <Icon name="Credit card" x={540} y={820} size={420} at={0} rotate={-12} />
-      <Center top={760}><Stamp text="APPROVED!" at={8} bg="#00c271" size={110} rotate={-6} /></Center>
-      <Center top={1080}><Stamp text="£0 PAID" at={40} bg="#ff2e63" size={96} rotate={4} /></Center>
+      <Icon name="Credit card" x={540} y={700} size={380} at={0} rotate={-12} />
+      <Center top={920}><Stamp text="APPROVED!" at={8} bg="#00c271" size={100} rotate={-6} /></Center>
+      <Center top={1110}><Stamp text="£0 PAID" at={40} bg="#ff2e63" size={90} rotate={4} /></Center>
     </Camera>
     <Head text="Approved… but *nobody* is paid yet" size={78} />
     <Emo name="eyes" x={880} y={640} size={160} at={44} />
@@ -385,8 +385,8 @@ const HoldSettle = () => {
         <Icon name="Bank" x={830} y={760} size={260} at={6} from="right" seed={3} />
         <Flow d="M 330 760 C 480 640, 600 640, 750 760" at={12} n={8} color={YELLOW} size={22} w={W} h={H} />
         <Icon name="Money with wings" x={540} y={620} size={170} at={14} />
-        <Icon name="Hot beverage" x={540} y={1060} size={220} at={30} />
-        <Pop at={40} style={{ position: "absolute", left: 660, top: 1020 }}><Chip text="paid, minus fees" size={44} /></Pop>
+        <Icon name="Hot beverage" x={330} y={1040} size={220} at={30} />
+        <Pop at={40} style={{ position: "absolute", left: 470, top: 1005 }}><Chip text="paid, minus fees" size={44} /></Pop>
       </Camera>
       <Head text="*Settlement:* money really moves" size={80} />
       <Center top={1220}><Stamp text="SETTLED" at={24} bg="#00c271" size={70} rotate={-3} /></Center>
@@ -571,7 +571,9 @@ const WhatRulers = ({ dur }: { dur: number }) => (
         { at: -9, label: "California: down to 1 nm", color: "#3a7bff", frame: 30, up: true },
         { at: -4.7, label: "EU method: from 20 µm", color: "#ff2e63", frame: 70, up: false },
       ]} />
-      <Center top={1150}><Stamp text="DIFFERENT RULERS!" at={Math.round(dur * 0.75)} bg="#00c271" size={76} rotate={-4} /></Center>
+      <Center top={990}><Chip text="California → down to 1 nm" at={30} size={50} bg="#cfe0ff" /></Center>
+      <Center top={1085}><Chip text="EU method → from 20 µm" at={70} size={50} bg="#ffd0dc" /></Center>
+      <Center top={1185}><Stamp text="DIFFERENT RULERS!" at={Math.round(dur * 0.75)} bg="#00c271" size={70} rotate={-4} /></Center>
     </Camera>
     <Head text="There's *no single ruler*" />
   </Bg>
