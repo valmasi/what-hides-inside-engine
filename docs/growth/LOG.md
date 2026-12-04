@@ -14,7 +14,16 @@
   turns it off; `useColdOpen()` keeps cue-timed items in beat 0 in sync. What hook: `hook_headline` prop, `[[mm]]` cue.
 - New narration versions (same ledger claims, no new facts): what-v3 (hook "Is this a microplastic?", loop ending),
   hold-v3 (hook "Approved? Nobody's been paid yet!", loop ending).
-- Timeline audit before → after: what hook 2.9 s → see render; hold hook punctuation n → Y; loop overlap 0 → >0.15 (both).
+- Also (engine, second commit): optional cue-timed micro-beats on the What Short (`[[who]]` second ruler + thinking emoji
+  in the hook; `[[ca]]`/`[[eu]]`/`[[same]]` put the marks, chips and stamp on the spoken words, with camera punches).
+- shorts_audit (first full audits with video): hold-v3 **78** (fails instant_motion 2.7 s, max_static 9.6 s);
+  what-v3 **56 → 56** after micro-beats (max_static 13.2 → 10.8 s; pace 2.42 w/s still slow; first detected change 8.0 s).
+  v2 baselines had no video audit (timeline-only: hooks 1.4-5.8 s, loop overlap 0 on all 8).
+- Lesson: the FFmpeg scene score (threshold 0.08 on the whole frame) does not register element pops, punches or
+  stamps, so it under-counts real visual change; frame review shows the micro-beats landing. Next: measure change
+  with a per-frame pixel diff (or a lower threshold) so `instant_motion`/`no_long_static` reflect what viewers see.
+- Next: the hook beat is still one layout for ~8 s in what-v3 (the first sentence pair is long); split it into two
+  beats. The voice runs slow on technical words (2.4 w/s): test a speed setting in the voice lab.
 
 ## 2026-12-03 — setup
 - Owner goal: make the Shorts viral; quality, accuracy and being captivating are key. Daily task created (shorts-growth-lab).

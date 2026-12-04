@@ -31,7 +31,9 @@ creator blogs and guides (unverified, test before trusting).
 
 ## Experiments queue (the daily task picks, implements and measures)
 - [x] Cold-open the hook visual at frame 0 (no pop-in delay): done in CueBeats 2026-12-04 (12-frame head start). Measure stayed-to-watch on v3 vs v2.
-- [ ] Micro-beats: keyword-timed pops/punch-ins so `max_static_s` ≤ 2.5 s.
+- [~] Micro-beats: keyword-timed pops/punch-ins so `max_static_s` ≤ 2.5 s (What Short cues added 2026-12-04; audit must learn to see them).
+- [ ] Audit: per-frame pixel diff instead of whole-frame scene score, so element pops count as visual change.
+- [ ] Voice speed test (technical scripts land at ~2.4 words/s, target ≥ 2.6).
 - [ ] Rewrite hooks to ≤ 3 s (e.g. tick: "Your watch has a tiny brake. Here's why!").
 - [~] Loopable endings that lead back into the first line (what-v3, hold-v3 written 2026-12-04; roll out to the rest).
 - [ ] Recurring mascot (original character) that reacts to each reveal.
