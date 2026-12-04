@@ -527,13 +527,19 @@ const Specks: React.FC<{ x: number; y: number; r: number; n: number; size: numbe
   );
 };
 const WhatHook = () => {
-  // optional props: hook_headline (restates the spoken hook); [[mm]] cue times the "UNDER 5 MM" stamp to the voice
+  // optional props: hook_headline (restates the spoken hook). Optional cues keep the long hook beat moving every ~2 s:
+  // [[who]] (a second ruler swings in + "?!" emoji: whose ruler?), [[mm]] (the "UNDER 5 MM" stamp lands on the words).
   const sc = useScene();
-  const mm = useCue("mm", 1.0) + useColdOpen();
+  const cold = useColdOpen();
+  const mm = useCue("mm", 1.0) + cold;
+  const whoCue = useCue("who") + cold;
+  const who = sc.cues["who"] !== undefined ? whoCue : -1;
   return (
     <Bg pal="ocean" seed={61}>
-      <Camera push={[0, 90, 1.0, 1.06]} shakeAt={[mm]}>
+      <Camera push={[0, 90, 1.0, 1.06]} shakeAt={who >= 0 ? [who, mm] : [mm]}>
         <Icon name="Straight ruler" x={540} y={760} size={360} at={0} rotate={-20} />
+        {who >= 0 && <Icon name="Straight ruler" x={820} y={600} size={230} at={who} from="right" rotate={70} seed={3} />}
+        {who >= 0 && <Emo name="thinking" x={250} y={560} size={160} at={who + 8} />}
         <Center top={980}><Stamp text="UNDER 5 MM" at={mm} bg="#ff2e63" size={100} rotate={-4} /></Center>
         <Icon name="Droplet" x={190} y={1150} size={160} at={14} />
       </Camera>
@@ -570,20 +576,29 @@ const WhatNano = () => (
     <Emo name="wow" x={880} y={620} size={150} at={18} />
   </Bg>
 );
-const WhatRulers = ({ dur }: { dur: number }) => (
-  <Bg pal="sunset" seed={64} tag>
-    <Camera push={[0, dur, 1.0, 1.04]} shakeAt={[Math.round(dur * 0.75)]}>
-      <SizeRuler y={850} fill={1} marks={[
-        { at: -9, label: "1 nm", color: "#3a7bff", frame: 30, up: true },
-        { at: -4.7, label: "20 µm", color: "#ff2e63", frame: 70, up: false },
-      ]} />
-      <Center top={990}><Chip text="California → down to 1 nm" at={30} size={50} bg="#cfe0ff" /></Center>
-      <Center top={1085}><Chip text="EU method → from 20 µm" at={70} size={50} bg="#ffd0dc" /></Center>
-      <Center top={1185}><Stamp text="DIFFERENT RULERS!" at={Math.round(dur * 0.75)} bg="#00c271" size={70} rotate={-4} /></Center>
-    </Camera>
-    <Head text="There's *no single ruler*" />
-  </Bg>
-);
+const WhatRulers = ({ dur }: { dur: number }) => {
+  // optional cues [[ca]], [[eu]], [[same]] time the marks, chips and stamp to the voice (beat-local frames); without
+  // them the v2 fixed timings apply. Camera punch-ins on each keep this long beat changing every few seconds.
+  const sc = useScene();
+  const { fps } = useVideoConfig();
+  const at = (name: string, fallback: number) =>
+    sc.cues[name] !== undefined && sc.cues["rulers"] !== undefined ? Math.max(0, Math.round((sc.cues[name] - sc.cues["rulers"]) * fps)) : fallback;
+  const ca = at("ca", 30), eu = at("eu", 70), same = at("same", Math.round(dur * 0.75));
+  return (
+    <Bg pal="sunset" seed={64} tag>
+      <Camera push={[0, dur, 1.0, 1.04]} shakeAt={[ca, eu, same]}>
+        <SizeRuler y={850} fill={1} marks={[
+          { at: -9, label: "1 nm", color: "#3a7bff", frame: ca, up: true },
+          { at: -4.7, label: "20 µm", color: "#ff2e63", frame: eu, up: false },
+        ]} />
+        <Center top={990}><Chip text="California → down to 1 nm" at={ca} size={50} bg="#cfe0ff" /></Center>
+        <Center top={1085}><Chip text="EU method → from 20 µm" at={eu} size={50} bg="#ffd0dc" /></Center>
+        <Center top={1185}><Stamp text="DIFFERENT RULERS!" at={same} bg="#00c271" size={70} rotate={-4} /></Center>
+      </Camera>
+      <Head text="There's *no single ruler*" />
+    </Bg>
+  );
+};
 const WhatEnd = () => (
   <Bg pal="mint" seed={65}>
     <Camera push={[0, 90, 1.08, 1.0]}>

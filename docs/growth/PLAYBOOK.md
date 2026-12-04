@@ -30,13 +30,14 @@ creator blogs and guides (unverified, test before trusting).
 10. **Accuracy is non-negotiable.** Every spoken or on-screen fact maps to a claim in the evidence ledger; numbers keep their qualifiers ("about", "around", "typical"); illustrative scenes keep the ILLUSTRATIVE tag; counters show ≈/≥ only on the final value.
 
 ## Experiments queue (the daily task picks, implements and measures)
-- [ ] Cold-open the hook visual at frame 0 (no pop-in delay) on every v2 scene.
+- [x] Cold-open the hook visual at frame 0 (no pop-in delay): done in CueBeats 2026-12-04 (12-frame head start). Measure stayed-to-watch on v3 vs v2.
 - [ ] Micro-beats: keyword-timed pops/punch-ins so `max_static_s` ≤ 2.5 s.
 - [ ] Rewrite hooks to ≤ 3 s (e.g. tick: "Your watch has a tiny brake. Here's why!").
-- [ ] Loopable endings that lead back into the first line.
+- [~] Loopable endings that lead back into the first line (what-v3, hold-v3 written 2026-12-04; roll out to the rest).
 - [ ] Recurring mascot (original character) that reacts to each reveal.
 - [ ] Per-word SFX accents (pops/whooshes) on stamps; test music level -19 vs -17 dB.
 - [ ] Thumbnails/first frames that work as a still in the Shorts shelf.
 
 ## Measured results
 (Filled in by the daily task from YouTube Studio: views, "viewed vs swiped away", average % viewed, retention drop points.)
+- 2026-12-04: first public Short: a clear majority of feed viewers swiped away and the average view was well under half the length [measured; exact numbers in the private studio records]. Priority stays on frame 0 + first sentence.
