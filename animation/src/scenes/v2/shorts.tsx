@@ -3,7 +3,8 @@
 import React from "react";
 import { AbsoluteFill, interpolate, random, useCurrentFrame, useVideoConfig } from "remotion";
 import { Backdrop, PalName } from "../../kit/Background";
-import { CueBeats, Tx } from "../../kit/Beats";
+import { CueBeats, Tx, useColdOpen } from "../../kit/Beats";
+import { useCue, useScene } from "../../lib/timeline";
 import { Animoji, Fluent } from "../../kit/Emoji";
 import { FluentName, NotoName } from "../../kit/assets";
 import { Balance, Barrel, Bottle, ClockFace, Counter, Escapement, Gear, SizeRuler, Spectrum, Steps } from "../../kit/Mech";
@@ -525,16 +526,21 @@ const Specks: React.FC<{ x: number; y: number; r: number; n: number; size: numbe
     </>
   );
 };
-const WhatHook = () => (
-  <Bg pal="ocean" seed={61}>
-    <Camera push={[0, 90, 1.0, 1.06]} shakeAt={[30]}>
-      <Icon name="Straight ruler" x={540} y={760} size={360} at={0} rotate={-20} />
-      <Center top={980}><Stamp text="UNDER 5 MM" at={30} bg="#ff2e63" size={100} rotate={-4} /></Center>
-      <Icon name="Droplet" x={190} y={1150} size={160} at={14} />
-    </Camera>
-    <Head text="What *counts* as a microplastic?" size={80} />
-  </Bg>
-);
+const WhatHook = () => {
+  // optional props: hook_headline (restates the spoken hook); [[mm]] cue times the "UNDER 5 MM" stamp to the voice
+  const sc = useScene();
+  const mm = useCue("mm", 1.0) + useColdOpen();
+  return (
+    <Bg pal="ocean" seed={61}>
+      <Camera push={[0, 90, 1.0, 1.06]} shakeAt={[mm]}>
+        <Icon name="Straight ruler" x={540} y={760} size={360} at={0} rotate={-20} />
+        <Center top={980}><Stamp text="UNDER 5 MM" at={mm} bg="#ff2e63" size={100} rotate={-4} /></Center>
+        <Icon name="Droplet" x={190} y={1150} size={160} at={14} />
+      </Camera>
+      <Head text={sc.props?.hook_headline ?? "What *counts* as a microplastic?"} size={80} />
+    </Bg>
+  );
+};
 const WhatSmall = () => {
   const f = useT();
   const z = interpolate(f, [0, 60], [1, 2.2], clamp);
