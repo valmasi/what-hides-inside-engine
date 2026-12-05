@@ -6,17 +6,13 @@ from PIL import Image, ImageDraw, ImageFont
 def run():
     started=time.monotonic()
     out=Path("build/fitness-motion"); out.mkdir(parents=True,exist_ok=True)
-    source=Path("private/assets/fitness/original-host-march-atlas-v1.png")
+    source=Path("private/assets/fitness/original-host-march-atlas-v2.png")
     atlas=Image.open(source).convert("RGBA")
-    if atlas.getextrema()[3][0] == 255: raise ValueError("Atlas has no transparency")
     w,h=atlas.size
     def font(size):
         return ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",size)
-    bg=Image.new("RGB",(1280,720))
+    bg=Image.new("RGB",(1280,720),atlas.getpixel((0,0))[:3])
     d=ImageDraw.Draw(bg)
-    for y in range(720):
-        f=y/720
-        d.line((0,y,1280,y), fill=(int(9+10*f),int(27+13*f),int(34+13*f)))
     d.ellipse((340,615,940,680),fill="#193d42",outline="#54817d",width=2)
     d.line((64,102,1216,102), fill="#ce9862",width=2)
     d.text((64,35),"DAILY QUEST FIT",font=font(34),fill="#f8e7d3")
@@ -39,7 +35,7 @@ def run():
     subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-y",
         "-stream_loop","-1","-framerate","20/3","-i",str(out/"pose-%02d.png"),
         "-stream_loop","-1","-i","assets/music/bright-pop.mp3",
-        "-t","12","-vf","fps=30","-af","volume=0.5,loudnorm=I=-16:TP=-2:LRA=7",
+        "-t","12","-vf","minterpolate=fps=30:mi_mode=mci:mc_mode=aobmc:vsbmc=1","-af","volume=0.5,loudnorm=I=-16:TP=-2:LRA=7",
         "-c:v","libx264","-preset","fast","-crf","18","-pix_fmt","yuv420p",
         "-c:a","aac","-b:a","192k","-movflags","+faststart",str(video)],check=True)
     probe=json.loads(subprocess.check_output(["ffprobe","-v","error","-show_streams",
@@ -62,9 +58,9 @@ def run():
         "technical_checks":"pass","exercise_form_review":"pending","owner_review":"pending",
         "release_ready":False,"objects":stored,
         "review_url":gateway.sign(prefix),
-        "limits":["8-key-pose study, not smooth final rig animation","No narration",
+        "limits":["8-key-pose study with optical-flow interpolation; not final rig animation","No narration",
             "AI key-pose anatomy and grounded feet need independent review",
-            "Atlas may have edge artifacts; final cleanup required"]}
+            "Cleaned opaque atlas v2; interpolated limbs may distort"]}
     target=Path("private/records/fitness/motion-"+os.environ["GITHUB_RUN_ID"]+".json")
     target.parent.mkdir(parents=True,exist_ok=True);target.write_text(json.dumps(record,indent=2))
     print("Private motion-study record stored. Release remains blocked.")
