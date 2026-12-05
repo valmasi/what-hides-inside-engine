@@ -1,0 +1,39 @@
+name: Fitness host motion study
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fitness-motion-study
+  cancel-in-progress: false
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      STUDIO_GATEWAY_URL: ${{ secrets.STUDIO_GATEWAY_URL }}
+      STUDIO_UPLOAD_TOKEN: ${{ secrets.STUDIO_UPLOAD_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/private-data
+        with:
+          deploy_key: ${{ secrets.DATA_DEPLOY_KEY }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -q Pillow==11.3.0 PyYAML==6.0.3 pydantic==2.12.4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core > /dev/null
+      - name: Render and verify private motion study
+        run: |
+          mkdir -p build
+          python -m fitness.motion_test > build/fitness-motion.log 2>&1 || { tail -8 build/fitness-motion.log; exit 1; }
+      - name: Persist private result
+        run: |
+          cd private
+          git add records/fitness
+          git commit -qm "Fitness host motion study ${{ github.run_id }}"
+          for attempt in 1 2 3; do
+            git pull -q --rebase && git push -q && exit 0
+            sleep 3
+          done
+          exit 1
