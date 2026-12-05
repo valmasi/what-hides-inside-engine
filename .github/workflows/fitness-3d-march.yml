@@ -1,0 +1,49 @@
+name: Fitness 3D march
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fitness-3d-march
+  cancel-in-progress: false
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      STUDIO_GATEWAY_URL: ${{ secrets.STUDIO_GATEWAY_URL }}
+      STUDIO_UPLOAD_TOKEN: ${{ secrets.STUDIO_UPLOAD_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/private-data
+        with:
+          deploy_key: ${{ secrets.DATA_DEPLOY_KEY }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install cloud renderer
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq blender ffmpeg fonts-dejavu-core >/dev/null
+          python -m pip install -q PyYAML==6.0.3 pydantic==2.12.4
+      - name: Fetch and verify CC0 rig
+        run: |
+          mkdir -p build/fitness-3d
+          curl --fail --silent --show-error --location --retry 3 'https://raw.githubusercontent.com/Seyamalam/blood-league-kickoff/aa02a4e6d8337a0604d2da131bcbbeb1f01badf0/public/assets/vendor/quaternius/night-striker.glb' -o build/fitness-3d/base.glb
+          printf '%s  %s\n' a466828c67a4acc9b2413212ce6d9cde235e3aed9b675680c14fd9673858f118 build/fitness-3d/base.glb | sha256sum -c
+      - name: Bake and render both angles
+        run: |
+          blender --background --factory-startup --python-exit-code 1 --python fitness/march_3d.py -- build/fitness-3d/base.glb >build/fitness-3d/blender.log 2>&1 || { tail -25 build/fitness-3d/blender.log; exit 1; }
+          grep 'Motion QA:' build/fitness-3d/blender.log
+      - name: Verify and store privately
+        run: python -m fitness.package_march_3d
+      - name: Save run record
+        run: |
+          cd private
+          git add records/fitness
+          git commit -qm "3D march review ${{ github.run_id }}"
+          for attempt in 1 2 3; do
+            git pull -q --rebase && git push -q && exit 0
+            sleep 3
+          done
+          exit 1

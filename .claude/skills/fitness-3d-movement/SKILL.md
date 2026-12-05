@@ -1,0 +1,5 @@
+---
+name: fitness-3d-movement
+description: Build and validate reusable skinned Blender movement cycles for Daily Quest Fit.
+---
+Use fitness/march_3d.py and the Fitness 3D march workflow. The cloud job fetches the checksum-pinned CC0 Quaternius model and builds the scene; keep character previews and .blend outputs private. Apply root motion before solving leg IK. Freeze support foot position and orientation, use actual imported joint distances and stable knee poles. Keep wrists and finger poses on the skinned skeleton. Bake and verify the cycle at the requested frame rate. Review front and side video for hand jitter, arm timing, toe clearance, floor contact and knee direction. Validate the production motion, not just helper equations. Record the exact art source, license, motion measurements and remaining appearance differences. Consult [Blender Rigify](https://docs.blender.org/manual/en/latest/addons/rigify/index.html) and [Blender animation and rigging guidance](https://github.com/ra100/blender-claude-plugin/blob/master/skills/blender-animation-rigging/SKILL.md) for maintenance.
