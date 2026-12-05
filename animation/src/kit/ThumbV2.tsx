@@ -30,8 +30,8 @@ const INK = "#1a1440";
 /** Headline line: *word* turns yellow. Heavy outline + drop shadow so it reads at 1/10 size on any palette. */
 const HeadLine: React.FC<{ line: Line; size: number; align: "center" | "left"; maxW: number }> = ({ line, size, align, maxW }) => {
   const l = typeof line === "string" ? { t: line } : line;
-  // auto-fit: Poppins Black caps run ~0.72 em per character, so a long line shrinks instead of overflowing.
-  const fs = Math.round(Math.min(l.size ?? size, maxW / (0.72 * l.t.replace(/\*/g, "").length + 0.3)));
+  // auto-fit: Poppins Black caps run ~0.64 em per character, so a long line shrinks instead of overflowing.
+  const fs = Math.round(Math.min(l.size ?? size, maxW / (0.64 * l.t.replace(/\*/g, "").length + 0.3)));
   return (
     <div style={{ textAlign: align, lineHeight: 1.0, margin: `${fs * 0.04}px 0` }}>
       {l.t.split(" ").map((w, i) => {
@@ -62,7 +62,7 @@ const At: React.FC<{ x: number; y: number; children: React.ReactNode }> = ({ x, 
 export const ThumbV2: React.FC<{ spec: ThumbSpec }> = ({ spec }) => {
   const { width, height } = useVideoConfig();
   const portrait = height > width;
-  const size = spec.size ?? (portrait ? 165 : 118);
+  const size = spec.size ?? (portrait ? 210 : 118);
   const align = spec.align ?? (portrait ? "center" : "left");
   const blockW = spec.width ?? (portrait ? width - 100 : width * 0.6);
   const left = spec.left ?? (portrait ? (width - blockW) / 2 : 48);
