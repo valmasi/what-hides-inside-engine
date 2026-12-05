@@ -75,8 +75,9 @@ def run():
             legs=Image.frombytes("RGB",(600,335),read_exact(decoder.stdout,600*335*3))
             frame.paste(legs,(340,320))
             t=i/30
-            # Small opposite shoulder swings; hand/wrist artwork is a rigid unit.
-            layers=[arm_layer(part,target,pivot,angle(t,side),(1280,720))
+            # Mirrored front-view projection: one fist moves inward while the other moves outward.
+            # Hand and wrist remain a rigid unit; neither shoulder is translated.
+            layers=[arm_layer(part,target,pivot,-side*angle(t,side),(1280,720))
                 for part,target,pivot,side in zip((left,right),targets,pivots,(1,-1))]
             for layer in layers: frame.alpha_composite(layer)
             frame.alpha_composite(torso,(0,0))
