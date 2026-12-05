@@ -12,7 +12,9 @@ def plan(config, start, days=7):
     result = []
     for day in range(days):
         date = start + timedelta(days=day)
-        moves = MOVES[day % 5:] + MOVES[:day % 5]
+        quest = (date - datetime(2026, 12, 6).date()).days + 1
+        offset = date.toordinal() % len(MOVES)
+        moves = MOVES[offset:] + MOVES[:offset]
         for slot in config["slots"]:
             when = datetime(date.year, date.month, date.day, slot["hour"],
                             tzinfo=ZoneInfo(config["timezone"]))
@@ -22,7 +24,7 @@ def plan(config, start, days=7):
                 "job_id": hashlib.sha256(key.encode()).hexdigest()[:20],
                 "date": date.isoformat(), "kind": kind,
                 "publish_at": when.astimezone(timezone.utc).isoformat(),
-                "title": (f"5-Minute No-Jumping Workout | Daily Quest {day+1}"
+                "title": (f"5-Minute No-Jumping Workout | Daily Quest {quest}"
                           if kind == "routine" else
                           f"Controller Down: Try This {moves[0].replace('-', ' ')} Quest"),
                 "duration_seconds": 300 if kind == "routine" else 40,

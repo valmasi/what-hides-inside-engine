@@ -1,7 +1,7 @@
 {
   "brand": "Daily Quest Fit",
   "handle": "DailyQuestFit",
-  "channel_id": null,
+  "channel_id": "UCiQfZlA9LnNyLyMCRVkFSMw",
   "timezone": "Europe/London",
   "slots": [
     {
@@ -19,5 +19,7 @@
   "music": "bright-pop",
   "character_rights_verified": false,
   "movement_reviewed": false,
-  "first_render_approved": false
+  "first_render_approved": false,
+  "oauth_environment": "fitness-publish",
+  "channel_created_verified_at": "2026-12-05"
 }

@@ -11,6 +11,10 @@ class PlannerTests(unittest.TestCase):
         self.assertEqual(jobs,plan(self.config,date(2026,12,6)))
         self.assertEqual(len(jobs),14)
         self.assertEqual(len({j["job_id"] for j in jobs}),14)
+    def test_overlapping_windows_match(self):
+        wide=plan(self.config,date(2026,12,6),7)
+        narrow=plan(self.config,date(2026,12,8),2)
+        self.assertEqual([j for j in wide if j["date"] in {"2026-12-08","2026-12-09"}],narrow)
     def test_dst(self):
         jobs=plan(self.config,date(2027,3,28),1)
         self.assertEqual(jobs[0]["publish_at"],"2027-03-28T06:00:00+00:00")
