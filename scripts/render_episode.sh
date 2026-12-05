@@ -19,6 +19,8 @@ python -m studio.cli assemble "$EP"
 for T in $(python -c "import yaml;print(' '.join(yaml.safe_load(open('$EP/episode.yml')).get('thumbnails') or []))"); do
   (cd animation && npx remotion still src/index.ts Thumb "../$B/thumb_$T.png" --props="{\"id\":\"$T\"}" --log=error)
 done
+EPID=$(python -c "import yaml;print(yaml.safe_load(open('$EP/episode.yml'))['id'])")
+python scripts/render_packaging.py --one "$EPID" "$B" || echo "packaging cover failed (non-fatal)"
 python -m studio.cli qa "$EP" ${SKIP_ASR:+--skip-asr} | tee "$B/qa.txt"
 [ "$KIND" = "short" ] && { python scripts/shorts_audit.py "$B" || true; }
 cat "$B/timings.env"

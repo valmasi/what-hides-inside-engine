@@ -1,5 +1,22 @@
 # Growth log (newest first)
 
+## 2026-12-05 (afternoon) — packaging: catchy titles + covers on every video
+- Owner: "a strong engaging thumbnail and a catchy title for each video ... applied accurately, strongly, captivating".
+- Found: the channel can upload custom 9:16 Shorts covers in Studio; covers show in search, channel page, Shorts shelf
+  and subscriptions (not in the swipe feed, where the title over the video is what is seen). Long films have A/B testing.
+- Research [claimed]: short titles keep the curiosity gap open; contradiction / hidden-thing / number-clash formats;
+  informational Shorts do best with a direct, specific promise; titles must summarise the video honestly.
+  Sources: vidiq.com/blog/post/youtube-shorts-titles · air.io/en/audience-growth/how-to-write-a-youtube-title-that-gets-clicked-research-across-11-niches ·
+  overseeros.com/blog/best-youtube-shorts-title-formulas · wbcomdesigns.com/do-youtube-shorts-thumbnails-really-matter ·
+  vidiq.com/blog/post/youtube-shorts-custom-thumbnails
+- Built: `animation/src/kit/ThumbV2.tsx` (ThumbShort 1080x1920, ThumbLong 1280x720; auto-fit headline, 3D emoji hero,
+  stamp/chip, brand pill), `scripts/render_packaging.py` + `packaging.yml` workflow (renders from the private
+  `config/packaging.yml`, checks title length/caps/claims and cover word count/size, stores privately).
+  Every episode render now also makes `thumb_cover.jpg`; private upload uses the packaging title + cover; scheduling
+  keeps the packaging title.
+- Applied in Studio: new titles + covers on all 9 public/scheduled Shorts and the 3 private long films.
+  Baseline numbers before the change are kept in the private studio records (records/packaging_applied.json).
+
 ## 2026-12-05 — faster hooks for spring/detect; audit learns to see pops
 - Studio data reviewed (details kept in the private studio records only). Working rule reinforced: hook ≤ 3 s, and the
   next line must pay off or escalate at once.

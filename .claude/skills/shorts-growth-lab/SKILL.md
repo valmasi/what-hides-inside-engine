@@ -1,6 +1,6 @@
 ---
 name: shorts-growth-lab
-description: Daily research-and-improve loop for the What Hides Inside Shorts. Studies top animated explainer channels, reads our own YouTube Studio stats, updates docs/growth/PLAYBOOK.md, implements one or two improvements in the engine, renders test versions on the free public runners, audits and frame-reviews them, and reports to the owner. Never publishes.
+description: Daily research-and-improve loop for the What Hides Inside Shorts. Studies top animated explainer channels, reads our own YouTube Studio stats, updates docs/growth/PLAYBOOK.md, implements one or two improvements in the engine, renders test versions on the free public runners, audits and frame-reviews them, and writes and applies each video's packaging (catchy title + cover), and reports to the owner. Never publishes.
 ---
 
 # Shorts growth lab
@@ -11,7 +11,10 @@ The goal is Shorts that are accurate, captivating and built to go viral. Each ru
 - **Cloud-only rendering.** Render only through GitHub Actions on `valmasi/what-hides-inside-engine` (public, free minutes).
   - Never install software, render or download large files on the owner's laptop.
   - A shallow clone of the two small repos into the session scratchpad is fine. Delete it at the end.
-- **Never publish.** Do not upload, schedule, reschedule, change visibility, edit or delete any YouTube video.
+- **Never publish.** Do not upload, schedule, reschedule, change visibility or delete any YouTube video.
+  The one edit allowed (owner, 2026-12-05) is packaging: a video's **title and thumbnail/cover** in YouTube Studio,
+  following the Packaging rules in the playbook, with the old title kept in `config/packaging.yml` (`previous_title`)
+  and the change logged in the private `records/packaging_applied.json`. Descriptions, visibility and schedule stay as they are.
 - **Respect owner decisions.** Do not change `approvals` or `budget` in config/studio.yml.
 - **Don't spend private minutes.** Do not trigger workflows in the private repo `valmasi/ai-animation-studio`; its December minutes are used up. Swapping an improved Short into a scheduled slot needs the owner's explicit OK in chat. Recommend it instead.
 - **Accuracy first.**
@@ -50,9 +53,21 @@ The goal is Shorts that are accurate, captivating and built to go viral. Each ru
    - Engine repo: append to `docs/growth/LOG.md` (date, research findings with sources, changes, audit scores before/after) and update `PLAYBOOK.md` rules/experiments.
    - Private repo: stats and review links in `records/growth/`.
    - Commit to both with the attribution line.
+8b. **Packaging (every run).** Strong titles and covers are part of the goal, not an afterthought.
+   - Every Short that is scheduled or public, and every new version, must have an entry in the private
+     `config/packaging.yml` (title, ledger claims, cover spec). Write missing ones first.
+   - Read impressions click-through rate and "viewed vs swiped away" per video in Studio. For the weakest public or
+     scheduled video, write a better title and/or cover (one change at a time; leave a video >= 48 h after a change).
+   - Render covers with `gh workflow run packaging.yml -R valmasi/what-hides-inside-engine` (blank = all, or
+     `-f jobs="<job> <job>"`). All checks must PASS. Look at the review sheet through the signed link in the private
+     `records/reviews/packaging-<run>.md`: words readable at shelf size, nothing cut off, hero object really in the video.
+   - Apply in YouTube Studio (Claude in Chrome, channel What Hides Inside): video → Details → title box → Thumbnail
+     "Upload file" → Save; confirm "Changes saved" and the new cover in the preview. Images must be copied into the
+     session's own scratchpad before uploading.
+   - Log title before/after and CTR before in `records/packaging_applied.json` and the LOG.md entry.
 9. **Report to the owner** in plain words, at most 12 lines:
    - what you learned
-   - what you changed
+   - what you changed (including any new titles/covers, quoted)
    - audit scores before and after, plus stats so far
    - the private review link(s)
    - a single question if a swap or anything else needs their OK, e.g. "Swap the improved tick Short into its 4 Dec slot?"

@@ -2,6 +2,7 @@
 packaging rules, store the images privately in R2 and write a private review record with a signed link.
 
     python scripts/render_packaging.py <run_id> [job ...]
+    python scripts/render_packaging.py --one <job> <build dir>   # cover for one episode render -> thumb_cover.jpg
 
 config/packaging.yml (private):
     videos:
@@ -78,7 +79,25 @@ def sheet(images: list[Path], dest: Path) -> None:
                     "-q:v", "3", str(dest)], check=True)
 
 
+def one(job: str, build: Path) -> None:
+    """Called by render_episode.sh: render this episode's cover (if packaging has an entry) into its build dir."""
+    f = ROOT / "config" / "packaging.yml"
+    v = (yaml.safe_load(f.read_text(encoding="utf-8")) or {}).get("videos", {}).get(job) if f.exists() else None
+    if not v:
+        print(f"packaging: no entry for {job} (add title + thumb to config/packaging.yml before upload)")
+        return
+    OUT.mkdir(parents=True, exist_ok=True)
+    problems = check(job, v)
+    img = render(job, v)
+    (build / "thumb_cover.jpg").write_bytes(img.read_bytes())
+    (build / "packaging.json").write_text(json.dumps({"job": job, "title": v["title"], "problems": problems}, indent=1))
+    print(f"packaging: cover rendered, {'PASS' if not problems else 'FAIL (' + '; '.join(problems) + ')'}")
+
+
 def main() -> None:
+    if sys.argv[1] == "--one":
+        one(sys.argv[2], Path(sys.argv[3]).resolve())
+        return
     run_id = sys.argv[1]
     only = set(sys.argv[2:])
     cfg = yaml.safe_load((ROOT / "config" / "packaging.yml").read_text(encoding="utf-8"))

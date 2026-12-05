@@ -30,6 +30,25 @@ creator blogs and guides (unverified, test before trusting).
 9. **A consistent, recognisable look** (palette, 3D emoji, bright stamps) and, to test, a recurring mascot. [observed]
 10. **Accuracy is non-negotiable.** Every spoken or on-screen fact maps to a claim in the evidence ledger; numbers keep their qualifiers ("about", "around", "typical"); illustrative scenes keep the ILLUSTRATIVE tag; counters show ≈/≥ only on the final value.
 
+## Packaging: titles + thumbnails (owner 2026-12-05: "a strong engaging thumbnail and a catchy title for each video")
+Where it counts: the swipe feed (most of our views) shows the video itself plus the title over it; search, the channel
+page, the Shorts shelf and subscriptions show the cover. Our channel can upload custom 9:16 Shorts covers in Studio
+(verified 2026-12-05). Long films: 16:9 thumbnail + title, A/B testing available in Studio.
+11. **Title = the hook, sharpened.** Front-load the surprise or the open question; 35-55 characters; reads in full on a
+    phone; the video pays it off; rests only on ledger claims (listed in `config/packaging.yml`). Formats that work:
+    contradiction ("Your Card Has No Battery. So How Does Tap Work?"), a hidden thing ("The Tiny Brake Inside Every
+    Mechanical Watch"), a number clash ("Study A found X. Study B found 100,000 X. Why?"), the twist as a question. No all-caps, at most 2 ?/!, no promise the video doesn't keep. [claimed:
+    vidIQ, AIR Media Tech 2026 study, Overseeros] → `render_packaging.py` checks
+12. **Cover = 1-6 huge words + one hero object that is really in the video.** Words restate the hook (not the title
+    word for word); yellow on the key word; heavy outline; readable at shelf size; same look on every video
+    (bright palette, 3D emoji hero, stamp, "WHAT HIDES INSIDE" pill). Numbers keep their units/qualifiers
+    (e.g. "per litre"). [claimed + house style] → `ThumbV2`
+13. **Every new video ships with packaging.** No upload without a `config/packaging.yml` entry: the render makes
+    `thumb_cover.jpg`, the private upload uses that title and cover, and scheduling never reverts the title.
+14. **Measure it.** Studio: impressions click-through rate (shelf/search/browse) and the "viewed vs swiped away" share.
+    Change one thing at a time, wait >= 48 h, log before/after in LOG.md; long films: use Studio A/B testing
+    (thumbnail and title) once public.
+
 ## Experiments queue (the daily task picks, implements and measures)
 - [x] Cold-open the hook visual at frame 0 (no pop-in delay): done in CueBeats 2026-12-04 (12-frame head start). Measure stayed-to-watch on v3 vs v2.
 - [~] Micro-beats: keyword-timed pops/punch-ins so `max_static_s` ≤ 2.5 s (What Short cues added 2026-12-04; audit must learn to see them).
@@ -40,7 +59,8 @@ creator blogs and guides (unverified, test before trusting).
 - [ ] Break up the remaining 5-6 s static stretches in spring/detect v3 with keyword micro-beats.
 - [ ] Recurring mascot (original character) that reacts to each reveal.
 - [ ] Per-word SFX accents (pops/whooshes) on stamps; test music level -19 vs -17 dB.
-- [ ] Thumbnails/first frames that work as a still in the Shorts shelf.
+- [x] Covers + catchy titles on every video (2026-12-05, see Packaging). Next: measure CTR per cover; test a
+      face/mascot reaction on covers; test question vs statement titles on the same topic.
 
 ## Measured results
 (Filled in by the daily task from YouTube Studio: views, "viewed vs swiped away", average % viewed, retention drop points.)
