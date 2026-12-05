@@ -1,38 +1,53 @@
-# Daily Quest Fit — implementation record, 5 December 2026
+# Daily Quest Fit — handover, 5 December 2026
 
-Status: setup in progress, NOT an operational autonomous channel.
-User approved the attractive adult anime before/after concept and requested end-to-end automation.
-Prepared YouTube channel form: Daily Quest Fit / @DailyQuestFit (available). Final Create
-accepts YouTube Terms and requires action-time owner confirmation. No channel ID exists yet.
+Status: channel created and verified; production automation NOT live.
 
-Implemented here: deterministic 2-jobs/day queue planner, DST-aware publish timestamps,
-stable job IDs, fail-closed launch checks, cloud preflight/tests/artifact workflow,
-fitness production role. Existing documentary channels and schedules unchanged.
+## Verified
+- Channel: https://www.youtube.com/@DailyQuestFit
+- ID: UCiQfZlA9LnNyLyMCRVkFSMw
+- Owner clicked Create. Signed-in Studio identity verified, profile description saved.
+- Engine commit b5034ecc4a38901d1997c66ea02c48781b04cc58.
+- Fitness preflight SUCCESS: https://github.com/valmasi/what-hides-inside-engine/actions/runs/47577652350
+- General engine CI SUCCESS: https://github.com/valmasi/what-hides-inside-engine/actions/runs/47577652406
+- Twelve cloud tests cover queue stability, overlapping planning windows, DST, channel guard,
+  duration, bounds, hash changes, self-review rejection, missing rights, path traversal,
+  assembly command generation and separate portrait requirement.
+- Independent reviewer found overlapping-window content drift. Fixed to absolute-date selection.
+  Remaining upload recommendations: durable intent/session before upload, receipt immediately after
+  upload, reconcile ambiguity, serialize channel/job/master, private before scheduling, reject past dates.
 
-Default proposed cadence: one five-minute routine at 07:00 and one 40-second Short at
-18:00 Europe/London. Not activated. GitHub cron is not an exact publication timer;
-pre-upload approved videos and use YouTube publishAt for punctual release.
+## Implemented code
+- fitness/planner.py: deterministic one 5-minute routine and one 40-second Short daily,
+  initial target slots 07:00 / 18:00 Europe/London. No active publishing schedule.
+- fitness/assets.py: validates exact hashes and independent reviews before constructing cloud
+  FFmpeg assembly for approved exercise loops. Emits SILENT movement pass only, not final video.
+- .claude/skills/fitness-producer and fitness-form-review: deployed source instructions.
+- config records verified channel, separate OAuth environment, launch disabled.
+- Private repo scripts/connect_fitness.py: stdlib, loopback OAuth with PKCE/state, verifies new
+  channel, stores credentials only in GitHub fitness-publish. Never overwrites old environment.
+- Matching small local helper: C:/Users/siral/.claude/workout-quest-approval/connect_fitness.py.
+  It has NOT been executed or end-to-end tested. No dependencies/models installed locally.
 
-Available engine components: Qwen3-TTS designed energetic British male and ACE bright-pop,
-Remotion visual kit, R2 gateway. Their existence does not mean the workout render is done.
-Official Remotion skills source: https://github.com/remotion-dev/skills at commit
-10b5cd071dbddba63e0cf14f651a0dea529eae53. Full vendor skill bundle not installed yet.
-Blender/Rigify is the intended free rigging tool; no new third-party scripts executed.
+## Immediate access blocker
+Local GitHub CLI token invalid. Connected GitHub plugin works for code but cannot store repository
+secrets. Owner must use their own PowerShell:
+1. & 'C:/Program Files/GitHub CLI/gh.exe' auth login -h github.com
+2. python 'C:/Users/siral/.claude/workout-quest-approval/connect_fitness.py'
+Choose Daily Quest Fit on Google consent, authorize YouTube management and read-only analytics.
+Never paste client secrets, OAuth codes or refresh tokens into chat.
+OAuth helper reads existing Google Desktop client from ai-daily/secrets without displaying it.
+This is lightweight account connection only, not local production. Skip it if no valid existing client.
+Google sign-in may require owner action. No password/2FA handling by the pipeline.
 
-Remaining implementation:
-1. Confirm YouTube Terms at Create, create channel and record ID.
-2. Authorize a separate fitness OAuth environment; never overwrite documentary secrets.
-3. Resolve commercial rights for the reference character (a screenshot from another creator).
-   Approved image is concept art, not a rig or a rights grant. Avoid copying creator initials.
-4. Build/obtain a licensed high-quality rig, produce movement cycles with real foot contact,
-   and independently review front/side exercise form. Current local block preview is not final.
-5. Render an actual cloud sample with voice/music, get first-render owner approval.
-6. Implement durable render/upload state machine, metrics ingestion and scheduler using the
-   verified channel ID. Publish guard must check launch_blockers plus each asset's QA and review.
-7. Benchmark before setting any recurring expenditure ceiling. New project spending authority
-   is zero; historic £5 approval was for documentary renders, not this fitness subscription.
-8. Activate scheduler only after a successful private upload/reconciliation test.
-
-Private concept files remain on owner's workspace at workout-quest-approval; not uploaded here.
-Queue order rotation is a draft, not adequate editorial variety for months of unattended posting.
-Growth target is aspirational; no service can guarantee one million subscribers in two months.
+## Remaining production work
+- Character commercial provenance unresolved: user asked whether exact licensed or original broad look.
+  Approved raster concept is not a rig; do not claim it has been animated.
+- Build licensed high-quality rig, exact exercise cycles and independent front/side form review.
+- Render actual cloud sample with energetic male voice, approved upbeat music, overlays,
+  accessible cues, portrait layout, humorous accurate before/after cover.
+- Final media QA, owner sample approval, private upload test.
+- Durable production/upload scheduler and analytics ingestion still require implementation.
+- New recurring paid authority is zero. Existing public-engine free runner used for tests only.
+- Third-party Remotion vendor bundle not installed: repository license absent at inspected pin;
+  consult official docs without redistributing unlicensed source. Existing engine dependencies unchanged.
+- No fitness videos uploaded, published, scheduled or rendered. No growth guarantee.
