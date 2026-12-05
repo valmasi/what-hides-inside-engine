@@ -42,8 +42,9 @@ Status: channel created and verified; production automation NOT live.
 - User completed unverified-app consent manually; no warning bypass by agent.
 
 ## Remaining production work
-- Character commercial provenance unresolved: user asked whether exact licensed or original broad look.
-  Approved raster concept is not a rig; do not claim it has been animated.
+- Owner requested a distinct ORIGINAL host and approved its design. See fitness/character.json.
+  Source concept and all production artwork stored in private/assets/fitness. Old screenshot character retired.
+  Concept is not a 3D rig. Eight-key-pose motion study exists; no final exercise animation approval.
 - Build licensed high-quality rig, exact exercise cycles and independent front/side form review.
 - Render actual cloud sample with energetic male voice, approved upbeat music, overlays,
   accessible cues, portrait layout, humorous accurate before/after cover.
@@ -52,4 +53,25 @@ Status: channel created and verified; production automation NOT live.
 - New recurring paid authority is zero. Existing public-engine free runner used for tests only.
 - Third-party Remotion vendor bundle not installed: repository license absent at inspected pin;
   consult official docs without redistributing unlicensed source. Existing engine dependencies unchanged.
-- No fitness videos uploaded, published, scheduled or rendered. No growth guarantee.
+- No fitness videos uploaded to YouTube, published or scheduled. Three private cloud motion studies rendered;
+  latest run 47579404044 is the corrected cleaned/interpolated version. No growth guarantee.
+
+## Original host production — continued after design approval
+- Owner approved distinct teal/copper adult anime host ("good, contimue").
+- New humorous before/after cover: private/assets/fitness/original-host-before-after-v1.png.
+- New avatar: private/assets/fitness/original-host-avatar-v1.png; applied to verified Daily Quest Fit
+  profile in Studio, Publish returned to disabled saved state. Banner still outstanding.
+- Cloud-rendered 12-second 1280x720 motion study with bright-pop music, eight key poses, optical-flow
+  interpolation at 30fps container. No narration. Render/store took 50.01 seconds; free public runner.
+- Successful run: https://github.com/valmasi/what-hides-inside-engine/actions/runs/47579404044
+- Video SHA256: 489e84ea6d9b764e1222c11356ca63d643cd67ee70333236f81a150c6d8f8de0.
+- Stored/checked in private R2; duration/resolution/fps/audio assertions passed.
+- Browser playback verified: 12 seconds, currentTime advanced, readyState 4, playing.
+- Private review URL in private records/fitness/motion-47579404044.json (7-day expiry).
+- Independent reviewer Fermat: v1 cutout fringes rejected, cleanup v2 resolved red/green artifacts.
+  V2 still has faint/missing hair-streak/jewelry, soft face/hands, inadequate contact shadows,
+  stiffness and possible interpolation distortion. NOT approved fitness instruction or release.
+- Keep this explicitly a movement study, not the user's requested professional finished routine.
+  Next: continuous controlled animation/rig with improved contact/identity, full voice cues,
+  independently reviewed movements, actual full routine and portrait Short, owner sample approval.
+- Planned twice-daily automated production still not live; durable publisher/analytics remain.
