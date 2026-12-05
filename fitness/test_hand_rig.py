@@ -15,4 +15,10 @@ class HandRigTests(unittest.TestCase):
             self.assertAlmostEqual(angle(t,1),-angle(t,-1))
             self.assertAlmostEqual(angle(t,1),angle(t+CYCLE,1))
             self.assertLess(abs(angle(t+1/30,1)-angle(t,1)),1.5)
+    def test_front_view_one_fist_inward_other_outward(self):
+        # At the first raised-knee beat, left-screen fist comes toward center.
+        for side,shoulder,hand in [(1,(0,0),(0,200)),(-1,(100,0),(100,200))]:
+            p=rotate_point(hand,shoulder,-side*angle(.3,side))
+            self.assertGreater(p[0],hand[0])
+            self.assertAlmostEqual(math.dist(p,shoulder),200)
 if __name__=="__main__": unittest.main()
