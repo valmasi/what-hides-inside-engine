@@ -61,8 +61,7 @@ def run():
         "cycle_seconds":1.2,"voice":None,"music":"bright-pop","render_seconds":round(time.monotonic()-started,2),
         "technical_checks":"pass","exercise_form_review":"pending","owner_review":"pending",
         "release_ready":False,"objects":stored,
-        "video_url":gateway.sign(prefix+"/motion-test.mp4"),
-        "frame_urls":[gateway.sign(prefix+"/pose-02.png"),gateway.sign(prefix+"/pose-06.png")],
+        "review_url":gateway.sign(prefix),
         "limits":["8-key-pose study, not smooth final rig animation","No narration",
             "AI key-pose anatomy and grounded feet need independent review",
             "Atlas may have edge artifacts; final cleanup required"]}
