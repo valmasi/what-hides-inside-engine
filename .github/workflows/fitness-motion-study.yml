@@ -26,7 +26,8 @@ jobs:
       - name: Render and verify private motion study
         run: |
           mkdir -p build
-          python -m fitness.motion_test > build/fitness-motion.log 2>&1 || { tail -8 build/fitness-motion.log; exit 1; }
+          python -m unittest fitness.test_hand_rig -v > build/hand-rig-tests.log 2>&1
+          python -m fitness.hand_fix > build/fitness-motion.log 2>&1 || { tail -8 build/fitness-motion.log; exit 1; }
       - name: Persist private result
         run: |
           cd private
