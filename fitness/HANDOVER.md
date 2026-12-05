@@ -26,18 +26,20 @@ Status: channel created and verified; production automation NOT live.
 - Private repo scripts/connect_fitness.py: stdlib, loopback OAuth with PKCE/state, verifies new
   channel, stores credentials only in GitHub fitness-publish. Never overwrites old environment.
 - Matching small local helper: C:/Users/siral/.claude/workout-quest-approval/connect_fitness.py.
-  It has NOT been executed or end-to-end tested. No dependencies/models installed locally.
+  Executed successfully: OAuth returned the expected channel and all four secrets were stored.
+  No dependencies/models installed locally.
 
-## Immediate access blocker
-Local GitHub CLI token invalid. Connected GitHub plugin works for code but cannot store repository
-secrets. Owner must use their own PowerShell:
-1. & 'C:/Program Files/GitHub CLI/gh.exe' auth login -h github.com
-2. python 'C:/Users/siral/.claude/workout-quest-approval/connect_fitness.py'
-Choose Daily Quest Fit on Google consent, authorize YouTube management and read-only analytics.
-Never paste client secrets, OAuth codes or refresh tokens into chat.
-OAuth helper reads existing Google Desktop client from ai-daily/secrets without displaying it.
-This is lightweight account connection only, not local production. Skip it if no valid existing client.
-Google sign-in may require owner action. No password/2FA handling by the pipeline.
+## Account connection verified
+- Owner completed Google consent. Helper exited 0 and verified UCiQfZlA9LnNyLyMCRVkFSMw.
+- GitHub fitness-publish contains YT_CHANNEL_ID, YT_CLIENT_ID, YT_CLIENT_SECRET,
+  YT_REFRESH_TOKEN, created 2026-12-05 22:40 UTC. Secret NAMES only inspected.
+- OAuth scopes requested: youtube.force-ssl and yt-analytics.readonly.
+- Existing documentary environment unchanged; no videos uploaded.
+- Local default execution falsely reported invalid GitHub credentials because network/keyring
+  access was restricted. Authorized elevated verification confirmed valid keyring login.
+  Do not repeatedly ask owner to sign in again on that misleading failure.
+- End-to-end cloud API/analytics check and private upload remain untested.
+- User completed unverified-app consent manually; no warning bypass by agent.
 
 ## Remaining production work
 - Character commercial provenance unresolved: user asked whether exact licensed or original broad look.
