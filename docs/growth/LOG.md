@@ -1,5 +1,25 @@
 # Growth log (newest first)
 
+## 2026-12-05 — faster hooks for spring/detect; audit learns to see pops
+- Studio data reviewed (details kept in the private studio records only). Working rule reinforced: hook ≤ 3 s, and the
+  next line must pay off or escalate at once.
+- Research: no official "stayed to watch" benchmark; compare against your own Shorts of similar length [claimed].
+  "Anti-hook" style (start on the content itself, no "here's something wild" framing) is credited to the top animated
+  Shorts channel [claimed, second-hand]. Sources: shortimize.com/blog/youtube-shorts-retention-rate ·
+  bytecap.io/research/youtube-shorts-retention-benchmarks · saturaai.com/blog/anti-hooks-youtube-shorts-opener-strategy ·
+  support.google.com/youtube/answer/9314415
+- Changed (engine): `shorts_audit.py` measures visual change with a regional pixel diff (90x160 grey frames, 10x10
+  blocks, caption band masked, ≥0.4 s apart) instead of the whole-frame scene score; the old figure stays as
+  `scene_cuts_per_10s`, and `block_diff_p50_p90_max` is logged for tuning. Unit test added. Detect hook takes a
+  `hook_headline` (shown until a `[[filter]]` cue) and a `[[litres]]` cue that lands the counter on the spoken number.
+- New narration versions for two Shorts (same ledger claims, ILLUSTRATIVE kept, no new facts): shorter hooks with the
+  filler opener cut, and endings that loop back to the hook.
+- shorts_audit (pixel-diff audit): spring v2 **67** → v3 **89**; detect v3 **89**. Remaining fail on both:
+  `no_long_static` (5-6 s stretches). Frame review clean.
+- Caveat: the block-diff median sits close to the threshold, so continuous motion may inflate `changes_per_10s`;
+  tune with more renders.
+- Next: break up the 5-6 s static stretches with micro-beats; roll fast hook + loop ending out to the remaining Shorts.
+
 ## 2026-12-04 — cold open + faster hooks
 - First real-audience signal (private numbers in the studio repo): most feed viewers swipe in the first seconds, so the
   first frame and first sentence are the biggest lever. Retention curve not yet available (Studio needs up to 2 days).

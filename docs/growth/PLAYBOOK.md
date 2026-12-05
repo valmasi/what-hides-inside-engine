@@ -19,7 +19,8 @@ creator blogs and guides (unverified, test before trusting).
 
 ## Rules (current)
 1. **The first frame is the hook.** Something striking is already on screen at frame 0. No logo, no title card, no fade from black. Narration starts within 0.5 s. [claimed by several 2026 guides; matches top channels] → audit `starts_immediately`, `instant_motion`
-2. **Hook sentence ≤ ~3 s and ends with "?" or "!"**: a surprising claim or question the video then pays off. [claimed] → `fast_hook`, `hook_punctuation`
+2. **Hook sentence ≤ ~3 s and ends with "?" or "!"**: a surprising claim or question the video then pays off. Start on the content itself: no "here's something wild" framing. [measured + claimed] → `fast_hook`, `hook_punctuation`
+2b. **The line right after the hook pays off or escalates at once**, never a slow set-up. [measured]
 3. **Say it twice: voice + on-screen text.** The headline restates the hook for muted viewers. [claimed]
 4. **Something visibly changes at least every 2-2.5 s**: a new element, camera punch, cut, stamp or transition. Long explanatory beats get micro-beats keyed to keywords. [observed: ~2.5-3.5 s shots; claimed: 1.5-3 s] → `no_long_static`, `dense_changes`
 5. **Energetic, clear pace: ~2.6-3.6 words/s**, short sentences. [our voice tests] → `energetic_pace`
@@ -32,10 +33,11 @@ creator blogs and guides (unverified, test before trusting).
 ## Experiments queue (the daily task picks, implements and measures)
 - [x] Cold-open the hook visual at frame 0 (no pop-in delay): done in CueBeats 2026-12-04 (12-frame head start). Measure stayed-to-watch on v3 vs v2.
 - [~] Micro-beats: keyword-timed pops/punch-ins so `max_static_s` ≤ 2.5 s (What Short cues added 2026-12-04; audit must learn to see them).
-- [ ] Audit: per-frame pixel diff instead of whole-frame scene score, so element pops count as visual change.
+- [x] Audit: regional pixel diff instead of whole-frame scene score (2026-12-05). Tune the threshold (continuous motion may over-count).
 - [ ] Voice speed test (technical scripts land at ~2.4 words/s, target ≥ 2.6).
 - [ ] Rewrite hooks to ≤ 3 s (e.g. tick: "Your watch has a tiny brake. Here's why!").
-- [~] Loopable endings that lead back into the first line (what-v3, hold-v3 written 2026-12-04; roll out to the rest).
+- [~] Loopable endings + fast hooks: what, hold (12-04), spring, detect (12-05); still to do: token, hands, differ.
+- [ ] Break up the remaining 5-6 s static stretches in spring/detect v3 with keyword micro-beats.
 - [ ] Recurring mascot (original character) that reacts to each reveal.
 - [ ] Per-word SFX accents (pops/whooshes) on stamps; test music level -19 vs -17 dB.
 - [ ] Thumbnails/first frames that work as a still in the Shorts shelf.
