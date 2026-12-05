@@ -56,11 +56,17 @@ def sphere(name, center, axis, radii, mat):
 
 
 def attach(obj, rig, joint):
-    transform = obj.matrix_world.copy()
+    bpy.context.view_layer.update()
+    saved_world = obj.matrix_world.copy()
     obj.parent = rig
     obj.parent_type = "BONE"
     obj.parent_bone = joint
-    obj.matrix_world = transform
+    bpy.context.view_layer.update()
+    obj.matrix_world = saved_world
+    bpy.context.view_layer.update()
+    if max((obj.matrix_world[i][j]-saved_world[i][j]).__abs__()
+           for i in range(4) for j in range(4)) > 0.0001:
+        raise ValueError(f"Attachment changed authored transform: {obj.name}")
 
 
 def build(asset):
@@ -274,7 +280,11 @@ def build(asset):
 
     scene = bpy.context.scene
     scene.render.engine="CYCLES"
-    scene.cycles.samples=10
+    scene.cycles.samples=6
+    scene.cycles.max_bounces=3
+    scene.cycles.diffuse_bounces=1
+    scene.cycles.glossy_bounces=1
+    scene.render.use_persistent_data=True
     scene.cycles.use_denoising=True
     scene.render.threads_mode="FIXED"
     scene.render.threads=4
@@ -322,6 +332,11 @@ def build(asset):
         cam.data.ortho_scale=1.24*height
         scene.camera=cam
     scene.frame_set(11)
+    bpy.context.view_layer.update()
+    for obj in scene.objects:
+        if obj.name == "Hair cap" or obj.name.startswith("Swept lock"):
+            if max(obj.dimensions) > .20 * height:
+                raise ValueError(f"Hair mesh out of proportion at render pose: {obj.name}")
     bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"quest-fit-march.blend"))
 
     for name in ("front","side"):
