@@ -153,3 +153,22 @@ def test_caption_check_ignores_number_and_spelling_forms():
     ref = captions._tokens("around two hundred and forty thousand particles per litre, one nanometre")
     hyp = captions._tokens("around 240,000 particles per liter, 1 nanometer")
     assert captions.wer(ref, hyp) == 0
+
+
+def test_shorts_audit_sees_local_pops():
+    """A pop-in covering one small region counts as a change; caption-band flicker and slow drift do not."""
+    import importlib.util
+    import numpy as np
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location("sa", Path(__file__).resolve().parents[1] / "scripts" / "shorts_audit.py")
+    sa = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sa)
+    n = 40
+    fr = np.full((n, sa.DH, sa.DW), 60, dtype=np.uint8)
+    for i in range(n):
+        fr[i] += np.uint8(i // 4)               # slow global drift: ~0.25 grey levels a frame
+        fr[i, 115:120, :] = 255 if i % 2 else 0  # caption highlight flicker (masked)
+    fr[10:, 20:40, 30:50] = 230                  # a pop-in at frame 10 (1.0 s)
+    fr[25:, 60:70, 10:20] = 0                    # a small stamp at frame 25 (2.5 s)
+    t = sa.change_times(sa.block_diffs(fr))
+    assert t == [1.0, 2.5]

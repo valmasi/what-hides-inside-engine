@@ -15,8 +15,8 @@ import { Captions, Chip, display, Headline, IllustrativeTag, Stamp, YELLOW } fro
 const W = 1080, H = 1920;
 
 // ---------------------------------------------------------------- shared helpers
-const Head: React.FC<{ text: string; at?: number; size?: number; top?: number }> = ({ text, at = 3, size = 84, top = 250 }) => (
-  <div style={{ position: "absolute", left: 60, right: 60, top }}><Headline text={text} at={at} size={size} /></div>
+const Head: React.FC<{ text: string; at?: number; size?: number; top?: number; out?: number }> = ({ text, at = 3, size = 84, top = 250, out }) => (
+  <div style={{ position: "absolute", left: 60, right: 60, top }}><Headline text={text} at={at} size={size} out={out} /></div>
 );
 const Center: React.FC<{ top: number; children: React.ReactNode }> = ({ top, children }) => (
   <div style={{ position: "absolute", left: 0, right: 0, top, textAlign: "center" }}>{children}</div>
@@ -620,21 +620,34 @@ export const WhatV2: React.FC = () => (
 );
 
 // ================================================================ C-short-detect: finding plastic you can't see
-const DetectHook = ({ dur }: { dur: number }) => (
-  <Bg pal="ocean" seed={71}>
-    <Camera push={[0, dur, 1.0, 1.06]}>
-      <Icon name="Water wave" x={540} y={680} size={300} at={0} />
-      {/* filter funnel */}
-      <svg width={W} height={H} style={{ position: "absolute", left: 0, top: 0 }}>
-        <path d="M 330 840 L 750 840 L 590 1020 L 590 1100 L 490 1100 L 490 1020 Z" fill="rgba(255,255,255,0.25)" stroke="#fff" strokeWidth={8} strokeLinejoin="round" />
-        <line x1={360} y1={880} x2={720} y2={880} stroke="#ffe14d" strokeWidth={6} strokeDasharray="10 10" />
-      </svg>
-      <Flow d="M 540 780 L 540 1180" at={6} n={10} color="#9fe6ff" size={18} w={W} h={H} />
-      <div style={{ position: "absolute", left: 0, right: 0, top: 1130 }}><Counter to={1000} at={10} dur={40} prefix="≥ " suffix=" litres" size={90} /></div>
-    </Camera>
-    <Head text="Step one: filter *loads* of water" size={80} />
-  </Bg>
-);
+const DetectHook = ({ dur }: { dur: number }) => {
+  // optional: hook_headline prop (restates the spoken question hook) shown until the [[filter]] cue, where the
+  // "Step one" headline takes over; [[litres]] lands the counter on the spoken number. Without them: v2 behaviour.
+  const sc = useScene();
+  const cold = useColdOpen();
+  const hook = sc.props?.hook_headline as string | undefined;
+  const filtCue = useCue("filter") + cold;
+  const litresCue = useCue("litres") + cold;
+  const filt = hook && sc.cues["filter"] !== undefined ? filtCue : 0;
+  const litres = sc.cues["litres"] !== undefined ? litresCue : 10;
+  return (
+    <Bg pal="ocean" seed={71}>
+      <Camera push={[0, dur, 1.0, 1.06]} shakeAt={filt > 0 ? [filt, litres] : []}>
+        <Icon name="Water wave" x={540} y={680} size={300} at={0} />
+        {hook && <Icon name="Magnifying glass tilted left" x={850} y={560} size={170} at={0} seed={4} out={filt > 0 ? filt : undefined} />}
+        {/* filter funnel */}
+        <svg width={W} height={H} style={{ position: "absolute", left: 0, top: 0 }}>
+          <path d="M 330 840 L 750 840 L 590 1020 L 590 1100 L 490 1100 L 490 1020 Z" fill="rgba(255,255,255,0.25)" stroke="#fff" strokeWidth={8} strokeLinejoin="round" />
+          <line x1={360} y1={880} x2={720} y2={880} stroke="#ffe14d" strokeWidth={6} strokeDasharray="10 10" />
+        </svg>
+        <Flow d="M 540 780 L 540 1180" at={filt + 6} n={10} color="#9fe6ff" size={18} w={W} h={H} />
+        <div style={{ position: "absolute", left: 0, right: 0, top: 1130 }}><Counter to={1000} at={litres} dur={40} prefix="≥ " suffix=" litres" size={90} /></div>
+      </Camera>
+      {filt > 0 && <Head text={hook!} at={0} size={84} out={filt - 8} />}
+      <Head text="Step one: filter *loads* of water" size={80} at={filt + 3} />
+    </Bg>
+  );
+};
 const DetectLook = () => (
   <Bg pal="night" seed={72} tag>
     <Camera push={[0, 90, 1.06, 1.0]}>
