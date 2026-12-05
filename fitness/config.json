@@ -1,0 +1,23 @@
+{
+  "brand": "Daily Quest Fit",
+  "handle": "DailyQuestFit",
+  "channel_id": null,
+  "timezone": "Europe/London",
+  "slots": [
+    {
+      "hour": 7,
+      "kind": "routine"
+    },
+    {
+      "hour": 18,
+      "kind": "short"
+    }
+  ],
+  "launch_enabled": false,
+  "monthly_spend_authorised_gbp": 0,
+  "voice": "qwen-design-british-man",
+  "music": "bright-pop",
+  "character_rights_verified": false,
+  "movement_reviewed": false,
+  "first_render_approved": false
+}

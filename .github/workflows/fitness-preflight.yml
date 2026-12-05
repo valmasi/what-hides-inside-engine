@@ -1,0 +1,25 @@
+name: Fitness queue preflight
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'fitness/**'
+      - '.github/workflows/fitness-preflight.yml'
+permissions:
+  contents: read
+jobs:
+  queue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest fitness.test_planner -v
+      - run: python -m fitness.planner --start "$(date -u -d tomorrow +%F)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fitness-queue
+          path: build/fitness-queue.json
+          retention-days: 14
