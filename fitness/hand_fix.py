@@ -38,7 +38,7 @@ def run():
     root_x=(1280-base.width)//2; root_y=60
     targets=[(root_x+base.width*.20,root_y+590*.20),(root_x+base.width*.80,root_y+590*.20)]
     pivots=[(left.width*.63,left.height*.105),(right.width*.37,right.height*.105)]
-    atlas=Image.open("private/assets/fitness/original-host-march-atlas-v2.png").convert("RGB")
+    atlas=Image.open("private/assets/fitness/host-legs-only-v1.png").convert("RGB")
     aw,ah=atlas.size
     for i in range(8):
         c,r=i%4,i//4
@@ -104,7 +104,7 @@ def run():
     record={"type":"rigid-arm-motion-study","previous_run":"47579404044","duration":12,
         "sha256":hashlib.sha256(video.read_bytes()).hexdigest(),"review_url":g.sign(prefix),
         "hand_rendering":"immutable rig sprites, rigid affine shoulder rotations, no optical flow on hands",
-        "lower_body":"existing key poses, optical-flow interpolation below waist only",
+        "lower_body":"hand-free legs-only artwork, optical-flow interpolation below waist only",
         "rig_targets":targets,"rig_pivots":pivots,"rig_dimensions":[p.size for p in (base,left,right)],
         "technical_checks":"pass","arm_geometry_tests":"pass","render_seconds":round(time.monotonic()-started,2),
         "objects":objects,"release_ready":False,"owner_review":"pending","exercise_form_review":"pending",
