@@ -75,3 +75,24 @@ Status: channel created and verified; production automation NOT live.
   Next: continuous controlled animation/rig with improved contact/identity, full voice cues,
   independently reviewed movements, actual full routine and portrait Short, owner sample approval.
 - Planned twice-daily automated production still not live; durable publisher/analytics remain.
+
+## Hand movement correction — owner rejected flaky hands
+- Supersedes motion study 47579404044. New successful run 47580993135.
+- Final review URL and SHA256 in private records/fitness/motion-47580993135.json.
+- Replaced morphing hand poses with immutable arm/fist artwork, attached by rigid
+  shoulder affine transforms at 30fps. No optical-flow interpolation on torso, arms or hands.
+- Corrected mirrored projection: one fist swings inward as the other swings outward,
+  reversing at half cycle, rather than synchronous outward flapping.
+- Removed ALL old hand pixels using image-generated legs-only source atlas.
+- Five cloud tests passed: wrist-to-fist distance, shoulder anchor, period/phase continuity,
+  projected inward/outward phase, actual renderer shoulder/wrist marker registration.
+- Independent code review Dalton: requested defects resolved on latest main; remaining
+  test coupling limitation noted (phase expression duplicated in test).
+- Latest video is 12s, 1280x720, 30fps, same bright-pop music; technical checks passed;
+  R2 stored checksum verified. Cloud render/store took 20.06 seconds on free public runner.
+- Browser confirmed playback reached 12s/ended without error; rendered frames inspected.
+- Still stylized 2D shoulder swing, not a finished 3D rig or approved exercise instruction.
+  No narration, publishing remains inactive. Old private iterations retained.
+- Source assets: private/assets/fitness/host-hand-rig-v1.png and host-legs-only-v1.png.
+- Prompts: private records/fitness/hand-fix-artwork-prompts.md and local
+  C:/Users/siral/.claude/workout-quest-approval/hand-fix-prompts.md.
