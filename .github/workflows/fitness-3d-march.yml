@@ -24,7 +24,7 @@ jobs:
       - name: Install cloud renderer
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq blender ffmpeg fonts-dejavu-core >/dev/null
+          sudo apt-get install -y -qq blender python3-numpy ffmpeg fonts-dejavu-core >/dev/null
           python -m pip install -q PyYAML==6.0.3 pydantic==2.12.4
       - name: Fetch and verify CC0 rig
         run: |
