@@ -259,13 +259,15 @@ export const TickV2: React.FC = () => (
 
 // ================================================================ A-short-hands: how the hands move
 const HandsHook = () => {
+  // optional prop: hook_headline (restates the spoken hook for muted viewers).
   const f = useT();
+  const sc = useScene();
   return (
     <Bg pal="ocean" seed={31}>
       <Camera push={[0, 90, 1.0, 1.06]}>
         <ClockFace x={540} y={860} r={320} minute={f * 6} hour={f * 0.5} />
       </Camera>
-      <Head text="How do the *hands* move?" />
+      <Head text={sc.props?.hook_headline ?? "How do the *hands* move?"} />
       <Emo name="thinking" x={880} y={560} size={170} at={16} />
       <Icon name="Watch" x={180} y={1180} size={170} at={10} />
     </Bg>
