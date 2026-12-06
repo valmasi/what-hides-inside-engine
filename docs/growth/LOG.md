@@ -1,5 +1,25 @@
 # Growth log (newest first)
 
+## 2026-12-06 — fast hook + loop ending for token, hands, differ
+- Studio data reviewed (numbers kept in the private studio records). The first v3 Short (cold open + fast hook + loop
+  ending) has the best "stayed to watch" share so far; the slowest-hook Short is still the weakest, and its retention
+  falls inside its hook sentence. One title change was followed by a second feed push (cause not proven; one data point).
+  Studio shows no impressions CTR for our Shorts yet (feed traffic ~97 %), so covers can't be judged by CTR for now.
+- Research [claimed]: "viewed vs swiped away" is fixed by the opening frame and pacing, not the title; a Shorts view counts
+  from the first frame, so a view jump after a title change may be swipes; loop endings that call back to the hook drive
+  rewatches (anecdotal, no controlled study found). Sources: vidiq.com/blog/post/youtube-shorts-algorithm ·
+  vidiq.com/blog/post/youtube-shorts-titles · virvid.ai/blog/looping-structure-shorts-retention-2026 ·
+  aibrify.com/blog/youtube-shorts-retention-curve-playbook
+- Changed (engine): HandsV2 hook beat takes an optional `hook_headline` (restates the spoken hook). CI green.
+- New narration versions for token, hands, differ (same ledger claims, ILLUSTRATIVE kept, no new facts): filler openers
+  cut, hooks shortened, endings call back to the hook. All automated QA PASS incl. `word_timing_reliable`.
+- shorts_audit: token v3 **89** (hook 0.9 s, loop 0.5; fails no_long_static 10.4 s) · hands v3 **67** (hook 2.4 s but
+  first sentence ends in "." and the last sentence shares no words with it) · differ v3 **67** (hook 3.8 s, 2.5 words/s,
+  11 s static hook beat). v2 baselines had timeline-only audits.
+- Packaging: no title/cover change today (the weakest public Short was changed < 48 h ago; all others have entries).
+- Next: hands: hook "Watch hands don't measure time!" + one-sentence loop ending; differ: `hook_headline` + a cue to split
+  the ~11 s hook beat, shorter hook; micro-beats for the 7-11 s static stretches (12:1 beat, token beat).
+
 ## 2026-12-05 (afternoon) — packaging: catchy titles + covers on every video
 - Owner: "a strong engaging thumbnail and a catchy title for each video ... applied accurately, strongly, captivating".
 - Found: the channel can upload custom 9:16 Shorts covers in Studio; covers show in search, channel page, Shorts shelf

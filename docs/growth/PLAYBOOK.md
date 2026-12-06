@@ -55,7 +55,7 @@ page, the Shorts shelf and subscriptions show the cover. Our channel can upload 
 - [x] Audit: regional pixel diff instead of whole-frame scene score (2026-12-05). Tune the threshold (continuous motion may over-count).
 - [ ] Voice speed test (technical scripts land at ~2.4 words/s, target ≥ 2.6).
 - [ ] Rewrite hooks to ≤ 3 s (e.g. tick: "Your watch has a tiny brake. Here's why!").
-- [~] Loopable endings + fast hooks: what, hold (12-04), spring, detect (12-05); still to do: token, hands, differ.
+- [x] Loopable endings + fast hooks: what, hold (12-04), spring, detect (12-05), token, hands, differ (12-06, rendered; swap needs owner OK).
 - [ ] Break up the remaining 5-6 s static stretches in spring/detect v3 with keyword micro-beats.
 - [ ] Recurring mascot (original character) that reacts to each reveal.
 - [ ] Per-word SFX accents (pops/whooshes) on stamps; test music level -19 vs -17 dB.
@@ -64,4 +64,9 @@ page, the Shorts shelf and subscriptions show the cover. Our channel can upload 
 
 ## Measured results
 (Filled in by the daily task from YouTube Studio: views, "viewed vs swiped away", average % viewed, retention drop points.)
+- 2026-12-06: the first v3 Short (cold open + fast hook + loop ending) has the best "stayed to watch" share so far, clearly
+  ahead of the v2 Shorts; the slowest-hook Short is still the weakest, and its retention falls inside the hook sentence
+  [measured; numbers in the private studio records]. Strongest evidence yet for rules 1, 2 and 7.
+- 2026-12-06: Studio shows no impressions click-through rate for our Shorts yet (feed traffic is ~97 %), so covers
+  cannot be measured by CTR; judge packaging by views after a title change and by "viewed vs swiped away" instead.
 - 2026-12-04: first public Short: a clear majority of feed viewers swiped away and the average view was well under half the length [measured; exact numbers in the private studio records]. Priority stays on frame 0 + first sentence.
