@@ -5,6 +5,7 @@ set -euo pipefail
 EP="$1"
 COMP=$(python -c "import yaml,sys;print(yaml.safe_load(open('$EP/episode.yml'))['composition'])")
 KIND=$(python -c "import yaml,sys;print(yaml.safe_load(open('$EP/episode.yml'))['kind'])")
+python -c "from studio.policy import require_kind; require_kind('$KIND')"  # Shorts only (owner 2026-12-06)
 ORIENT=$([ "$KIND" = "short" ] && echo Portrait || echo Landscape)
 B="build/$COMP"
 t=$(date +%s); python -m studio.cli narrate "$EP"; echo "narrate_s=$(( $(date +%s)-t ))" >> "$B/timings.env"

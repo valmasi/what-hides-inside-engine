@@ -1,6 +1,6 @@
 ---
 name: shorts-growth-lab
-description: Daily research-and-improve loop for the What Hides Inside Shorts. Studies top animated explainer channels, reads our own YouTube Studio stats, updates docs/growth/PLAYBOOK.md, implements one or two improvements in the engine, renders test versions on the free public runners, audits and frame-reviews them, and writes and applies each video's packaging (catchy title + cover), and reports to the owner. Never publishes.
+description: Daily research-and-improve loop for the What Hides Inside Shorts (Shorts only). Finds the trend of the week and makes a trend Short from it. Studies top animated explainer channels, reads our own YouTube Studio stats, updates docs/growth/PLAYBOOK.md, implements one or two improvements in the engine, renders test versions on the free public runners, audits and frame-reviews them, and writes and applies each video's packaging (catchy title + cover), and reports to the owner. Never publishes.
 ---
 
 # Shorts growth lab
@@ -15,6 +15,9 @@ The goal is Shorts that are accurate, captivating and built to go viral. Each ru
   The one edit allowed (owner, 2026-12-05) is packaging: a video's **title and thumbnail/cover** in YouTube Studio,
   following the Packaging rules in the playbook, with the old title kept in `config/packaging.yml` (`previous_title`)
   and the change logged in the private `records/packaging_applied.json`. Descriptions, visibility and schedule stay as they are.
+- **Shorts only (owner, 2026-12-06: "stop making any more films and only post shorts").** No new long films:
+  no long scripts, renders, uploads or reviews. The existing private long films stay private and untouched (not
+  deleted). `switches.long_films: false` in config/studio.yml makes renders/uploads of kind `long` fail on purpose.
 - **Respect owner decisions.** Do not change `approvals` or `budget` in config/studio.yml.
 - **Don't spend private minutes.** Do not trigger workflows in the private repo `valmasi/ai-animation-studio`; its December minutes are used up. Swapping an improved Short into a scheduled slot needs the owner's explicit OK in chat. Recommend it instead.
 - **Accuracy first.**
@@ -40,6 +43,21 @@ The goal is Shorts that are accurate, captivating and built to go viral. Each ru
 3. **Research (15-25 min max).** Use WebSearch/WebFetch on the reference channels in the playbook and newly found ones.
    - Record techniques for 2D/3D animated explainer Shorts: hooks, pacing, visual devices, captions, sound, endings, titles, posting.
    - Mark each finding [observed] or [claimed] and add sources.
+3b. **Trend of the week** (owner, 2026-12-06: "find the trend of the week on relevant subjects").
+   - If the private `records/trends/<ISO year>-W<week>.md` for this week does not exist (normally Monday), do the full
+     scan first (15-20 min): this week's science/tech/everyday-life news (Nature, ScienceDaily, BBC Science, official
+     statements), Google Trends UK/US (Today + past 7 days), YouTube search suggestions and Shorts trackers, and the
+     season (e.g. December: lights, cold, gifts, batteries). Write 3-5 candidates, each with: why it is trending now
+     (source + date), the "what hides inside" angle, a hook, the primary sources a ledger would rest on, accuracy
+     risks, and a fit score 1-5. Pick the week's topic (highest fit x trend strength, lowest accuracy risk).
+   - Other days: a 5-minute check for a breaking story in our niche; add it to the week's file if it beats the pick.
+   - Make the trend Short: new episode folder `episodes/<letter>-<slug>/short-1` in the private repo with its own
+     `evidence.yml` (every claim needs a primary or authoritative source; news claims only as the official statement
+     says them, with its qualifiers, e.g. "no immediate threat"), `episode.yml`, `metadata.yml` and a
+     `config/packaging.yml` entry. Follow every playbook rule; render on the engine; QA + frame review as in step 7.
+   - Trends fade in days: have the trend Short rendered and reviewed within 1-2 days of the pick, then ask the owner
+     ONE question to post it (upload + date). Until 1 Jan private-repo minutes are used up, so uploads go through
+     YouTube Studio with the owner picking the file (as for the v3 swaps).
 4. **Decide.** Pick the 1-2 highest-expected-impact items: retention drops first, then the experiments queue.
 5. **Implement in the engine**, in `animation/src/kit`, `scenes/v2`, `studio/`, `scripts/`. Keep `npm ci && tsc --noEmit` and pytest green: push and watch the engine CI.
    - Changing a Short's narration means a new episode version folder (`short-N-v3`) in the private repo, with the same claims. Never edit a version that is scheduled.

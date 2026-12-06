@@ -58,6 +58,14 @@ def require_upload(job_id: str, visibility: str, pol: dict | None = None) -> Non
         raise PolicyError(f"Unknown visibility {visibility!r}.")
 
 
+def require_kind(kind: str, pol: dict | None = None) -> None:
+    """Owner 2026-12-06: "stop making any more films and only post shorts". Long films are refused unless
+    switches.long_films is set back to true by the owner."""
+    pol = pol or load_policy()
+    if kind != "short" and not pol["switches"].get("long_films", False):
+        raise PolicyError(f"Shorts only (owner 2026-12-06): {kind!r} jobs are off (switches.long_films=false).")
+
+
 def require_minutes(used_this_month: float, job_estimate: float, pol: dict | None = None) -> None:
     pol = pol or load_policy()
     b = pol["budget"]

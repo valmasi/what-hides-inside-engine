@@ -1,5 +1,12 @@
 # Growth log (newest first)
 
+## 2026-12-06 (evening) — Shorts only + trend of the week
+- Owner: "stop making any more films and only post shorts" and "find the trend of the week on relevant subjects".
+- Long films switched off (`switches.long_films: false`; `require_kind` in studio/policy.py refuses kind `long` in
+  render_episode.sh, upload and scheduling). Existing private long films kept as they are.
+- Growth lab: new step 3b (weekly trend scan -> one trend Short a week), playbook rules 15-17. The week's picks and
+  sources are kept privately until the Short is out.
+
 ## 2026-12-06 — fast hook + loop ending for token, hands, differ
 - Studio data reviewed (numbers kept in the private studio records). The first v3 Short (cold open + fast hook + loop
   ending) has the best "stayed to watch" share so far; the slowest-hook Short is still the weakest, and its retention

@@ -49,6 +49,14 @@ page, the Shorts shelf and subscriptions show the cover. Our channel can upload 
     Change one thing at a time, wait >= 48 h, log before/after in LOG.md; long films: use Studio A/B testing
     (thumbnail and title) once public.
 
+## Trend of the week (owner 2026-12-06: Shorts only + "find the trend of the week on relevant subjects")
+15. **Ride the week's wave, through our lens.** Every week, one Short on what people are already searching for or
+    talking about (news, season, a viral question), told as "what hides inside" it. The trend brings the audience;
+    the accuracy and the hidden-mechanism reveal keep them. [claimed: Shorts trend/topic guides; our tap/what data]
+16. **Speed with sources.** A trend fades in days: pick on Monday, render in 1-2 days. News claims are said only the way
+    the official statement says them (keep "no immediate threat"-type qualifiers); no hype the sources don't support.
+17. **Shorts only.** No long films (owner decision 2026-12-06).
+
 ## Experiments queue (the daily task picks, implements and measures)
 - [x] Cold-open the hook visual at frame 0 (no pop-in delay): done in CueBeats 2026-12-04 (12-frame head start). Measure stayed-to-watch on v3 vs v2.
 - [~] Micro-beats: keyword-timed pops/punch-ins so `max_static_s` ≤ 2.5 s (What Short cues added 2026-12-04; audit must learn to see them).
