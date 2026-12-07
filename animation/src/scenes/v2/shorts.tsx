@@ -813,7 +813,7 @@ const PadHook = () => {
         <Rings x={540} y={800} at={4} max={460} every={18} color="#9ff7ff" />
         <Icon name="Abacus" x={200} y={1100} size={170} at={10} rotate={-12} />
         <Icon name="Input numbers" x={880} y={1080} size={170} at={16} rotate={12} seed={2} />
-        <Center top={1150}><Stamp text="MATHS LOCK!" at={26} bg="#ff2e63" size={96} rotate={-4} /></Center>
+        <Center top={1070}><Stamp text="MATHS LOCK!" at={26} bg="#ff2e63" size={96} rotate={-4} /></Center>
       </Camera>
       <Head text={sc.props?.hook_headline ?? "This padlock hides a *maths lock*"} size={80} />
     </Bg>
@@ -879,17 +879,27 @@ const PadCombine = ({ dur }: { dur: number }) => {
     </Bg>
   );
 };
-const PadNews = () => (
-  <Bg pal="berry" seed={86}>
-    <Camera push={[0, 80, 1.06, 1.0]} shakeAt={[20]}>
-      <Icon name="Robot" x={300} y={800} size={300} at={0} />
-      <Icon name="Magnifying glass tilted left" x={760} y={780} size={260} at={10} rotate={-10} />
-      <Center top={1010}><Chip text="US agencies, 2 Dec 2026" at={14} size={46} /></Center>
-      <Center top={1100}><Stamp text="NOT AN IMMEDIATE, WIDESPREAD THREAT" at={30} bg="#3a7bff" size={38} rotate={-2} /></Center>
-    </Camera>
-    <Head text="AI firms found weak spots in *some* crypto" size={74} />
-  </Bg>
-);
+const PadNews = () => {
+  // optional cues [[some]] and [[threat]] (beat-local) land the chip and the qualifier stamp on the spoken words.
+  const sc = useScene();
+  const { fps } = useVideoConfig();
+  const at = (name: string, fallback: number) =>
+    sc.cues[name] !== undefined && sc.cues["news"] !== undefined ? Math.max(0, Math.round((sc.cues[name] - sc.cues["news"]) * fps)) : fallback;
+  const some = at("some", 40), threat = at("threat", 90);
+  return (
+    <Bg pal="berry" seed={86}>
+      <Camera push={[0, 80, 1.06, 1.0]} shakeAt={[20, some, threat]}>
+        <Icon name="Robot" x={300} y={800} size={300} at={0} />
+        <Icon name="Magnifying glass tilted left" x={760} y={780} size={260} at={10} rotate={-10} />
+        <Center top={560}><Chip text="US agencies, 2 Dec 2026" at={8} size={42} /></Center>
+        <Center top={1000}><Chip text="some cryptography in use" at={some} size={46} bg="#ffd0dc" /></Center>
+        <Center top={1100}><Stamp text="NOT AN IMMEDIATE, WIDESPREAD THREAT" at={threat} bg="#3a7bff" size={40} rotate={-2} /></Center>
+        <Icon name="Shield" x={900} y={1000} size={130} at={threat + 4} />
+      </Camera>
+      <Head text="AI firms found issues in *some* cryptography" size={70} />
+    </Bg>
+  );
+};
 const PadPq = () => (
   <Bg pal="night" seed={87}>
     <Camera push={[0, 90, 1.08, 1.0]}>
