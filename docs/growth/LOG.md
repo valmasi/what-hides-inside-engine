@@ -1,5 +1,21 @@
 # Growth log (newest first)
 
+## 2026-12-07 — trend Short of the week built and rendered
+- Studio data reviewed (numbers kept in the private studio records). The newest public Short barely entered the feed in
+  its first day, while the earlier three each passed a thousand views; the v3 Short with the cold open still has the best
+  "stayed to watch" share. Impressions CTR is still not shown for our Shorts.
+- Research [claimed]: YouTube publishes no view "walls" or test-batch sizes; guides describe a seed-audience test whose
+  outcome follows "viewed vs swiped away", and many Shorts that start under 100 views keep growing later.
+  Sources: cut.pro/en/blog/youtube-shorts-stuck-low-views-2026 · vidiq.com/blog/post/youtube-shorts-algorithm ·
+  overseeros.com/blog/youtube-shorts-0-views
+- Trend of the week (step 3b): confirmed with Google Trends; a primary-sourced trend Short was scripted and rendered
+  (details private until it is posted).
+- Changed (engine): new `PadlockV2` scene (cold open, cue-timed micro-beats, loop ending, ILLUSTRATIVE tags on the
+  key-agreement picture); `studio/spec.py` accepts pilot letters beyond A-C so weekly trend Shorts get their own ledgers.
+- shorts_audit: trend Short first render **89** (hook 2.0 s, 2.9 words/s, loop 1.0; fails no_long_static 7.6 s in one
+  beat) -> micro-beats added to that beat; re-render **89** (max static 7.6 -> 4.5 s). Frame review clean.
+- Packaging: no title/cover change today (the weakest public Shorts were changed < 48 h ago).
+
 ## 2026-12-06 (evening) — Shorts only + trend of the week
 - Owner: "stop making any more films and only post shorts" and "find the trend of the week on relevant subjects".
 - Long films switched off (`switches.long_films: false`; `require_kind` in studio/policy.py refuses kind `long` in
