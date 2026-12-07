@@ -52,7 +52,7 @@ class Scene(BaseModel):
 class Episode(BaseModel):
     spec_version: Literal["1.0"] = "1.0"
     id: str = Field(pattern=r"^[A-Z]-[a-z0-9\-]+$")
-    pilot: Literal["A", "B", "C"]
+    pilot: str = Field(pattern=r"^[A-Z]$")  # A-C pilots; D+ trend Shorts (2026-12-07)
     kind: Literal["long", "short"]
     title_working: str
     composition: str                                  # Remotion composition id
@@ -100,7 +100,7 @@ class Source(BaseModel):
 
 
 class Claim(BaseModel):
-    id: str = Field(pattern=r"^[A-C]-\d{3}$")
+    id: str = Field(pattern=r"^[A-Z]-\d{3}$")
     narration: str                   # exact wording (or the sentence it appears in)
     sources: list[str]               # Source ids
     support: str                     # paraphrase of the supporting passage
@@ -117,7 +117,7 @@ class Claim(BaseModel):
 
 
 class EvidenceLedger(BaseModel):
-    pilot: Literal["A", "B", "C"]
+    pilot: str = Field(pattern=r"^[A-Z]$")  # A-C pilots; D+ trend Shorts (2026-12-07)
     sources: list[Source]
     claims: list[Claim]
 

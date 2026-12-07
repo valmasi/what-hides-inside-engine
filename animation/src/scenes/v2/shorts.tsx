@@ -781,3 +781,147 @@ export const DifferV2: React.FC = () => (
     { cue: "end", tx: "flip", render: () => <DifferEnd /> },
   ]} />
 );
+
+// ================================================================ D-short-padlock (trend Short, 2026-W50): the maths lock behind the padlock
+// Cues: [[https]] [[stranger]] [[mix]] [[combine]] [[hard]] (optional micro-beat) [[news]] [[pq]] [[end]].
+// The key-agreement scenes are a paint-mixing picture of Diffie-Hellman: ILLUSTRATIVE.
+const Blob: React.FC<{ x: number; y: number; r: number; color: string; at: number; label?: string }> = ({ x, y, r, color, at, label }) => {
+  const f = useT();
+  const s = interpolate(f, [at, at + 10], [0, 1], { ...clamp, easing: (t) => 1 - Math.pow(1 - t, 3) });
+  const wob = 1 + Math.sin((f - at) / 7) * 0.03;
+  return (
+    <div style={{ position: "absolute", left: x - r, top: y - r, width: r * 2, height: r * 2, transform: `scale(${s * wob})` }}>
+      <div style={{ width: "100%", height: "100%", borderRadius: "46% 54% 50% 50%", background: `radial-gradient(circle at 35% 30%, #fff8, ${color} 45%)`,
+        boxShadow: `0 0 40px ${color}`, border: "6px solid #fff" }} />
+      {label && <div style={{ position: "absolute", left: -60, right: -60, top: r * 2 + 10, textAlign: "center", fontFamily: display, fontWeight: 900,
+        fontSize: 38, color: "#fff", textShadow: "0 4px 0 rgba(0,0,0,0.35)" }}>{label}</div>}
+    </div>
+  );
+};
+const Travel: React.FC<{ from: [number, number]; to: [number, number]; at: number; len?: number; children: React.ReactNode }> = ({ from, to, at, len = 24, children }) => {
+  const f = useT();
+  const t = interpolate(f, [at, at + len], [0, 1], { ...clamp, easing: (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2) });
+  if (f < at) return null;
+  return <div style={{ position: "absolute", left: from[0] + (to[0] - from[0]) * t, top: from[1] + (to[1] - from[1]) * t - Math.sin(t * Math.PI) * 120 }}>{children}</div>;
+};
+const PadHook = () => {
+  const sc = useScene();
+  return (
+    <Bg pal="night" seed={81}>
+      <Camera push={[0, 90, 1.0, 1.08]} shakeAt={[26]}>
+        <Icon name="Locked" x={540} y={800} size={460} at={0} glow="#7df9ff" />
+        <Rings x={540} y={800} at={4} max={460} every={18} color="#9ff7ff" />
+        <Icon name="Abacus" x={200} y={1100} size={170} at={10} rotate={-12} />
+        <Icon name="Input numbers" x={880} y={1080} size={170} at={16} rotate={12} seed={2} />
+        <Center top={1150}><Stamp text="MATHS LOCK!" at={26} bg="#ff2e63" size={96} rotate={-4} /></Center>
+      </Camera>
+      <Head text={sc.props?.hook_headline ?? "This padlock hides a *maths lock*"} size={80} />
+    </Bg>
+  );
+};
+const PadHttps = () => (
+  <Bg pal="ocean" seed={82}>
+    <Camera push={[0, 70, 1.08, 1.0]}>
+      <div style={{ position: "absolute", left: 90, right: 90, top: 640, height: 150, borderRadius: 75, background: "#fff", boxShadow: "0 14px 0 rgba(0,0,0,0.25)",
+        display: "flex", alignItems: "center", paddingLeft: 40, gap: 26 }}>
+        <Pop at={4}><Fluent name="Locked" size={100} /></Pop>
+        <div style={{ fontFamily: "monospace", fontWeight: 900, fontSize: 56, color: "#1b2a6b" }}>https://</div>
+      </div>
+      <Icon name="Globe with meridians" x={800} y={1040} size={250} at={10} />
+      <Icon name="Mobile phone" x={280} y={1040} size={250} at={6} seed={3} />
+      <Flow d="M 340 1040 C 480 920, 640 920, 760 1040" w={1080} h={1920} at={14} color="#ffe14d" />
+      <Center top={1200}><Chip text="encrypted connection" at={18} size={48} /></Center>
+    </Camera>
+    <Head text="Your connection is *in code*" />
+  </Bg>
+);
+const PadStranger = () => (
+  <Bg pal="grape" seed={83}>
+    <Camera shakeAt={[30]}>
+      <Icon name="Mobile phone" x={230} y={820} size={260} at={0} />
+      <Icon name="Globe with meridians" x={850} y={820} size={260} at={4} />
+      <Icon name="Key" x={540} y={700} size={200} at={12} rotate={-20} />
+      <Emo name="eyes" x={540} y={1060} size={220} at={26} />
+      <Center top={1190}><Chip text="anyone could be listening" at={30} size={46} /></Center>
+    </Camera>
+    <Head text="Agree a *secret key*... in public?" size={78} />
+    <Emo name="thinking" x={170} y={1130} size={150} at={36} />
+  </Bg>
+);
+const PadMix = () => (
+  <Bg pal="mint" seed={84} tag>
+    <Camera push={[0, 90, 1.06, 1.0]}>
+      <Blob x={260} y={700} r={110} color="#ff2e63" at={2} label="your secret" />
+      <Blob x={820} y={700} r={110} color="#3a7bff" at={8} label="their secret" />
+      <Blob x={260} y={1060} r={90} color="#b05cff" at={22} label="public" />
+      <Blob x={820} y={1060} r={90} color="#00b3a6" at={28} label="public" />
+      <Travel from={[170, 1000]} to={[730, 1000]} at={40}><Fluent name="Envelope" size={100} /></Travel>
+      <Travel from={[730, 1000]} to={[170, 1000]} at={46}><Fluent name="Envelope" size={100} /></Travel>
+    </Camera>
+    <Head text="Keep a secret. *Send only a public mix*" size={74} />
+  </Bg>
+);
+const PadCombine = ({ dur }: { dur: number }) => {
+  const sc = useScene();
+  const { fps } = useVideoConfig();
+  const hard = sc.cues["hard"] !== undefined && sc.cues["combine"] !== undefined ? Math.max(0, Math.round((sc.cues["hard"] - sc.cues["combine"]) * fps)) : Math.round(dur * 0.55);
+  return (
+    <Bg pal="sunset" seed={85} tag>
+      <Camera push={[0, dur, 1.0, 1.05]} shakeAt={[30, hard]}>
+        <Blob x={260} y={720} r={120} color="#7a3cff" at={4} label="same key" />
+        <Blob x={820} y={720} r={120} color="#7a3cff" at={12} label="same key" />
+        <Center top={930}><Stamp text="MATCH!" at={26} bg="#00c271" size={90} rotate={-4} /></Center>
+        <Icon name="Locked with key" x={540} y={1150} size={200} at={30} />
+        <Icon name="Exploding head" x={540} y={760} size={170} at={hard} />
+        <Center top={520}><Chip text="eavesdropper: very hard maths" at={hard + 6} size={40} bg="#ffd0dc" /></Center>
+      </Camera>
+      <Head text="Both get the *same key*" />
+    </Bg>
+  );
+};
+const PadNews = () => (
+  <Bg pal="berry" seed={86}>
+    <Camera push={[0, 80, 1.06, 1.0]} shakeAt={[20]}>
+      <Icon name="Robot" x={300} y={800} size={300} at={0} />
+      <Icon name="Magnifying glass tilted left" x={760} y={780} size={260} at={10} rotate={-10} />
+      <Center top={1010}><Chip text="US agencies, 2 Dec 2026" at={14} size={46} /></Center>
+      <Center top={1100}><Stamp text="NOT AN IMMEDIATE, WIDESPREAD THREAT" at={30} bg="#3a7bff" size={38} rotate={-2} /></Center>
+    </Camera>
+    <Head text="AI firms found weak spots in *some* crypto" size={74} />
+  </Bg>
+);
+const PadPq = () => (
+  <Bg pal="night" seed={87}>
+    <Camera push={[0, 90, 1.08, 1.0]}>
+      <Icon name="Locked" x={330} y={820} size={260} at={0} />
+      <Icon name="Shield" x={720} y={800} size={320} at={10} glow="#7df9ff" />
+      <Sparkles x={720} y={800} r={220} n={16} />
+      <Center top={1060}><Chip text="NIST ML-KEM (2024)" at={18} size={50} /></Center>
+      <Center top={1150}><Chip text="built to resist future quantum computers" at={30} size={38} /></Center>
+    </Camera>
+    <Head text="New maths for the *locks*" />
+  </Bg>
+);
+const PadEnd = () => (
+  <Bg pal="grape" seed={88}>
+    <Camera shakeAt={[24]}>
+      <Icon name="Locked" x={540} y={800} size={440} at={0} glow="#ffe14d" />
+      <Rings x={540} y={800} at={2} max={440} every={16} color="#ffe14d" />
+      <Center top={1100}><Stamp text="MATHS LOCK!" at={20} bg="#ff2e63" size={96} rotate={-4} /></Center>
+    </Camera>
+    <Head text="It hides a *maths lock*" />
+    <Confetti at={22} x={540} y={800} n={50} seed="pe" />
+  </Bg>
+);
+export const PadlockV2: React.FC = () => (
+  <Short beats={[
+    { render: () => <PadHook /> },
+    { cue: "https", tx: "iris", render: () => <PadHttps /> },
+    { cue: "stranger", tx: "slide-up", render: () => <PadStranger /> },
+    { cue: "mix", tx: "cube", render: () => <PadMix /> },
+    { cue: "combine", tx: "push", render: (d) => <PadCombine dur={d} /> },
+    { cue: "news", tx: "flip", render: () => <PadNews /> },
+    { cue: "pq", tx: "iris", render: () => <PadPq /> },
+    { cue: "end", tx: "cube", render: () => <PadEnd /> },
+  ]} />
+);
