@@ -73,6 +73,9 @@ page, the Shorts shelf and subscriptions show the cover. Our channel can upload 
 
 ## Measured results
 (Filled in by the daily task from YouTube Studio: views, "viewed vs swiped away", average % viewed, retention drop points.)
+- 2026-12-08: fast hook + loop ending alone did not lift "stayed to watch" on the watch-mechanics topic; the everyday
+  topics (water, card payments) do best. Choose topics with broad everyday pull first, then apply rules 1-7
+  [measured, small sample; private numbers].
 - 2026-12-07: a Short can get almost no feed exposure on day one even with a fast hook (one data point; seed-audience
   test outcome unknown). Judge a Short after ~48 h, not after the first evening [measured, private numbers].
 - 2026-12-06: the first v3 Short (cold open + fast hook + loop ending) has the best "stayed to watch" share so far, clearly

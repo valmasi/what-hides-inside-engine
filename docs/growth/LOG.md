@@ -1,5 +1,18 @@
 # Growth log (newest first)
 
+## 2026-12-08 — topic beats hook mechanics; hands v4
+- Studio data (numbers private): the two newest Shorts, both with fast hooks and loop endings, show a low "stayed to
+  watch" share and little feed exposure, close to the older slow-hook watch Short. The best Shorts so far are the
+  everyday-life topics (microplastics in water, tapping a card). Working hypothesis [measured, small sample]: the topic's
+  pull on a broad audience matters more than hook timing once the hook is under ~3 s. Watch-mechanics Shorts trail.
+- Trend check: no breaking story in our niche beat the week's pick (already scheduled).
+- Packaging: one title change (title only, cover kept) on the weakest public Short: an everyday question the video
+  answers, resting on the same ledger claims. Measure after >= 48 h.
+- New narration version for the hands Short (same ledger claims, ILLUSTRATIVE kept): 2 s hook sentence ending in "!",
+  one-sentence ending that repeats the hook words (for `loopable_ending`). Rendered on the engine.
+- Next: rank future topics by everyday relevance ("something in your pocket/kitchen/home"); test a "you/your" question
+  hook on a visible object (the best Short's pattern); micro-beats for the remaining long static stretches.
+
 ## 2026-12-07 — trend Short of the week built and rendered
 - Studio data reviewed (numbers kept in the private studio records). The newest public Short barely entered the feed in
   its first day, while the earlier three each passed a thousand views; the v3 Short with the cold open still has the best
