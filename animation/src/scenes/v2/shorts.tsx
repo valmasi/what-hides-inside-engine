@@ -714,8 +714,10 @@ const DifferHook = ({ dur }: { dur: number }) => {
   const hook = sc.props?.hook_headline as string | undefined;
   const oneCue = useCue("one") + cold;
   const ukCue = useCue("uk") + cold;
+  const litresCue = useCue("litres") + cold;
   const one = hook && sc.cues["one"] !== undefined ? oneCue : 0;
   const uk = sc.cues["uk"] !== undefined ? ukCue : one + 30;
+  const litres = one > 0 && sc.cues["litres"] !== undefined ? litresCue : -1;
   const big = { fontFamily: display, fontWeight: 900, color: "#fff", textAlign: "center" as const, lineHeight: 1, textShadow: "0 8px 0 rgba(0,0,0,0.3)" };
   return (
     <Bg pal="ocean" seed={81}>
@@ -724,17 +726,22 @@ const DifferHook = ({ dur }: { dur: number }) => {
           <Icon name="Potable water" x={270} y={720} size={230} at={0} />
           <Bottle x={810} y={730} h={330} />
           <div style={{ ...big, position: "absolute", left: 40, width: 460, top: 930, fontSize: 130 }}>≈ 1</div>
-          <div style={{ ...big, position: "absolute", left: 560, width: 500, top: 950, fontSize: 96, color: YELLOW }}>≈ 240,000</div>
+          <div style={{ ...big, position: "absolute", left: 560, width: 500, top: 950, fontSize: 86, color: YELLOW }}>≈ 240,000</div>
           <div style={{ position: "absolute", left: 40, width: 460, top: 1080, textAlign: "center" }}><Chip text="per 10,000 litres" at={0} size={36} /></div>
           <div style={{ position: "absolute", left: 560, width: 500, top: 1080, textAlign: "center" }}><Chip text="per litre" at={0} size={36} /></div>
           <Center top={760}><Stamp text="VS" at={0} size={90} rotate={-6} /></Center>
           <Emo name="thinking" x={540} y={1260} size={140} at={0} />
         </Pop>
       )}
-      <Camera push={[0, Math.max(dur, 120), 1.0, 1.05]} shakeAt={one > 0 ? [one, uk] : []}>
+      <Camera push={[0, Math.max(dur, 120), 1.0, 1.05]} shakeAt={one > 0 ? (litres >= 0 ? [one, litres, uk] : [one, uk]) : []}>
         <Icon name="Potable water" x={540} y={700} size={300} at={one} />
         <div style={{ position: "absolute", left: 0, right: 0, top: 900 }}><Counter to={1} at={one + 8} dur={10} prefix="≈ " size={150} /></div>
-        <Center top={1080}><Chip text="particle (over 25 µm) per 10,000 litres" at={one + 18} size={38} /></Center>
+        {litres >= 0 ? (
+          <>
+            <Center top={1080}><Chip text="particle over 25 µm" at={one + 18} size={44} /></Center>
+            <div style={{ position: "absolute", left: 0, right: 0, top: 560, textAlign: "center" }}><Stamp text="per 10,000 LITRES" at={litres} size={64} rotate={-4} bg="#3a7bff" /></div>
+          </>
+        ) : <Center top={1080}><Chip text="particle (over 25 µm) per 10,000 litres" at={one + 18} size={38} /></Center>}
         <Center top={1170}><Chip text="treated water, British works" at={one > 0 ? uk : 30} size={36} bg="#ffe14d" /></Center>
       </Camera>
       {one > 0 && <Head text={hook!} at={0} size={84} out={one - 8} />}
@@ -793,19 +800,26 @@ const DifferWhy = ({ dur }: { dur: number }) => {
 const Illustrative = () => (
   <div style={{ position: "absolute", left: 40, top: 1140 - 0, fontFamily: display, fontSize: 24, color: "rgba(255,255,255,0.8)" }}>shape only, not to scale</div>
 );
-const DifferEnd = () => (
+const DifferEnd = () => {
+  // optional (v4) beat-local cue [[loop]]: the spoken loop line gets the "≈1 or ≈240,000?" stamp and a punch.
+  const sc = useScene();
+  const { fps } = useVideoConfig();
+  const loop = sc.cues["loop"] !== undefined && sc.cues["end"] !== undefined ? Math.max(0, Math.round((sc.cues["loop"] - sc.cues["end"]) * fps)) : -1;
+  return (
   <Bg pal="mint" seed={84}>
-    <Camera push={[0, 80, 1.06, 1.0]}>
+    <Camera push={[0, 80, 1.06, 1.0]} shakeAt={loop >= 0 ? [loop] : []}>
       <div style={{ position: "absolute", left: 0, right: 0, top: 560, display: "flex", flexDirection: "column", alignItems: "center", gap: 40 }}>
         {[{ t: "What water?", i: "Droplet" as const }, { t: "What size?", i: "Straight ruler" as const }, { t: "How counted?", i: "Microscope" as const }].map((q, k) => (
           <Pop key={q.t} at={6 + k * 14} from="right"><Chip text={q.t} size={64} icon={<Fluent name={q.i} size={80} />} /></Pop>
         ))}
       </div>
     </Camera>
+    {loop >= 0 && <div style={{ position: "absolute", left: 0, right: 0, top: 1000, textAlign: "center" }}><Stamp text="≈1 or ≈240,000?" at={loop} size={76} rotate={-4} /></div>}
     <Head text="Ask *three* things" />
-    <Emo name="lightbulb" x={880} y={1160} size={150} at={48} />
+    <Emo name="lightbulb" x={880} y={loop >= 0 ? 1220 : 1160} size={150} at={48} />
   </Bg>
-);
+  );
+};
 export const DifferV2: React.FC = () => (
   <Short beats={[
     { render: (d) => <DifferHook dur={d} /> },
