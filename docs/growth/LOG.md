@@ -16,7 +16,9 @@
 - New narration version for the differ Short (same ledger claims, ILLUSTRATIVE kept, no new facts): 7-word hook,
   ending repeats the hook. First v4 render: shorts_audit **67** (v3 67): hook 3.4 s (the voice reads the big number
   slowly), 2.4 words/s, max static 7.9 s; frame review found the hook headline numbers without ≈ (fixed) and two still
-  stretches (fixed with the litres/loop stamps) -> re-rendered (result below).
+  stretches -> litres/loop stamps added; two re-renders: max static 7.9 -> 5.3 s, score still **67** (hook length and
+  pace come from the voice). Last render: the litres stamp sits under the headline -> moved below the counter
+  (committed, not yet rendered; the day's 3 renders are used). Not swap-ready yet.
 - Packaging: one title change (title only, cover kept) on the weakest public Short: an everyday "how long does it run"
   question the video pays off, resting on the same ledger claims. Measure after >= 48 h.
 - Lesson: spelled-out big numbers make hooks long ("two hundred and forty thousand" ~1.5 s). Next: test a voice speed
