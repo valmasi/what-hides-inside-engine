@@ -706,17 +706,42 @@ export const DetectV2: React.FC = () => (
 );
 
 // ================================================================ C-short-differ: why the numbers differ so much
-const DifferHook = () => (
-  <Bg pal="ocean" seed={81}>
-    <Camera push={[0, 120, 1.0, 1.05]}>
-      <Icon name="Potable water" x={540} y={700} size={300} at={0} />
-      <div style={{ position: "absolute", left: 0, right: 0, top: 900 }}><Counter to={1} at={8} dur={10} prefix="≈ " size={150} /></div>
-      <Center top={1080}><Chip text="particle (over 25 µm) per 10,000 litres" at={18} size={38} /></Center>
-      <Center top={1170}><Chip text="treated water, British works" at={30} size={36} bg="#ffe14d" /></Center>
-    </Camera>
-    <Head text="Study one: *almost nothing*" size={80} />
-  </Bg>
-);
+const DifferHook = ({ dur }: { dur: number }) => {
+  // optional (v4): hook_headline prop + [[one]] cue: a "1 vs 240,000" face-off (the spoken hook) holds until [[one]],
+  // then the study-one layout plays; [[uk]] lands the British-works chip on the spoken words. Without them: v2/v3.
+  const sc = useScene();
+  const cold = useColdOpen();
+  const hook = sc.props?.hook_headline as string | undefined;
+  const oneCue = useCue("one") + cold;
+  const ukCue = useCue("uk") + cold;
+  const one = hook && sc.cues["one"] !== undefined ? oneCue : 0;
+  const uk = sc.cues["uk"] !== undefined ? ukCue : one + 30;
+  const big = { fontFamily: display, fontWeight: 900, color: "#fff", textAlign: "center" as const, lineHeight: 1, textShadow: "0 8px 0 rgba(0,0,0,0.3)" };
+  return (
+    <Bg pal="ocean" seed={81}>
+      {one > 0 && (
+        <Pop at={0} out={one - 6} style={{ position: "absolute", left: 0, top: 0, width: W, height: H }}>
+          <Icon name="Potable water" x={270} y={720} size={230} at={0} />
+          <Bottle x={810} y={730} h={330} />
+          <div style={{ ...big, position: "absolute", left: 40, width: 460, top: 930, fontSize: 130 }}>≈ 1</div>
+          <div style={{ ...big, position: "absolute", left: 560, width: 500, top: 950, fontSize: 96, color: YELLOW }}>≈ 240,000</div>
+          <div style={{ position: "absolute", left: 40, width: 460, top: 1080, textAlign: "center" }}><Chip text="per 10,000 litres" at={0} size={36} /></div>
+          <div style={{ position: "absolute", left: 560, width: 500, top: 1080, textAlign: "center" }}><Chip text="per litre" at={0} size={36} /></div>
+          <Center top={760}><Stamp text="VS" at={0} size={90} rotate={-6} /></Center>
+          <Emo name="thinking" x={540} y={1260} size={140} at={0} />
+        </Pop>
+      )}
+      <Camera push={[0, Math.max(dur, 120), 1.0, 1.05]} shakeAt={one > 0 ? [one, uk] : []}>
+        <Icon name="Potable water" x={540} y={700} size={300} at={one} />
+        <div style={{ position: "absolute", left: 0, right: 0, top: 900 }}><Counter to={1} at={one + 8} dur={10} prefix="≈ " size={150} /></div>
+        <Center top={1080}><Chip text="particle (over 25 µm) per 10,000 litres" at={one + 18} size={38} /></Center>
+        <Center top={1170}><Chip text="treated water, British works" at={one > 0 ? uk : 30} size={36} bg="#ffe14d" /></Center>
+      </Camera>
+      {one > 0 && <Head text={hook!} at={0} size={84} out={one - 8} />}
+      <Head text="Study one: *almost nothing*" size={80} at={one + 3} />
+    </Bg>
+  );
+};
 const DifferBottle = () => (
   <Bg pal="berry" seed={82}>
     <Camera push={[0, 90, 1.08, 1.0]} shakeAt={[40]}>
@@ -730,12 +755,19 @@ const DifferBottle = () => (
   </Bg>
 );
 const DifferWhy = ({ dur }: { dur: number }) => {
+  // optional (v4) beat-local cues [[limit]] [[nano]] [[blanks]] land the chip, the nano stamp and the blanks chip on the
+  // spoken words (with camera punches) so the long beat changes every ~2-3 s. Without them: v2/v3 timings.
   const f = useT();
+  const sc = useScene();
+  const { fps } = useVideoConfig();
+  const at = (name: string, fallback: number) =>
+    sc.cues[name] !== undefined && sc.cues["why"] !== undefined ? Math.max(0, Math.round((sc.cues[name] - sc.cues["why"]) * fps)) : fallback;
+  const limit = at("limit", 60), nano = at("nano", -1), blanks = at("blanks", Math.round(dur * 0.62));
   const bars = [0.08, 0.16, 0.34, 0.62, 1];
   const labels = ["100 µm", "25 µm", "10 µm", "1 µm", "nano"];
   return (
     <Bg pal="grape" seed={83} tag>
-      <Camera push={[0, dur, 1.0, 1.04]}>
+      <Camera push={[0, dur, 1.0, 1.04]} shakeAt={nano >= 0 ? [limit, nano, blanks] : []}>
         <div style={{ position: "absolute", left: 120, top: 560, width: 840, height: 560, display: "flex", alignItems: "flex-end", gap: 30 }}>
           {bars.map((b, i) => {
             const p = interpolate(f, [8 + i * 10, 22 + i * 10], [0, 1], { ...clamp, easing: (x) => 1 - Math.pow(1 - x, 3) });
@@ -748,11 +780,12 @@ const DifferWhy = ({ dur }: { dur: number }) => {
             );
           })}
         </div>
-        <Center top={1180}><Chip text="lower size limit ➜ bigger count" at={60} size={42} /></Center>
-        <Icon name="Balance scale" x={900} y={480} size={130} at={Math.round(dur * 0.6)} />
+        <Center top={1180}><Chip text="lower size limit ➜ bigger count" at={limit} size={42} /></Center>
+        {nano >= 0 && <div style={{ position: "absolute", left: 760, top: 440 }}><Stamp text="NANO!" at={nano} size={64} rotate={6} /></div>}
+        <Icon name="Balance scale" x={900} y={480} size={130} at={nano >= 0 ? blanks : Math.round(dur * 0.6)} />
       </Camera>
       <Head text="Smaller bits are *far* more common" size={78} />
-      <div style={{ position: "absolute", left: 40, top: 470 }}><Chip text="blanks challenged… and defended" at={Math.round(dur * 0.62)} size={34} /></div>
+      <div style={{ position: "absolute", left: 40, top: 470 }}><Chip text="blanks challenged… and defended" at={blanks} size={34} /></div>
       <Illustrative />
     </Bg>
   );
@@ -775,7 +808,7 @@ const DifferEnd = () => (
 );
 export const DifferV2: React.FC = () => (
   <Short beats={[
-    { render: () => <DifferHook /> },
+    { render: (d) => <DifferHook dur={d} /> },
     { cue: "bottle", tx: "push", render: () => <DifferBottle /> },
     { cue: "why", tx: "cube", render: (d) => <DifferWhy dur={d} /> },
     { cue: "end", tx: "flip", render: () => <DifferEnd /> },
