@@ -16,8 +16,8 @@ The goal is Shorts that are accurate, captivating and built to go viral. Each ru
   following the Packaging rules in the playbook, with the old title kept in `config/packaging.yml` (`previous_title`)
   and the change logged in the private `records/packaging_applied.json`. Descriptions, visibility and schedule stay as they are.
 - **Shorts only (owner, 2026-12-06: "stop making any more films and only post shorts").** No new long films:
-  no long scripts, renders, uploads or reviews. The existing private long films stay private and untouched (not
-  deleted). `switches.long_films: false` in config/studio.yml makes renders/uploads of kind `long` fail on purpose.
+  no long scripts, renders, uploads or reviews. The six existing long films are public (owner, 2026-12-09: "keep them
+  public"): leave them untouched (no visibility, title or cover changes; never delete them). `switches.long_films: false` in config/studio.yml makes renders/uploads of kind `long` fail on purpose.
 - **Respect owner decisions.** Do not change `approvals` or `budget` in config/studio.yml.
 - **Don't spend private minutes.** Do not trigger workflows in the private repo `valmasi/ai-animation-studio`; its December minutes are used up. Swapping an improved Short into a scheduled slot needs the owner's explicit OK in chat. Recommend it instead.
 - **Accuracy first.**
