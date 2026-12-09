@@ -739,7 +739,7 @@ const DifferHook = ({ dur }: { dur: number }) => {
         {litres >= 0 ? (
           <>
             <Center top={1080}><Chip text="particle over 25 µm" at={one + 18} size={44} /></Center>
-            <div style={{ position: "absolute", left: 0, right: 0, top: 560, textAlign: "center" }}><Stamp text="per 10,000 LITRES" at={litres} size={64} rotate={-4} bg="#3a7bff" /></div>
+            <div style={{ position: "absolute", left: 0, right: 0, top: 410, textAlign: "center" }}><Stamp text="per 10,000 LITRES" at={litres} size={64} rotate={-4} bg="#3a7bff" /></div>
           </>
         ) : <Center top={1080}><Chip text="particle (over 25 µm) per 10,000 litres" at={one + 18} size={38} /></Center>}
         <Center top={1170}><Chip text="treated water, British works" at={one > 0 ? uk : 30} size={36} bg="#ffe14d" /></Center>
@@ -789,7 +789,7 @@ const DifferWhy = ({ dur }: { dur: number }) => {
         </div>
         <Center top={1180}><Chip text="lower size limit ➜ bigger count" at={limit} size={42} /></Center>
         {nano >= 0 && <div style={{ position: "absolute", left: 760, top: 440 }}><Stamp text="NANO!" at={nano} size={64} rotate={6} /></div>}
-        <Icon name="Balance scale" x={900} y={480} size={130} at={nano >= 0 ? blanks : Math.round(dur * 0.6)} />
+        <Icon name="Balance scale" x={nano >= 0 ? 950 : 900} y={nano >= 0 ? 1250 : 480} size={130} at={nano >= 0 ? blanks : Math.round(dur * 0.6)} />
       </Camera>
       <Head text="Smaller bits are *far* more common" size={78} />
       <div style={{ position: "absolute", left: 40, top: 470 }}><Chip text="blanks challenged… and defended" at={blanks} size={34} /></div>
@@ -814,9 +814,9 @@ const DifferEnd = () => {
         ))}
       </div>
     </Camera>
-    {loop >= 0 && <div style={{ position: "absolute", left: 0, right: 0, top: 1000, textAlign: "center" }}><Stamp text="≈1 or ≈240,000?" at={loop} size={76} rotate={-4} /></div>}
+    {loop >= 0 && <div style={{ position: "absolute", left: 0, right: 0, top: 1130, textAlign: "center" }}><Stamp text="≈1 or ≈240,000?" at={loop} size={76} rotate={-4} /></div>}
     <Head text="Ask *three* things" />
-    <Emo name="lightbulb" x={880} y={loop >= 0 ? 1220 : 1160} size={150} at={48} />
+    <Emo name="lightbulb" x={loop >= 0 ? 950 : 880} y={loop >= 0 ? 1020 : 1160} size={150} at={48} />
   </Bg>
   );
 };

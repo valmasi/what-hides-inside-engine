@@ -1,5 +1,27 @@
 # Growth log (newest first)
 
+## 2026-12-09 — differ v4: face-off cold open + micro-beats
+- Studio data (numbers private): the newest public Short (plastic topic) had its best first evening so far among the
+  v3 Shorts, but its "stayed to watch" share is still below the two everyday leaders; the watch-energy Short is the
+  weakest by that share. Supports the 12-08 note: topic pull first, then hook mechanics [measured, small sample].
+- Research [claimed]: educational Shorts can state the answer or the number clash first and then show why; animated
+  explainers are said to hold viewers better than static formats, but over-animation distracts; one concept per caption
+  block. Sources: opus.pro/blog/ideal-youtube-shorts-length-format-retention · opus.pro/blog/youtube-shorts-hook-formulas ·
+  air.io/en/audience-growth/why-investing-in-motion-graphics-can-double-your-viewer-retention ·
+  socialmediaexaminer.com/youtube-shorts-hooks-and-curiosity-loops-that-explode-your-views/
+- Trend check: no breaking story in our niche beat the week's pick (already scheduled).
+- Changed (engine): DifferV2 takes an optional `hook_headline` + `[[one]]`/`[[uk]]`/`[[litres]]` cues (a two-number
+  face-off with both units and ≈ qualifiers at frame 0, then the study-one layout), and `[[limit]]`/`[[nano]]`/`[[blanks]]`
+  and `[[loop]]` micro-beats in the why and end beats. CI green.
+- New narration version for the differ Short (same ledger claims, ILLUSTRATIVE kept, no new facts): 7-word hook,
+  ending repeats the hook. First v4 render: shorts_audit **67** (v3 67): hook 3.4 s (the voice reads the big number
+  slowly), 2.4 words/s, max static 7.9 s; frame review found the hook headline numbers without ≈ (fixed) and two still
+  stretches (fixed with the litres/loop stamps) -> re-rendered (result below).
+- Packaging: one title change (title only, cover kept) on the weakest public Short: an everyday "how long does it run"
+  question the video pays off, resting on the same ledger claims. Measure after >= 48 h.
+- Lesson: spelled-out big numbers make hooks long ("two hundred and forty thousand" ~1.5 s). Next: test a voice speed
+  setting, or hooks whose big number is on screen while the voice says a shorter phrase.
+
 ## 2026-12-08 — topic beats hook mechanics; hands v4
 - Studio data (numbers private): the two newest Shorts, both with fast hooks and loop endings, show a low "stayed to
   watch" share and little feed exposure, close to the older slow-hook watch Short. The best Shorts so far are the

@@ -61,10 +61,11 @@ page, the Shorts shelf and subscriptions show the cover. Our channel can upload 
 - [x] Cold-open the hook visual at frame 0 (no pop-in delay): done in CueBeats 2026-12-04 (12-frame head start). Measure stayed-to-watch on v3 vs v2.
 - [~] Micro-beats: keyword-timed pops/punch-ins so `max_static_s` ≤ 2.5 s (What Short cues added 2026-12-04; audit must learn to see them).
 - [x] Audit: regional pixel diff instead of whole-frame scene score (2026-12-05). Tune the threshold (continuous motion may over-count).
-- [ ] Voice speed test (technical scripts land at ~2.4 words/s, target ≥ 2.6).
+- [ ] Voice speed test (technical scripts land at ~2.4 words/s, target ≥ 2.6) Spelled-out big numbers ("two hundred and forty thousand") cost ~1.5 s in a hook: keep them on screen, say less (2026-12-09).
 - [ ] Rewrite hooks to ≤ 3 s (e.g. tick: "Your watch has a tiny brake. Here's why!").
 - [x] Loopable endings + fast hooks: what, hold (12-04), spring, detect (12-05), token, hands, differ (12-06, rendered; swap needs owner OK).
 - [x] Trend Short of the week (2026-W50 built + rendered 2026-12-07). Measure its views vs the evergreen Shorts once posted.
+- [~] Face-off cold open (two numbers + units on screen at frame 0) on the differ Short, v4 2026-12-09.
 - [ ] Break up the remaining 5-6 s static stretches in spring/detect v3 with keyword micro-beats.
 - [ ] Recurring mascot (original character) that reacts to each reveal.
 - [ ] Per-word SFX accents (pops/whooshes) on stamps; test music level -19 vs -17 dB.
