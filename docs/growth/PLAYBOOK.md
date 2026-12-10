@@ -74,6 +74,9 @@ page, the Shorts shelf and subscriptions show the cover. Our channel can upload 
 
 ## Measured results
 (Filled in by the daily task from YouTube Studio: views, "viewed vs swiped away", average % viewed, retention drop points.)
+- 2026-12-10: when a Short's views come only from search, a title change alone did not bring a feed push; the cover
+  (shown in search) should then restate the searched question too. Test: cover change on that Short, judge from 12 Dec
+  [measured, one data point].
 - 2026-12-08: fast hook + loop ending alone did not lift "stayed to watch" on the watch-mechanics topic; the everyday
   topics (water, card payments) do best. Choose topics with broad everyday pull first, then apply rules 1-7
   [measured, small sample; private numbers].

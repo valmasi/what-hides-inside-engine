@@ -1,5 +1,25 @@
 # Growth log (newest first)
 
+## 2026-12-10 — differ v4 swap-ready; cover follows the title
+- Studio data (numbers private): the newest public Short (tap-to-pay security topic) has the lowest "stayed to watch"
+  share so far in its first ~17 h; judge it after 48 h (rule from 12-07). The plastic-detection Short keeps leading
+  and gets almost all its views from the feed. A title-only change on the weakest card Short brought only a few
+  search views and no feed push [measured, small sample].
+- Research [claimed, vendor blogs / anecdotes, no primary study found]: openings that name a viewer's own problem
+  are said to hold better than generic ones; a pattern interrupt every ~4 s is said to beat static openings; the
+  first frame and the spoken hook should show the same thing. Sources: opus.pro/blog/youtube-shorts-hook-formulas ·
+  dev.to/bulkdl/hook-engineering-the-science-of-the-first-3-seconds-in-short-form-video-2026-2jp9 ·
+  shortsfast.com/blog/why-the-first-three-seconds-matter-in-youtube-shorts/
+- Trend check: no breaking story in our niche beat the week's pick (already scheduled). W51 scan due Mon 14 Dec.
+- Changed (engine): DifferV2 v4 layout lifts the study-one stack 60 px so the British-works chip clears the caption
+  band (frame review found the chip touching the caption). v2/v3 layouts unchanged.
+- Renders: differ v4 x2. shorts_audit **67 -> 67** (fails fast_hook 3.4 s, energetic_pace 2.4 w/s, no_long_static
+  5.3 s: all voice-driven); all automated QA PASS incl. `word_timing_reliable`; frame review clean (≈ on every number,
+  units kept, ILLUSTRATIVE on the size chart, loop stamp clear). Swap-ready, pending the owner's OK.
+- Packaging: one cover change (cover only, title kept) on the card Short whose views now come from search: the cover
+  now restates the searched question; same ledger claims. All packaging checks PASS. Measure after >= 48 h.
+- Next: voice speed test or a shorter spoken hook with the big number on screen only (new version, same claims).
+
 ## 2026-12-09 — differ v4: face-off cold open + micro-beats
 - Studio data (numbers private): the newest public Short (plastic topic) had its best first evening so far among the
   v3 Shorts, but its "stayed to watch" share is still below the two everyday leaders; the watch-energy Short is the
