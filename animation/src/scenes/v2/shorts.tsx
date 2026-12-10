@@ -734,15 +734,15 @@ const DifferHook = ({ dur }: { dur: number }) => {
         </Pop>
       )}
       <Camera push={[0, Math.max(dur, 120), 1.0, 1.05]} shakeAt={one > 0 ? (litres >= 0 ? [one, litres, uk] : [one, uk]) : []}>
-        <Icon name="Potable water" x={540} y={700} size={300} at={one} />
-        <div style={{ position: "absolute", left: 0, right: 0, top: 900 }}><Counter to={1} at={one + 8} dur={10} prefix="≈ " size={150} /></div>
+        <Icon name="Potable water" x={540} y={litres >= 0 ? 640 : 700} size={300} at={one} />
+        <div style={{ position: "absolute", left: 0, right: 0, top: litres >= 0 ? 840 : 900 }}><Counter to={1} at={one + 8} dur={10} prefix="≈ " size={150} /></div>
         {litres >= 0 ? (
           <>
-            <Center top={1080}><Chip text="particle over 25 µm" at={one + 18} size={44} /></Center>
-            <Center top={1160}><Stamp text="per 10,000 LITRES" at={litres} size={60} rotate={-3} bg="#3a7bff" /></Center>
+            <Center top={1020}><Chip text="particle over 25 µm" at={one + 18} size={44} /></Center>
+            <Center top={1100}><Stamp text="per 10,000 LITRES" at={litres} size={60} rotate={-3} bg="#3a7bff" /></Center>
           </>
         ) : <Center top={1080}><Chip text="particle (over 25 µm) per 10,000 litres" at={one + 18} size={38} /></Center>}
-        <Center top={litres >= 0 ? 1262 : 1170}><Chip text="treated water, British works" at={one > 0 ? uk : 30} size={36} bg="#ffe14d" /></Center>
+        <Center top={litres >= 0 ? 1200 : 1170}><Chip text="treated water, British works" at={one > 0 ? uk : 30} size={36} bg="#ffe14d" /></Center>
       </Camera>
       {one > 0 && <Head text={hook!} at={0} size={84} out={one - 8} />}
       <Head text="Study one: *almost nothing*" size={80} at={one + 3} />
