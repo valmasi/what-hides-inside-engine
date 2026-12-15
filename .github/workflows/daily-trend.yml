@@ -66,6 +66,7 @@ jobs:
           grep -E "^(narrate_s|sound_s|remotion_render_s)=" build/render.log || true
           (cd animation && npx remotion still src/index.ts DossierCover ../build/trend/cover.png --props=../build/trend/cover_props.json --log=error)
           ffmpeg -y -hide_banner -loglevel error -i build/trend/cover.png -q:v 3 build/trend/cover.jpg
+          cp build/trend/cover.jpg "build/${{ steps.plan.outputs.ep_id }}/thumb_dossier.jpg"
       - name: Publish (public, on its own; QA must pass)
         if: steps.plan.outputs.route == 'animate' || steps.plan.outputs.route == 'reshare'
         run: python -m trend.run publish ${{ (inputs.dry_run || inputs.test_plan) && '--dry-run' || '' }}

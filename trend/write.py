@@ -143,7 +143,7 @@ def lint(plan: dict) -> list[str]:
 
 VOICE = {"engine": "qwen-design",
          "design": ("A calm, measured British man in his late thirties, documentary narrator. Low, warm, clear voice, "
-                    "steady and confident, slightly brisk pace, serious but intriguing, like a premium history documentary.")}
+                    "steady and confident, brisk energetic pace with no long pauses, serious but intriguing, like a premium history documentary.")}
 
 
 def build_episode(plan: dict, chk: dict, item: dict, ep_id: str, folder: Path, visuals: list[dict], now: dt.datetime) -> None:

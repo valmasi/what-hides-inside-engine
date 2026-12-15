@@ -15,6 +15,7 @@ import datetime as dt
 import json
 import os
 import re
+import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -26,9 +27,17 @@ YT = "https://www.googleapis.com/youtube/v3/"
 
 
 def _get(url: str, headers: dict | None = None, timeout=30) -> bytes:
+    import time
     req = urllib.request.Request(url, headers={**UA, **(headers or {})})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read()
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code not in (429, 503) or attempt == 3:
+                raise
+            time.sleep(3 * 2 ** attempt)  # polite back-off (Wikimedia rate limits)
+    raise RuntimeError("unreachable")
 
 
 def yt_token() -> str:
