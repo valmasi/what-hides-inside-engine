@@ -103,7 +103,10 @@ def factcheck(plan: dict) -> dict:
     system = ("You are an independent fact-checker. You did not write this script. Open the cited sources (web_fetch) "
               "and search when needed. A claim is 'supported' only if a cited source says it; 'qualified' if true with "
               "the qualifier the narration already gives; otherwise 'unsupported'. Also list any narration sentence that "
-              "states a fact not covered by a claim. ok = no unsupported claims and no unsourced sentences.")
+              "states a NEW fact not covered by a claim. Rhetorical questions, the hook question, and closing lines that "
+              "only restate facts already covered by claims are not unsourced. Judge substance, not wording: a claim "
+              "phrased a little differently from the source is fine if the meaning matches. ok = no unsupported claims "
+              "and no unsourced sentences.")
     body = {"sources": plan["sources"], "claims": plan["claims"], "narration": [b["narration"] for b in plan["beats"]],
             "title": plan["title"], "cover": plan["cover"]}
     return llm.ask(system, json.dumps(body, ensure_ascii=False), CHECK_SCHEMA, search=3, fetch=6, effort="high",

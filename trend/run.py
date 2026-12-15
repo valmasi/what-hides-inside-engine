@@ -119,6 +119,11 @@ def cmd_plan(a) -> None:
                 chk = write.factcheck(plan)
                 if chk.get("ok") and all(c["verdict"] != "unsupported" for c in chk["claims"]):
                     break
+                rej = REC / "rejected"
+                rej.mkdir(parents=True, exist_ok=True)
+                (rej / f"{ep_id}-{len(list(rej.glob(ep_id + '-*')))}.json").write_text(
+                    json.dumps({"plan": plan, "factcheck": chk}, indent=1, ensure_ascii=False))
+                state["log"].append("fact-check rejected a draft: " + write.feedback_from(chk)[:300])
                 if attempt == 0:
                     plan = write.write(item, now, feedback=write.feedback_from(chk))
                 chk = None
