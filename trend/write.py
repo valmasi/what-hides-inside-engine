@@ -57,7 +57,7 @@ STYLE = """FORMAT: a 30-45 second vertical Short in a dark documentary 'dossier'
 - The last beat pays off the hook and echoes its words so the video loops.
 - Plain, vivid British English. Numbers keep their units and qualifiers ('about', 'around', 'up to').
 - For each beat give: year (a 4-digit year shown on a paper tag, or '' if none), tag (a short number/price tag
-  like '~$400' or '52 hits', or ''), label (2-4 word blueprint label in capitals like 'ARMOUR THICKNESS', or ''),
+  like '~$400' or '52 hits' that repeats a number SPOKEN in that same beat, with its unit, or ''), label (2-4 word blueprint label in capitals like 'ARMOUR THICKNESS', or ''),
   red (1-2 words from the beat's narration to show in red), illustrative (true if the picture is a simplification),
   and visual: kind 'photo' with a Wikimedia Commons search query for a real object/place/machine (never a person's
   face, never a logo, never gore), or kind 'icon' with a Tabler outline icon name (e.g. plane, drone, tank, rocket,
@@ -68,8 +68,10 @@ STYLE = """FORMAT: a 30-45 second vertical Short in a dark documentary 'dossier'
 - description: 1-2 sentences. tags: 5-8 lowercase tags."""
 
 ACCURACY = """ACCURACY (non-negotiable):
-- Research the story now with web search. Use primary or authoritative sources (official statements, agencies,
-  manufacturers, peer-reviewed papers, major news outlets). At least 3 sources.
+- Research the story now with web search. Use primary or authoritative sources: official statements, government
+  agencies, universities and museums, peer-reviewed papers, manufacturers, and major news outlets. Wikipedia only
+  next to such a source. Never blogs, recipe or restaurant sites, shops, content farms, Baidu Baike or social posts.
+  At least 3 sources.
 - Every factual sentence must map to a claim; every claim cites sources that actually say it. News is stated exactly
   as the official source says it, with its qualifiers. If sources disagree, say 'reported' and keep the safer figure.
 - No speculation, no rumours, no hype beyond the sources. Never name or describe private individuals.
@@ -102,7 +104,8 @@ def write(item: dict, now: dt.datetime, feedback: str = "") -> dict:
 def factcheck(plan: dict) -> dict:
     system = ("You are an independent fact-checker. You did not write this script. Open the cited sources (web_fetch) "
               "and search when needed. A claim is 'supported' only if a cited source says it; 'qualified' if true with "
-              "the qualifier the narration already gives; otherwise 'unsupported'. Also list any narration sentence that "
+              "the qualifier the narration already gives; otherwise 'unsupported'. A claim whose only sources are blogs, recipe or "
+              "restaurant sites, shops, content farms, Baidu Baike or social posts is 'unsupported'. Also list any narration sentence that "
               "states a NEW fact not covered by a claim. Rhetorical questions, the hook question, and closing lines that "
               "only restate facts already covered by claims are not unsourced. Judge substance, not wording: a claim "
               "phrased a little differently from the source is fine if the meaning matches. ok = no unsupported claims "
@@ -139,6 +142,12 @@ def lint(plan: dict) -> list[str]:
         for s in c["sources"]:
             if s not in srcs:
                 errs.append(f"{c['id']} cites unknown source {s}")
+    for i, b in enumerate(plan["beats"]):
+        nums = re.findall(r"\d+(?:\.\d+)?", (b.get("tag") or "").replace(",", ""))
+        spoken = b["narration"].replace(",", "")
+        for n in nums:
+            if n not in spoken:
+                errs.append(f"beat {i + 1}: tag '{b['tag']}' shows {n}, which is not spoken in that beat")
     if not 20 <= len(plan["title"]) <= 70:
         errs.append("title length")
     return errs
