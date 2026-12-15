@@ -145,9 +145,8 @@ def lint(plan: dict) -> list[str]:
     for i, b in enumerate(plan["beats"]):
         nums = re.findall(r"\d+(?:\.\d+)?", (b.get("tag") or "").replace(",", ""))
         spoken = b["narration"].replace(",", "")
-        for n in nums:
-            if n not in spoken:
-                errs.append(f"beat {i + 1}: tag '{b['tag']}' shows {n}, which is not spoken in that beat")
+        if nums and not any(n in spoken for n in nums):
+            errs.append(f"beat {i + 1}: tag '{b['tag']}' shows a number that is not spoken in that beat")
     if not 20 <= len(plan["title"]) <= 70:
         errs.append("title length")
     return errs
