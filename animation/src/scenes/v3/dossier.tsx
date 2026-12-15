@@ -1,0 +1,223 @@
+// v3 "dossier" style (owner's reference, 2026-12-15): dark grainy documentary look, paper year/number tags, archival
+// photos in silver tone, blueprint line drawings with a red accent, serif captions with one red keyword.
+// One component, driven per beat by props from trend/write.py. Original design; fonts are SIL OFL, icons Tabler (MIT).
+import React from "react";
+import { AbsoluteFill, Img, interpolate, random, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { loadFont as loadSerif } from "@remotion/google-fonts/LibreBaskerville";
+import { loadFont as loadType } from "@remotion/google-fonts/SpecialElite";
+import { loadFont as loadMono } from "@remotion/google-fonts/IBMPlexMono";
+import { useScene, useTimeline } from "../../lib/timeline";
+
+const serif = loadSerif("normal", { weights: ["400", "700"], subsets: ["latin"] }).fontFamily;
+const type = loadType("normal", { weights: ["400"], subsets: ["latin"] }).fontFamily;
+const mono = loadMono("normal", { weights: ["400", "600"], subsets: ["latin"] }).fontFamily;
+
+export const INK = "#0f0e0c";
+export const PAPER = "#e4dcc7";
+export const BONE = "#ece6d8";
+export const RED = "#e2453a";
+const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
+const HEAD = 12; // cold open: beat 1 is already landed at frame 0
+
+type Visual = { kind: "photo" | "icon"; src?: string; icon?: string; icon_name?: string; credit?: string };
+type Props = { index: number; total: number; year?: string; tag?: string; label?: string; red?: string[]; visual: Visual; seed?: number };
+
+const norm = (w: string) => w.toLowerCase().replace(/[^a-z0-9$%~.]/g, "").replace(/\.$/, "");
+
+/** Film grain + vignette + faint blueprint grid: the dossier ground. */
+export const Ground: React.FC<{ seed?: number }> = ({ seed = 0 }) => {
+  const f = useCurrentFrame();
+  const g = Math.floor(f / 2) + seed * 31;
+  return (
+    <AbsoluteFill style={{ background: INK }}>
+      <AbsoluteFill style={{ backgroundImage: "linear-gradient(rgba(236,230,216,0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(236,230,216,0.035) 1px, transparent 1px)",
+        backgroundSize: "72px 72px", backgroundPosition: `${(g * 3) % 72}px 0` }} />
+      <AbsoluteFill style={{ background: "radial-gradient(ellipse at 50% 42%, rgba(70,62,50,0.35) 0%, rgba(15,14,12,0) 55%, rgba(0,0,0,0.75) 100%)" }} />
+      <svg width="100%" height="100%" style={{ position: "absolute", inset: 0, opacity: 0.13, mixBlendMode: "screen" }}>
+        <filter id={`grain${g}`}>
+          <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed={g % 97} stitchTiles="stitch" />
+          <feColorMatrix type="saturate" values="0" />
+        </filter>
+        <rect width="100%" height="100%" filter={`url(#grain${g})`} />
+      </svg>
+      {/* a few vertical film scratches that flicker */}
+      {[0, 1, 2].map((k) => {
+        const on = random(`s${g}-${k}`) > 0.72;
+        return on ? <div key={k} style={{ position: "absolute", top: 0, bottom: 0, width: 2, left: `${random(`x${g}-${k}`) * 100}%`,
+          background: "rgba(236,230,216,0.08)" }} /> : null;
+      })}
+    </AbsoluteFill>
+  );
+};
+
+/** Paper label (year stamp / number tag). */
+const Paper: React.FC<{ text: string; at: number; size: number; rotate: number; font?: string; hole?: boolean; fo?: number }> = ({ text, at, size, rotate, font = type, hole, fo = 0 }) => {
+  const f = useCurrentFrame() + fo;
+  const { fps } = useVideoConfig();
+  const p = spring({ frame: f - at, fps, config: { damping: 13, stiffness: 170, mass: 0.7 } });
+  if (f < at) return null;
+  return (
+    <div style={{ display: "inline-flex", alignItems: "center", gap: size * 0.35, padding: `${size * 0.16}px ${size * 0.42}px`,
+      background: `linear-gradient(170deg, ${PAPER}, #cfc5ab)`, color: "#191714", fontFamily: font, fontSize: size, fontWeight: 700,
+      boxShadow: "0 18px 40px rgba(0,0,0,0.55)", clipPath: hole ? "polygon(14% 0, 100% 0, 100% 100%, 14% 100%, 0 50%)" : undefined,
+      paddingLeft: hole ? size * 0.9 : undefined, opacity: Math.min(1, p * 2),
+      transform: `translateY(${(1 - p) * -40}px) rotate(${rotate + (1 - p) * 8}deg) scale(${0.85 + 0.15 * p})` }}>
+      {hole ? <span style={{ width: size * 0.22, height: size * 0.22, borderRadius: "50%", background: INK, marginLeft: -size * 0.55, marginRight: size * 0.1 }} /> : null}
+      {text}
+    </div>
+  );
+};
+
+/** Archival photo: silver tone, slow push-in, soft edges, corner registration marks. */
+const Photo: React.FC<{ src: string; seed: number; dur: number; flash: number; fo: number }> = ({ src, seed, dur, flash, fo }) => {
+  const f = useCurrentFrame() + fo;
+  const z = interpolate(f, [0, dur], [1.04, 1.16], clamp);
+  const dx = (random(`dx${seed}`) - 0.5) * 60;
+  const o = interpolate(f, [0, 8], [0, 1], clamp);
+  return (
+    <div style={{ position: "absolute", left: 60, right: 60, top: 300, height: 860, overflow: "hidden", opacity: o,
+      WebkitMaskImage: "radial-gradient(ellipse 75% 70% at 50% 50%, #000 55%, transparent 100%)" }}>
+      <Img src={staticFile(src)} style={{ width: "100%", height: "100%", objectFit: "cover",
+        filter: `grayscale(1) sepia(0.28) contrast(1.28) brightness(${0.78 + flash * 0.5})`,
+        transform: `scale(${z}) translateX(${interpolate(f, [0, dur], [0, dx], clamp)}px)` }} />
+    </div>
+  );
+};
+
+/** Blueprint line drawing: the icon draws itself on, then the red keyword moment pulses it red. */
+const Drawing: React.FC<{ svg: string; at: number; hot: number; label?: string; dur: number; fo: number }> = ({ svg, at, hot, label, dur, fo }) => {
+  const f = useCurrentFrame() + fo;
+  const p = interpolate(f, [at, at + 30], [0, 1], clamp);
+  const heat = hot > 0 ? interpolate(f, [hot, hot + 6, hot + 26], [0, 1, 0.35], clamp) : 0;
+  const drift = interpolate(f, [0, dur], [0, -18], clamp);
+  const stroke = heat > 0.05 ? RED : BONE;
+  return (
+    <div style={{ position: "absolute", left: 0, right: 0, top: 330, height: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>
+      <svg viewBox="0 0 24 24" width={620} height={620} style={{ overflow: "visible", transform: `translateY(${drift}px)`,
+        filter: heat > 0.05 ? `drop-shadow(0 0 ${20 * heat}px ${RED})` : "drop-shadow(0 0 10px rgba(236,230,216,0.15))" }}
+        fill="none" stroke={stroke} strokeWidth={0.55} strokeLinecap="round" strokeLinejoin="round"
+        strokeDasharray={1} strokeDashoffset={1 - p} dangerouslySetInnerHTML={{ __html: svg }} />
+      {/* dimension line */}
+      <div style={{ position: "absolute", top: 760, left: 230, right: 230, height: 2, background: "rgba(236,230,216,0.5)",
+        transform: `scaleX(${interpolate(f, [at + 18, at + 36], [0, 1], clamp)})` }} />
+      {label ? <div style={{ position: "absolute", top: 778, width: "100%", textAlign: "center", fontFamily: mono, fontWeight: 600,
+        fontSize: 34, letterSpacing: "0.18em", color: "rgba(236,230,216,0.8)", opacity: interpolate(f, [at + 28, at + 38], [0, 1], clamp) }}>{label}</div> : null}
+    </div>
+  );
+};
+
+/** Serif captions: the spoken phrase (split at punctuation, max 5 words), red keywords, gentle rise. */
+const Caption: React.FC<{ red: string[] }> = ({ red }) => {
+  const sc = useScene();
+  const f = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const t = f / fps;
+  const chunks: { s: number; e: number; words: string[] }[] = [];
+  let cur: { s: number; e: number; words: string[] } | null = null;
+  sc.words.forEach((w) => {
+    if (!cur) cur = { s: w.s, e: w.e, words: [] };
+    cur.words.push(w.w);
+    cur.e = w.e;
+    if (/[.,!?;:]$/.test(w.w) || cur.words.length >= 5) { chunks.push(cur); cur = null; }
+  });
+  if (cur) chunks.push(cur);
+  const reds = new Set(red.flatMap((r) => r.split(" ")).map(norm));
+  const i = chunks.findIndex((c, k) => t >= c.s - 0.05 && (k === chunks.length - 1 || t < chunks[k + 1].s - 0.05));
+  if (i < 0) return null;
+  const c = chunks[i];
+  const p = spring({ frame: Math.round((t - c.s) * fps), fps, config: { damping: 16, stiffness: 160 } });
+  return (
+    <div style={{ position: "absolute", left: 80, right: 80, top: 1250, textAlign: "center", fontFamily: serif, fontWeight: 700,
+      fontSize: 70, lineHeight: 1.18, color: BONE, textShadow: "0 4px 18px rgba(0,0,0,0.85)", opacity: Math.min(1, p * 1.6),
+      transform: `translateY(${(1 - p) * 22}px)` }}>
+      {c.words.map((w, k) => (
+        <span key={k} style={{ color: reds.has(norm(w)) ? RED : BONE, marginRight: "0.22em", display: "inline-block" }}>{w}</span>
+      ))}
+    </div>
+  );
+};
+
+export const Dossier: React.FC<Props> = ({ index, total, year, tag, label, red = [], visual, seed = 0 }) => {
+  const sc = useScene();
+  const tl = useTimeline();
+  const { fps } = useVideoConfig();
+  const raw = useCurrentFrame();
+  const off = index === 0 ? HEAD : 0;
+  const f = raw + off;
+  const dur = sc.frames + off;
+  // the frame the first red keyword is spoken (drives the drawing pulse), and the number tag's moment
+  const reds = new Set(red.flatMap((r) => r.split(" ")).map(norm));
+  const hotW = sc.words.find((w) => reds.has(norm(w.w)));
+  const hot = hotW ? Math.round(hotW.s * fps) + off : 0;
+  const digits = (tag || "").replace(/[^0-9]/g, "");
+  const tagW = digits ? sc.words.find((w) => w.w.replace(/[^0-9]/g, "") && digits.startsWith(w.w.replace(/[^0-9]/g, "").slice(0, 2))) : undefined;
+  const tagAt = tagW ? Math.max(6, Math.round(tagW.s * fps) - 4) + off : Math.round(dur * 0.35);
+  const flash = index > 0 ? interpolate(raw, [0, 5], [1, 0], clamp) : 0;
+  const jolt = index > 0 ? interpolate(raw, [0, 7], [1.05, 1], clamp) : 1;
+  const firstClaim = sc.claims[0];
+  const src = firstClaim && tl.sources ? tl.sources[firstClaim] : undefined;
+  return (
+    <AbsoluteFill style={{ transform: `scale(${jolt})` }}>
+      <Ground seed={seed} />
+      <AbsoluteFill>
+        {visual.kind === "photo" && visual.src ? (
+          <>
+            <Photo src={visual.src} seed={seed} dur={dur} flash={flash} fo={off} />
+            {label ? <div style={{ position: "absolute", top: 1120, width: "100%", textAlign: "center", fontFamily: mono, fontWeight: 600,
+              fontSize: 32, letterSpacing: "0.18em", color: "rgba(236,230,216,0.75)",
+              opacity: interpolate(f, [dur * 0.45, dur * 0.45 + 10], [0, 1], clamp) }}>— {label} —</div> : null}
+          </>
+        ) : (
+          <Drawing svg={visual.icon || ""} at={4} hot={hot} label={label} dur={dur} fo={off} />
+        )}
+      </AbsoluteFill>
+      {/* corner registration marks around the picture zone */}
+      {[[60, 290], [1020, 290], [60, 1170], [1020, 1170]].map(([x, y], k) => (
+        <div key={k} style={{ position: "absolute", left: x - (k % 2 ? 40 : 0), top: y - (k > 1 ? 40 : 0), width: 40, height: 40,
+          borderLeft: k % 2 ? undefined : "2px solid rgba(236,230,216,0.35)", borderRight: k % 2 ? "2px solid rgba(236,230,216,0.35)" : undefined,
+          borderTop: k > 1 ? undefined : "2px solid rgba(236,230,216,0.35)", borderBottom: k > 1 ? "2px solid rgba(236,230,216,0.35)" : undefined }} />
+      ))}
+      {year ? <div style={{ position: "absolute", left: 70, top: 150 }}><Paper text={year} at={2} size={58} rotate={-2} font={serif} fo={off} /></div> : null}
+      <div style={{ position: "absolute", right: 70, top: 162, fontFamily: mono, fontSize: 28, letterSpacing: "0.2em", color: "rgba(236,230,216,0.55)" }}>
+        FILE {String(index + 1).padStart(2, "0")}/{String(total).padStart(2, "0")}
+      </div>
+      {tag ? <div style={{ position: "absolute", right: 110, top: 360 }}><Paper text={tag} at={tagAt} size={72} rotate={-7} font={serif} hole fo={off} /></div> : null}
+      {sc.illustrative ? <div style={{ position: "absolute", right: 70, top: 215, fontFamily: mono, fontSize: 24, letterSpacing: "0.16em",
+        color: "rgba(236,230,216,0.6)" }}>ILLUSTRATIVE</div> : null}
+      <Caption red={red} />
+      {src ? <div style={{ position: "absolute", left: 80, right: 80, top: 1520, textAlign: "center", fontFamily: mono, fontSize: 24,
+        letterSpacing: "0.12em", color: "rgba(236,230,216,0.45)", textTransform: "uppercase" }}>Source: {src}</div> : null}
+      <AbsoluteFill style={{ background: "#fff", opacity: flash * 0.35, mixBlendMode: "overlay" }} />
+    </AbsoluteFill>
+  );
+};
+
+/** 9:16 cover for the trend Shorts: dark dossier ground, hero picture, big serif lines with one red word. */
+export const DossierCover: React.FC<{ lines: string[]; red?: string; year?: string; visual?: Visual }> = ({ lines, red = "", year, visual }) => {
+  const reds = new Set(red.split(" ").map(norm));
+  return (
+    <AbsoluteFill style={{ background: INK }}>
+      <Ground seed={5} />
+      {visual?.kind === "photo" && visual.src ? (
+        <div style={{ position: "absolute", left: 0, right: 0, top: 640, height: 1000, overflow: "hidden",
+          WebkitMaskImage: "radial-gradient(ellipse 80% 70% at 50% 50%, #000 50%, transparent 100%)" }}>
+          <Img src={staticFile(visual.src)} style={{ width: "100%", height: "100%", objectFit: "cover", filter: "grayscale(1) sepia(0.3) contrast(1.3) brightness(0.8)" }} />
+        </div>
+      ) : visual?.icon ? (
+        <svg viewBox="0 0 24 24" width={760} height={760} style={{ position: "absolute", left: 160, top: 760, overflow: "visible", filter: `drop-shadow(0 0 24px ${RED})` }}
+          fill="none" stroke={BONE} strokeWidth={0.5} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: visual.icon }} />
+      ) : null}
+      {year ? <div style={{ position: "absolute", left: 80, top: 150 }}><Paper text={year} at={-30} size={80} rotate={-3} font={serif} /></div> : null}
+      <div style={{ position: "absolute", left: 70, right: 70, top: 300, textAlign: "center", fontFamily: serif, fontWeight: 700,
+        fontSize: 118, lineHeight: 1.08, color: BONE, textShadow: "0 8px 30px rgba(0,0,0,0.9)" }}>
+        {lines.map((l, i) => (
+          <div key={i}>{l.split(" ").map((w, k) => (
+            <span key={k} style={{ color: reds.has(norm(w)) ? RED : BONE, marginRight: "0.2em" }}>{w}</span>
+          ))}</div>
+        ))}
+      </div>
+      <div style={{ position: "absolute", bottom: 120, width: "100%", textAlign: "center", fontFamily: mono, fontSize: 34,
+        letterSpacing: "0.3em", color: "rgba(236,230,216,0.6)" }}>WHAT HIDES INSIDE</div>
+    </AbsoluteFill>
+  );
+};

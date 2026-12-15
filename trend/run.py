@@ -1,0 +1,291 @@
+"""Daily trend Short, end to end (runs only in GitHub Actions, workflow daily-trend.yml).
+
+    python -m trend.run plan                 # scan -> pick -> (re-share | write + fact-check + pictures + episode files)
+    python -m trend.run build --plan X.json  # test path: episode files from a ready plan (no scan, no writing)
+    python -m trend.run publish [--dry-run]  # QA gate, then public upload
+    python -m trend.run report               # private daily report + records (committed by the workflow)
+
+State passes between steps in build/trend/state.json. Nothing large is kept: videos and pictures stay on the runner.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import sys
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from studio.policy import load_policy, require_not_paused  # noqa: E402
+from trend import assets, llm, pick, scan, write  # noqa: E402
+
+B = ROOT / "build" / "trend"
+STATE = B / "state.json"
+REC = ROOT / "records" / "trends"
+
+
+def now_utc() -> dt.datetime:
+    return dt.datetime.now(dt.timezone.utc)
+
+
+def slot_id(now: dt.datetime) -> str:
+    return f"T-{now:%Y%m%d}-{os.environ.get('SLOT') or ('a' if now.hour < 15 else 'b')}"
+
+
+def save(state: dict) -> None:
+    B.mkdir(parents=True, exist_ok=True)
+    if llm.spent()["calls"]:
+        prev = state.get("spend") or {"usd": 0.0, "calls": 0, "searches": 0}
+        cur = llm.spent()
+        state["spend"] = {k: round(prev.get(k, 0) + cur[k], 3) if k == "usd" else prev.get(k, 0) + cur[k] for k in cur}
+        llm._spent.update(usd=0.0, calls=0, searches=0)
+    STATE.write_text(json.dumps(state, indent=1, ensure_ascii=False))
+    if state.get("cover"):
+        c = state["cover"]
+        (B / "cover_props.json").write_text(json.dumps({"lines": c["lines"], "red": c.get("red", ""), "year": c.get("year", ""),
+                                                         "visual": state.get("hero")}, ensure_ascii=False))
+    out = os.environ.get("GITHUB_OUTPUT")
+    if out:
+        with open(out, "a") as f:
+            f.write(f"route={state.get('route', 'none')}\nepisode={state.get('folder', '')}/short-1\nep_id={state.get('ep_id', '')}\n")
+
+
+def load() -> dict:
+    return json.loads(STATE.read_text()) if STATE.exists() else {}
+
+
+def covered_topics() -> list[str]:
+    f = REC / "covered.json"
+    if not f.exists():
+        return []
+    cut = (now_utc() - dt.timedelta(days=14)).strftime("%Y-%m-%d")
+    return [x["topic"] for x in json.loads(f.read_text()) if x.get("date", "") >= cut]
+
+
+def day_spend(date: str) -> float:
+    f = REC / "spend.json"
+    return float(json.loads(f.read_text()).get(date, 0.0)) if f.exists() else 0.0
+
+
+def cmd_plan(a) -> None:
+    pol = load_policy()
+    require_not_paused(pol)
+    cfg = pol.get("trend", {})
+    now = now_utc()
+    ep_id = slot_id(now)
+    state = {"ep_id": ep_id, "started_utc": now.strftime("%Y-%m-%dT%H:%MZ"), "route": "none", "skipped": [], "log": []}
+    if not pol["switches"].get("trend_daily"):
+        state["log"].append("switches.trend_daily is off: nothing to do")
+        return save(state)
+    missing = [k for k in ("ANTHROPIC_API_KEY", "YT_REFRESH_TOKEN", "YT_CLIENT_ID") if not os.environ.get(k)]
+    if missing:
+        state["log"].append("waiting for the owner's one-time keys: " + ", ".join(missing))
+        print("keys not set yet: nothing to do")
+        return save(state)
+    if day_spend(now.strftime("%Y-%m-%d")) >= float(cfg.get("day_cap_usd", 4.5)):
+        state["log"].append("daily API spending cap reached")
+        return save(state)
+    folder = Path("episodes") / ep_id
+    if (ROOT / folder / "short-1" / "episode.yml").exists() and not a.force:
+        state["log"].append(f"{ep_id} already made")
+        return save(state)
+    print("scan")
+    res = scan.run(cfg, now)
+    (B).mkdir(parents=True, exist_ok=True)
+    (B / "scan.json").write_text(json.dumps(res, indent=1, ensure_ascii=False))
+    state["scan_counts"] = {k: len(res.get(k, [])) for k in ("youtube", "social", "google_trends")}
+    print("pick")
+    ranked = pick.choose(res, covered_topics(), now)
+    state["ranked"] = [{k: r.get(k) for k in ("ref", "views", "topic", "owner_type")} for r in ranked]
+    for item in ranked[: int(cfg.get("max_attempts", 3))]:
+        try:
+            src = pick.public_domain_source(item, now)
+            if src:
+                state.update(route="reshare", item=item, source=src, title=item["topic"][:90])
+                state["log"].append(f"re-share: {src['source']} {src['id']}")
+                return save(state)
+            print(f"write: {item['topic'][:80]}")
+            plan = write.write(item, now)
+            chk = None
+            for attempt in range(2):
+                errs = write.lint(plan)
+                if errs:
+                    plan = write.write(item, now, feedback="Structural problems: " + "; ".join(errs))
+                    continue
+                chk = write.factcheck(plan)
+                if chk.get("ok") and all(c["verdict"] != "unsupported" for c in chk["claims"]):
+                    break
+                if attempt == 0:
+                    plan = write.write(item, now, feedback=write.feedback_from(chk))
+                chk = None
+            if not chk or write.lint(plan):
+                state["skipped"].append({"topic": item["topic"], "why": "did not pass the fact-check"})
+                continue
+            (B / "plan.json").write_text(json.dumps(plan, indent=1, ensure_ascii=False))
+            (B / "factcheck.json").write_text(json.dumps(chk, indent=1, ensure_ascii=False))
+            visuals = assets.fetch(plan)
+            write.build_episode(plan, chk, item, ep_id, ROOT / folder, visuals, now)
+            state.update(route="animate", item=item, folder=str(folder).replace("\\", "/"), title=plan["title"],
+                         cover=plan["cover"], hero=next((v for v in visuals if v["kind"] == "photo"), visuals[0]))
+            return save(state)
+        except (llm.BudgetExceeded, llm.Refused) as e:
+            state["skipped"].append({"topic": item.get("topic"), "why": str(e)})
+            if isinstance(e, llm.BudgetExceeded):
+                break
+    state["log"].append("no candidate passed")
+    save(state)
+
+
+def cmd_build(a) -> None:
+    """Test path: a ready plan (+ its fact-check) -> pictures + episode files."""
+    now = now_utc()
+    data = json.loads(Path(a.plan).read_text(encoding="utf-8"))
+    plan, chk, item = data["plan"], data["factcheck"], data.get("item", {"topic": data["plan"]["topic"]})
+    errs = write.lint(plan)
+    if errs:
+        sys.exit("plan problems: " + "; ".join(errs))
+    ep_id = a.id or slot_id(now)
+    folder = Path("episodes") / ep_id
+    visuals = assets.fetch(plan)
+    write.build_episode(plan, chk, item, ep_id, ROOT / folder, visuals, now)
+    save({"ep_id": ep_id, "route": "animate", "item": item, "folder": str(folder).replace("\\", "/"), "title": plan["title"],
+          "cover": plan["cover"], "hero": next((v for v in visuals if v["kind"] == "photo"), visuals[0]), "test": True,
+          "skipped": [], "log": ["built from a ready plan (test path)"]})
+
+
+def _description(state: dict) -> tuple[str, list[str]]:
+    folder = ROOT / state["folder"]
+    meta = yaml.safe_load((folder / "metadata.yml").read_text(encoding="utf-8"))
+    ev = yaml.safe_load((folder / "evidence.yml").read_text(encoding="utf-8"))
+    used = []
+    ep = yaml.safe_load((folder / "short-1" / "episode.yml").read_text(encoding="utf-8"))
+    claims = {c["id"]: c for c in ev["claims"]}
+    src = {s["id"]: s for s in ev["sources"]}
+    for sc in ep["scenes"]:
+        for c in sc["claims"]:
+            for s in claims[c]["sources"]:
+                if s not in used:
+                    used.append(s)
+    lines = [f"- {src[s]['title']}, {src[s]['publisher']}{', ' + src[s]['date'][:4] if src[s].get('date') else ''}" for s in used]
+    credits = meta.get("image_credits") or []
+    tags = [t.lower().lstrip("#") for t in meta.get("tags", [])]
+    text = (meta["description"].strip() + "\n\nSOURCES\n" + "\n".join(lines) +
+            ("\n\nPICTURES\n" + "\n".join(f"- {c}" for c in credits) if credits else "") +
+            "\n\nLine drawings: Tabler Icons (MIT). Narration voice is AI-generated. Animation is simplified where marked "
+            "\"Illustrative\". Music generated in code.\nAn independent explainer on a story trending today; it does not "
+            "reuse anyone's video.\n\n" + " ".join("#" + t.replace(" ", "") for t in tags[:4]) +
+            f"\n\n[studio:{state['ep_id']}]")
+    return text, tags
+
+
+def cmd_publish(a) -> None:
+    from trend import youtube
+
+    state = load()
+    if state.get("route") not in ("animate", "reshare"):
+        print("nothing to publish")
+        return
+    if state["route"] == "animate":
+        bdir = ROOT / "build" / state["ep_id"]
+        qa = json.loads((bdir / "qa.json").read_text())
+        blocking = [g for g in qa["critical_failures"] if g != "owner_final_review"]  # owner's standing OK, 2026-12-15
+        state["qa"] = {"blocking": blocking, "seconds": qa["seconds"]}
+        audit = bdir / "audit.json"
+        if audit.exists():
+            state["audit_score"] = json.loads(audit.read_text()).get("score")
+        if blocking:
+            state["log"].append("QA failed: " + ", ".join(blocking))
+            return save(state)
+        video, caps, thumb = bdir / f"{state['ep_id']}.mp4", bdir / "captions.srt", B / "cover.jpg"
+        desc, tags = _description(state)
+        synthetic = True
+    else:
+        from trend import reshare
+
+        src = state["source"]
+        video = reshare.make(src, B, state["title"])
+        caps, thumb, synthetic = None, None, False
+        tags = ["space", "nasa"] if src["source"] == "nasa" else ["video"]
+        credit = ("Video: NASA (public domain, US federal work). NASA does not endorse this channel." if src["source"] == "nasa"
+                  else f"Video: {src.get('artist')}, {src['licence']}, via Wikimedia Commons.")
+        desc = f"{state['item']['why_trending']}\n\n{credit}\nOriginal: {src['page']}\n\n[studio:{state['ep_id']}]"
+    if a.dry_run or state.get("test"):
+        state["log"].append("dry run: not uploaded")
+        state["dry_run"] = True
+        return save(state)
+    vid = youtube.upload_public(video, state["title"], desc, tags, synthetic, caps, thumb)
+    state.update(video_id=vid, url=f"https://youtube.com/shorts/{vid}", published_utc=now_utc().strftime("%Y-%m-%dT%H:%MZ"))
+    print("published")
+    save(state)
+
+
+def cmd_report(_a) -> None:
+    state = load()
+    now = now_utc()
+    day = now.strftime("%Y-%m-%d")
+    if state.get("route") == "none" and not state.get("scan_counts"):
+        print("no run today: " + "; ".join(state.get("log", [])))
+        return
+    REC.mkdir(parents=True, exist_ok=True)
+    (REC / "daily").mkdir(exist_ok=True)
+    res = json.loads((B / "scan.json").read_text()) if (B / "scan.json").exists() else {}
+    sp = state.get("spend") or llm.spent()
+    md = [f"\n## {state.get('ep_id', '?')} — run {os.environ.get('GITHUB_RUN_ID', 'local')} ({now:%H:%M} UTC)\n"]
+    yt = res.get("youtube", [])[:5]
+    if yt:
+        md.append("**Most-viewed YouTube videos, last 24 h** (YouTube Data API)")
+        md += [f"{i + 1}. {v['title']} — {v['creator']} — {v['views']:,} views ({v['age_hours']} h old) {v['url']}" for i, v in enumerate(yt)]
+    for p in ("tiktok", "instagram", "x"):
+        items = [s for s in res.get("social", []) if s["platform"] == p][:3]
+        if items:
+            md.append(f"\n**{p.capitalize()}** (as reported publicly)")
+            md += [f"- {s['title']} — {s['creator']} — {s['views']:,} views ({s['views_source']}) {s.get('url') or ''} [source]({s['evidence_url']})" for s in items]
+    gt = res.get("google_trends", [])[:8]
+    if gt:
+        md.append("\n**Google Trends now:** " + "; ".join(f"{t['query']} ({t['geo']}, {t['traffic']})" for t in gt))
+    if res.get("youtube_error"):
+        md.append(f"\nYouTube scan error: {res['youtube_error']}")
+    it = state.get("item") or {}
+    md.append(f"\n**Pick:** {it.get('topic', '—')} ({it.get('ref', '')}, {it.get('views', 0):,} views; owner: {it.get('owner_type', '?')})")
+    md.append(f"**Route:** {state.get('route')}  ·  **Title:** {state.get('title', '—')}")
+    for s in state.get("skipped", []):
+        md.append(f"- skipped: {s['topic']} — {s['why']}")
+    if state.get("qa"):
+        md.append(f"**QA:** blocking failures {state['qa']['blocking'] or 'none'}; {state['qa']['seconds']} s; shorts_audit {state.get('audit_score')}")
+    md.append(f"**Result:** {state.get('url') or ('dry run' if state.get('dry_run') else 'not posted')}  ·  "
+              f"API spend this run ≈ ${sp['usd']:.2f} ({sp['calls']} calls, {sp['searches']} searches)")
+    md += [f"- {x}" for x in state.get("log", [])]
+    f = REC / "daily" / f"{day}.md"
+    head = "" if f.exists() else f"# Daily trend report {day} (private)\n"
+    with open(f, "a", encoding="utf-8") as fh:
+        fh.write(head + "\n".join(md) + "\n")
+    spend_f = REC / "spend.json"
+    spend = json.loads(spend_f.read_text()) if spend_f.exists() else {}
+    spend[day] = round(spend.get(day, 0) + sp["usd"], 3)
+    spend_f.write_text(json.dumps(spend, indent=1))
+    if state.get("url"):
+        cov_f = REC / "covered.json"
+        cov = json.loads(cov_f.read_text()) if cov_f.exists() else []
+        cov.append({"date": day, "ep_id": state["ep_id"], "topic": it.get("topic"), "route": state["route"],
+                    "video_id": state.get("video_id"), "title": state.get("title")})
+        cov_f.write_text(json.dumps(cov, indent=1, ensure_ascii=False))
+    print("report written")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(prog="trend")
+    sub = ap.add_subparsers(required=True)
+    p = sub.add_parser("plan"); p.add_argument("--force", action="store_true"); p.set_defaults(fn=cmd_plan)
+    p = sub.add_parser("build"); p.add_argument("--plan", required=True); p.add_argument("--id"); p.set_defaults(fn=cmd_build)
+    p = sub.add_parser("publish"); p.add_argument("--dry-run", action="store_true"); p.set_defaults(fn=cmd_publish)
+    p = sub.add_parser("report"); p.set_defaults(fn=cmd_report)
+    a = ap.parse_args()
+    a.fn(a)
+
+
+if __name__ == "__main__":
+    main()

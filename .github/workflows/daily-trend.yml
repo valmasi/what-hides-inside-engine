@@ -1,0 +1,85 @@
+name: Daily trend Short
+run-name: Daily trend Short${{ inputs.test_plan && ' (test)' || '' }}${{ inputs.dry_run && ' (dry run)' || '' }}
+# Owner 2026-12-15: twice a day, find the most-viewed videos of the last 24 h (YouTube, TikTok, Instagram, X), then
+# re-share official public-domain footage or make an original dossier-style animated Short on the story, and post it
+# on What Hides Inside on its own. Everything happens on this runner; videos and pictures are never kept.
+# Public run page: progress lines only. Scripts, review links and the daily report go to the PRIVATE studio repo.
+on:
+  schedule:
+    - cron: "7 11 * * *"   # ~11:30 UTC post
+    - cron: "7 17 * * *"   # ~17:30 UTC post
+  workflow_dispatch:
+    inputs:
+      test_plan: {description: "Private test plan (path in the studio repo): build + render only, no upload", default: ""}
+      dry_run: {description: "Scan + write + render, but do not upload", type: boolean, default: false}
+permissions: {contents: read}
+concurrency: {group: daily-trend, cancel-in-progress: false}
+jobs:
+  short:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    environment: publish
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+      YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+      YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+      YT_CHANNEL_ID: ${{ secrets.YT_CHANNEL_ID }}
+      STUDIO_GATEWAY_URL: ${{ secrets.STUDIO_GATEWAY_URL }}
+      STUDIO_UPLOAD_TOKEN: ${{ secrets.STUDIO_UPLOAD_TOKEN }}
+      RENDER_CONCURRENCY: "4"
+      TEST_PLAN: ${{ inputs.test_plan }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/private-data
+        with: {deploy_key: "${{ secrets.DATA_DEPLOY_KEY }}"}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -q -r requirements.txt -r requirements-trend.txt
+      - name: Find today's trend and plan the Short
+        id: plan
+        run: |
+          mkdir -p build/trend
+          if [ -n "$TEST_PLAN" ]; then
+            python -m trend.run build --plan "private/$TEST_PLAN" --id "T-test-$(date -u +%Y%m%d%H%M)"
+          else
+            python -m trend.run plan
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.plan.outputs.route == 'animate'
+        with: {node-version: "22", cache: npm, cache-dependency-path: animation/package-lock.json}
+      - uses: actions/cache@v4
+        if: steps.plan.outputs.route == 'animate'
+        with:
+          path: |
+            .cache/tts
+            ~/.cache/huggingface
+          key: voice-${{ hashFiles('requirements-voice.txt') }}-${{ github.run_id }}
+          restore-keys: voice-${{ hashFiles('requirements-voice.txt') }}-
+      - name: Render (narration, picture, captions, QA)
+        if: steps.plan.outputs.route == 'animate'
+        run: |
+          bash scripts/setup_render.sh > /dev/null
+          (cd animation && npm ci --no-audit --no-fund > /dev/null && npx remotion browser ensure > /dev/null && npx tsc --noEmit)
+          set -o pipefail
+          bash scripts/render_episode.sh "${{ steps.plan.outputs.episode }}" > build/render.log 2>&1 || { tail -5 build/render.log | grep -iE "error|fail" || true; exit 1; }
+          grep -E "^(narrate_s|sound_s|remotion_render_s)=" build/render.log || true
+          (cd animation && npx remotion still src/index.ts DossierCover ../build/trend/cover.png --props=../build/trend/cover_props.json --log=error)
+          ffmpeg -y -hide_banner -loglevel error -i build/trend/cover.png -q:v 3 build/trend/cover.jpg
+      - name: Publish (public, on its own; QA must pass)
+        if: steps.plan.outputs.route == 'animate' || steps.plan.outputs.route == 'reshare'
+        run: python -m trend.run publish ${{ (inputs.dry_run || inputs.test_plan) && '--dry-run' || '' }}
+      - name: Private review copy (test and dry runs only)
+        if: always() && (inputs.dry_run || inputs.test_plan) && steps.plan.outputs.route == 'animate'
+        run: |
+          python -m studio.cli publish-preview "${{ steps.plan.outputs.episode }}" --run-id "${{ github.run_id }}" > /dev/null 2>&1 || echo "::warning::preview upload failed"
+          B="build/${{ steps.plan.outputs.ep_id }}"
+          mkdir -p private/records/reviews
+          { echo "## ${{ steps.plan.outputs.ep_id }} — trend run ${{ github.run_id }}"; echo; cat "$B/qa.txt" 2>/dev/null | tail -25; echo;
+            echo "**Private review link (7 days):** $(cat "$B/review_link.txt" 2>/dev/null)"; } > "private/records/reviews/trend-${{ github.run_id }}.md"
+      - name: Daily report (private)
+        if: always()
+        run: |
+          python -m trend.run report || true
+          cd private && git add records episodes && (git diff --cached --quiet || (git commit -qm "Daily trend run ${{ github.run_id }}" && for i in 1 2 3 4 5 6; do git pull -q --rebase && git push -q && break; sleep $((i * 7)); done))
+          echo "Report written to the private studio repo (records/trends/daily/)." >> "$GITHUB_STEP_SUMMARY"

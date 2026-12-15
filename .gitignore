@@ -14,3 +14,4 @@ secrets/
 *.pth
 *.onnx
 animation/public/kit/
+animation/public/trend/

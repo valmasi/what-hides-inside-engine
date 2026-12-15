@@ -1,0 +1,4 @@
+# daily trend Shorts (trend/): Claude API for research/script/fact-check, YouTube upload
+anthropic==2.21.0
+google-api-python-client==2.204.1
+google-auth==2.63.7

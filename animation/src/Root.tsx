@@ -5,6 +5,7 @@ import { registry } from "./scenes";
 import { color, font } from "./lib/theme";
 import { ChannelBanner, ChannelIcon, Thumb } from "./thumbs";
 import { ThumbV2 } from "./kit/ThumbV2";
+import { DossierCover } from "./scenes/v3/dossier";
 
 type Props = { timeline: Timeline };
 
@@ -44,6 +45,7 @@ export const RemotionRoot: React.FC = () => (
     <Composition id="Thumb" component={Thumb} defaultProps={{ id: "B1" }} width={1280} height={720} fps={30} durationInFrames={1} />
     <Composition id="ThumbShort" component={ThumbV2} defaultProps={{ spec: { pal: "grape" as const, lines: ["*Preview*"] } }} width={1080} height={1920} fps={30} durationInFrames={1} />
     <Composition id="ThumbLong" component={ThumbV2} defaultProps={{ spec: { pal: "grape" as const, lines: ["*Preview*"] } }} width={1280} height={720} fps={30} durationInFrames={1} />
+    <Composition id="DossierCover" component={DossierCover} defaultProps={{ lines: ["Preview"], red: "", year: "" }} width={1080} height={1920} fps={30} durationInFrames={1} />
     <Composition id="Portrait" component={Episode} defaultProps={{ timeline: { ...placeholder, width: 1080, height: 1920 } }} calculateMetadata={meta} width={1080} height={1920} fps={30} durationInFrames={90} />
   </>
 );
