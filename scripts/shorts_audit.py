@@ -84,7 +84,8 @@ def content_words(s: str) -> set[str]:
 
 def audit(build: Path) -> dict:
     tl = json.loads((build / "timeline.json").read_text())
-    words = [w for sc in tl["scenes"] for w in sc["words"]]
+    # word times are local to each scene: shift them to episode time (multi-scene Shorts, e.g. the dossier format)
+    words = [{**w, "s": w["s"] + sc["from"] / tl["fps"], "e": w["e"] + sc["from"] / tl["fps"]} for sc in tl["scenes"] for w in sc["words"]]
     dur = float(tl["seconds"])
     text = " ".join(w["w"] for w in words)
     sents = [s for s in re.split(r"(?<=[.!?])\s+", text) if s]

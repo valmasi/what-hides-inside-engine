@@ -51,8 +51,8 @@ PLAN_SCHEMA = {
 
 STYLE = """FORMAT: a 30-45 second vertical Short in a dark documentary 'dossier' style, told by a calm, measured narrator.
 - 6 to 9 beats. Each beat = 1 or 2 short sentences, about 4-6 seconds spoken (8-16 words). 85-120 words in total.
-- Beat 1 is the hook and must work at frame 0: a surprising fact, contrast or question about the topic, at most
-  ~10 words, ending in '?', '!' or a striking full stop. No 'In this video', no greetings, no channel name.
+- Beat 1 is the hook and must work at frame 0: its FIRST sentence is a surprising question or exclamation about the
+  topic, at most 10 words, ending in '?' or '!'. No 'In this video', no greetings, no channel name.
 - Then a timeline: how this came to be or how it works, using concrete years, numbers and named objects.
 - The last beat pays off the hook and echoes its words so the video loops.
 - Plain, vivid British English. Numbers keep their units and qualifiers ('about', 'around', 'up to').

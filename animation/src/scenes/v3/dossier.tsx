@@ -69,9 +69,11 @@ const Paper: React.FC<{ text: string; at: number; size: number; rotate: number; 
 };
 
 /** Archival photo: silver tone, slow push-in, soft edges, corner registration marks. */
-const Photo: React.FC<{ src: string; seed: number; dur: number; flash: number; fo: number }> = ({ src, seed, dur, flash, fo }) => {
+const Photo: React.FC<{ src: string; seed: number; dur: number; flash: number; fo: number; hot: number }> = ({ src, seed, dur, flash, fo, hot }) => {
   const f = useCurrentFrame() + fo;
-  const z = interpolate(f, [0, dur], [1.04, 1.16], clamp);
+  const { fps } = useVideoConfig();
+  const punch = hot > 0 ? spring({ frame: f - hot, fps, config: { damping: 12, stiffness: 180 } }) : 0;
+  const z = interpolate(f, [0, dur], [1.04, 1.16], clamp) + punch * 0.08;
   const dx = (random(`dx${seed}`) - 0.5) * 60;
   const o = interpolate(f, [0, 8], [0, 1], clamp);
   return (
@@ -88,12 +90,24 @@ const Photo: React.FC<{ src: string; seed: number; dur: number; flash: number; f
 const Drawing: React.FC<{ svg: string; at: number; hot: number; label?: string; dur: number; fo: number }> = ({ svg, at, hot, label, dur, fo }) => {
   const f = useCurrentFrame() + fo;
   const p = interpolate(f, [at, at + 30], [0, 1], clamp);
-  const heat = hot > 0 ? interpolate(f, [hot, hot + 6, hot + 26], [0, 1, 0.35], clamp) : 0;
+  const { fps } = useVideoConfig();
+  const heat = hot > 0 ? interpolate(f, [hot, hot + 6, hot + 34], [0, 1, 0], clamp) : 0;
+  const punch = hot > 0 ? spring({ frame: f - hot, fps, config: { damping: 11, stiffness: 190 } }) : 0;
   const drift = interpolate(f, [0, dur], [0, -18], clamp);
-  const stroke = heat > 0.05 ? RED : BONE;
+  const zoom = interpolate(f, [0, dur], [0.94, 1.04], clamp) + punch * 0.06 - (hot > 0 ? interpolate(f, [hot + 10, hot + 40], [0, 0.06], clamp) : 0);
+  const rot = interpolate(f, [0, dur], [-2.5, 2.5], clamp);
+  const stroke = heat > 0.35 ? RED : BONE;
+  const scan = interpolate(f, [at, at + 40], [0, 1], clamp);
   return (
     <div style={{ position: "absolute", left: 0, right: 0, top: 330, height: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>
-      <svg viewBox="0 0 24 24" width={620} height={620} style={{ overflow: "visible", transform: `translateY(${drift}px)`,
+      {/* ghost copy, offset like a blueprint underlay */}
+      <svg viewBox="0 0 24 24" width={620} height={620} style={{ position: "absolute", overflow: "visible", opacity: 0.22 * p,
+        transform: `translate(26px, ${drift + 22}px) scale(${zoom}) rotate(${rot}deg)` }}
+        fill="none" stroke={BONE} strokeWidth={0.18} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: svg }} />
+      {/* scan line sweeping down the drawing as it is drawn */}
+      {scan > 0 && scan < 1 ? <div style={{ position: "absolute", left: 160, right: 160, top: 90 + scan * 620, height: 3,
+        background: `linear-gradient(90deg, transparent, ${RED}, transparent)`, opacity: 0.8 }} /> : null}
+      <svg viewBox="0 0 24 24" width={620} height={620} style={{ overflow: "visible", transform: `translateY(${drift}px) scale(${zoom}) rotate(${rot}deg)`,
         filter: heat > 0.05 ? `drop-shadow(0 0 ${20 * heat}px ${RED})` : "drop-shadow(0 0 10px rgba(236,230,216,0.15))" }}
         fill="none" stroke={stroke} strokeWidth={0.55} strokeLinecap="round" strokeLinejoin="round"
         strokeDasharray={1} strokeDashoffset={1 - p} dangerouslySetInnerHTML={{ __html: svg }} />
@@ -162,7 +176,7 @@ export const Dossier: React.FC<Props> = ({ index, total, year, tag, label, red =
       <AbsoluteFill>
         {visual.kind === "photo" && visual.src ? (
           <>
-            <Photo src={visual.src} seed={seed} dur={dur} flash={flash} fo={off} />
+            <Photo src={visual.src} seed={seed} dur={dur} flash={flash} fo={off} hot={hot} />
             {label ? <div style={{ position: "absolute", top: 1120, width: "100%", textAlign: "center", fontFamily: mono, fontWeight: 600,
               fontSize: 32, letterSpacing: "0.18em", color: "rgba(236,230,216,0.75)",
               opacity: interpolate(f, [dur * 0.45, dur * 0.45 + 10], [0, 1], clamp) }}>— {label} —</div> : null}

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import re
 import urllib.parse
 from pathlib import Path
@@ -42,8 +43,11 @@ def icon_svg(name: str) -> tuple[str, str]:
 
 def commons_photos(query: str, n: int = 3) -> list[dict]:
     p = {"action": "query", "format": "json", "generator": "search", "gsrsearch": f"{query} filetype:bitmap",
-         "gsrnamespace": 6, "gsrlimit": 15, "prop": "imageinfo", "iiprop": "url|extmetadata|size|mime", "iiurlwidth": 1200}
-    pages = json.loads(_get("https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode(p))).get("query", {}).get("pages", {})
+         "gsrnamespace": 6, "gsrlimit": 15, "prop": "imageinfo", "iiprop": "url|extmetadata|size|mime", "iiurlwidth": 1280}
+    r = json.loads(_get("https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode(p)))
+    if "error" in r or "query" not in r:
+        print(f"  commons search returned no results block ({(r.get('error') or {}).get('code', 'empty')})")
+    pages = r.get("query", {}).get("pages", {})
     out = []
     for pg in sorted(pages.values(), key=lambda x: x.get("index", 99)):
         ii = (pg.get("imageinfo") or [{}])[0]
@@ -80,9 +84,11 @@ def fetch(plan: dict) -> list[dict]:
             for c in found:
                 try:
                     c["data"] = _get(c["thumb"], timeout=40)
-                except Exception:  # noqa: BLE001
+                except Exception as e:  # noqa: BLE001
+                    print(f"  thumbnail fetch failed ({type(e).__name__} {getattr(e, 'code', '')})")
                     c["data"] = b""
             cands[i] = [c for c in found if c["data"]]
+            print(f"  beat {i + 1}: {len(cands[i])} licensed photo candidates")
     chosen: dict[int, dict] = {}
     if any(cands.values()):
         content: list = []
@@ -104,8 +110,10 @@ def fetch(plan: dict) -> list[dict]:
                 bi, ci = int(ch["beat"]), int(ch["candidate"])
                 if bi in cands and 0 <= ci < len(cands[bi]):
                     chosen[bi] = cands[bi][ci]
-        except (llm.BudgetExceeded, llm.Refused, ValueError) as e:
-            print(f"  picture check skipped: {e}")
+        except Exception as e:  # noqa: BLE001 - no picture check means no photos: line drawings are the safe fallback
+            print(f"  picture check unavailable ({type(e).__name__}): using line drawings")
+            if os.environ.get("TEST_PLAN"):  # test renders only (never uploaded): show the first licensed candidate
+                chosen = {i: cs[0] for i, cs in cands.items() if cs}
     visuals = []
     for i, b in enumerate(beats):
         name, svg = icon_svg(b["visual"]["icon"])
