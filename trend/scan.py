@@ -135,7 +135,7 @@ def social(now: dt.datetime) -> list[dict]:
               "reports it (evidence_url), and the underlying story or topic in one sentence. Skip anything you cannot "
               "date to the last 48 hours.")
     try:
-        r = llm.ask(system, prompt, SOCIAL_SCHEMA, search=8, effort="medium", max_tokens=16000, label="social scan")
+        r = llm.ask(system, prompt, SOCIAL_SCHEMA, search=5, effort="low", max_tokens=12000, label="social scan")
     except (llm.BudgetExceeded, llm.Refused, ValueError) as e:
         print(f"  social scan skipped: {e}")
         return []

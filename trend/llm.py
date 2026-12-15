@@ -14,7 +14,7 @@ import anthropic
 MODEL = os.environ.get("TREND_MODEL", "claude-opus-5-5")
 # USD per token (Claude Opus 5.5 list prices) and per web search; used only to enforce the cap.
 P_IN, P_OUT, P_CACHE, P_SEARCH = 4 / 1e6, 20 / 1e6, 0.4 / 1e6, 0.01
-CAP_USD = float(os.environ.get("TREND_RUN_CAP_USD", "2.0"))
+CAP_USD = float(os.environ.get("TREND_RUN_CAP_USD", "3.0"))
 
 _spent = {"usd": 0.0, "calls": 0, "searches": 0}
 _client: anthropic.Anthropic | None = None

@@ -38,8 +38,11 @@ RULES = """Safety rules (any one means safe=false, with skip_reason):
 - elections, campaigns, party politics, or a contested political claim
 - accusations, crimes, court cases or rumours about named real people; anything about a private individual
 - children as the subject; sexual content; hate; gambling; drugs; medical, legal or financial advice
-- a video whose whole value is a creator's own performance (a song, dance, sketch, prank or stunt) with no factual
-  story to explain
+- a video whose value is the creator's own creative work (film/TV/game trailers, music videos, ads and brand promos,
+  comedy skits, bloopers, pranks, dances, personal vlogs) UNLESS it shows a real-world thing with a factual mechanism,
+  science or history angle that stands on its own (e.g. a viral cooking video -> the food science of that technique;
+  a stunt -> the physics). Then the Short is about that real-world thing, never a retelling of the video, its plot,
+  its people or its jokes. If no such angle exists, safe=false.
 Allowed and welcome: science, technology, engineering, space, nature, history, how things work, sport facts,
 consumer products, records, military technology and history explained factually without gore, viral phenomena
 with a real mechanism behind them."""
@@ -59,11 +62,12 @@ def choose(scan: dict, covered: list[str], now: dt.datetime) -> list[dict]:
               f"Topics this channel covered in the last 14 days (do not repeat): {json.dumps(covered, ensure_ascii=False)}\n\n"
               "Rank the candidates by views, highest first, and judge each one. For every item give: the underlying "
               "story (topic), why it is trending, an explainer angle for a 35-45 second dark 'dossier' style animated Short "
-              "(a timeline of how this came to be, or the hidden mechanism behind it), who owns the video (owner_type), "
+              "(a timeline of how this came to be, or the hidden mechanism behind it; about the real-world thing, not the video "
+              "itself), who owns the video (owner_type), "
               "safe true/false with skip_reason, and public_domain_query: a short search query for NASA's video "
               "library or Wikimedia Commons ONLY if the video itself is, or is clearly a re-post of, official NASA or "
               "other public-domain footage of the event (else an empty string). Return at most 8 items.")
-    r = llm.ask(system, prompt, PICK_SCHEMA, effort="medium", max_tokens=12000, label="pick")
+    r = llm.ask(system, prompt, PICK_SCHEMA, effort="low", max_tokens=12000, label="pick")
     ranked = [x for x in r.get("ranked", []) if x.get("safe")]
     ranked.sort(key=lambda x: -int(x.get("views") or 0))
     return ranked

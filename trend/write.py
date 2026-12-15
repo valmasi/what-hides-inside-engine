@@ -96,7 +96,7 @@ def write(item: dict, now: dt.datetime, feedback: str = "") -> dict:
               "Research the story and write the Short as JSON.")
     if feedback:
         prompt += "\n\nA fact-checker rejected the previous draft. Fix every point (drop any claim you cannot source):\n" + feedback
-    return llm.ask(system, prompt, PLAN_SCHEMA, search=10, fetch=6, effort="high", max_tokens=32000, label="script")
+    return llm.ask(system, prompt, PLAN_SCHEMA, search=7, fetch=3, effort="high", max_tokens=32000, label="script")
 
 
 def factcheck(plan: dict) -> dict:
@@ -106,7 +106,7 @@ def factcheck(plan: dict) -> dict:
               "states a fact not covered by a claim. ok = no unsupported claims and no unsourced sentences.")
     body = {"sources": plan["sources"], "claims": plan["claims"], "narration": [b["narration"] for b in plan["beats"]],
             "title": plan["title"], "cover": plan["cover"]}
-    return llm.ask(system, json.dumps(body, ensure_ascii=False), CHECK_SCHEMA, search=6, fetch=10, effort="high",
+    return llm.ask(system, json.dumps(body, ensure_ascii=False), CHECK_SCHEMA, search=3, fetch=6, effort="high",
                    max_tokens=16000, label="fact-check")
 
 
