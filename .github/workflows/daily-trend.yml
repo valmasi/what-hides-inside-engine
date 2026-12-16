@@ -6,12 +6,13 @@ run-name: Daily trend Short${{ inputs.test_plan && ' (test)' || '' }}${{ inputs.
 # Public run page: progress lines only. Scripts, review links and the daily report go to the PRIVATE studio repo.
 on:
   schedule:
-    - cron: "7 11 * * *"   # ~11:30 UTC post
-    - cron: "7 17 * * *"   # ~17:30 UTC post
+    - cron: "23 * * * *"   # hourly check-in: posts when a slot is due (from 11:00 and 17:00 UTC) and not yet made;
+                           # GitHub can start scheduled runs hours late, so fixed times alone were unreliable
   workflow_dispatch:
     inputs:
       test_plan: {description: "Private test plan (path in the studio repo): build + render only, no upload", default: ""}
       dry_run: {description: "Scan + write + render, but do not upload", type: boolean, default: false}
+      resume_episode: {description: "Re-render + publish an already written episode folder (e.g. episodes/T-20261216-b)", default: ""}
 permissions: {contents: read}
 concurrency: {group: daily-trend, cancel-in-progress: false}
 jobs:
@@ -29,6 +30,7 @@ jobs:
       STUDIO_UPLOAD_TOKEN: ${{ secrets.STUDIO_UPLOAD_TOKEN }}
       RENDER_CONCURRENCY: "4"
       TEST_PLAN: ${{ inputs.test_plan }}
+      RESUME: ${{ inputs.resume_episode }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/private-data
@@ -40,7 +42,9 @@ jobs:
         id: plan
         run: |
           mkdir -p build/trend
-          if [ -n "$TEST_PLAN" ]; then
+          if [ -n "$RESUME" ]; then
+            python -m trend.run resume --folder "$RESUME"
+          elif [ -n "$TEST_PLAN" ]; then
             python -m trend.run build --plan "private/$TEST_PLAN" --id "T-test-$(date -u +%Y%m%d%H%M)"
           else
             python -m trend.run plan

@@ -56,6 +56,9 @@ STYLE = """FORMAT: a 30-45 second vertical Short in a dark documentary 'dossier'
 - Then a timeline: how this came to be or how it works, using concrete years, numbers and named objects.
 - The last beat pays off the hook and echoes its words so the video loops.
 - Plain, vivid British English. Numbers keep their units and qualifiers ('about', 'around', 'up to').
+- Write narration exactly as it is spoken: units in words ('70 miles per hour', '100 degrees Celsius', '5 per cent'),
+  no abbreviations or symbols in narration (no mph, km/h, °C, %, ~, &). Digits are fine. Prefer common words over
+  rare proper names; use at most two unusual names in the whole script. (Tags and labels may use short forms.)
 - For each beat give: year (a 4-digit year shown on a paper tag, or '' if none), tag (a short number/price tag
   like '~$400' or '52 hits' that repeats a number SPOKEN in that same beat, with its unit, or ''), label (2-4 word blueprint label in capitals like 'ARMOUR THICKNESS', or ''),
   red (1-2 words from the beat's narration to show in red), illustrative (true if the picture is a simplification),
@@ -89,6 +92,23 @@ CHECK_SCHEMA = {
         "unsourced_sentences": {"type": "array", "items": {"type": "string"}},
         "ok": {"type": "boolean"}, "notes": {"type": "string"}},
 }
+
+
+_SPOKEN = [
+    (r"(\d)\s?mph\b", r"\1 miles per hour"), (r"\bmph\b", "miles per hour"),
+    (r"(\d)\s?km/h\b", r"\1 kilometres per hour"), (r"(\d)\s?kph\b", r"\1 kilometres per hour"),
+    (r"(\d)\s?°C\b", r"\1 degrees Celsius"), (r"(\d)\s?°F\b", r"\1 degrees Fahrenheit"), (r"(\d)\s?°", r"\1 degrees"),
+    (r"(\d)\s?%", r"\1 per cent"), (r"~\s?(?=\d)", "about "), (r"\s&\s", " and "),
+    (r"(\d)\s?km\b", r"\1 kilometres"), (r"(\d)\s?kg\b", r"\1 kilograms"), (r"(\d)\s?cm\b", r"\1 centimetres"),
+    (r"(\d)\s?mm\b", r"\1 millimetres"), (r"(\d)\s?ft\b", r"\1 feet"), (r"(\d)\s?lb?s\b", r"\1 pounds"),
+]
+
+
+def spoken(text: str) -> str:
+    """Narration as it is spoken: units and symbols written out, so the voice, captions and checks agree."""
+    for pat, rep in _SPOKEN:
+        text = re.sub(pat, rep, text)
+    return re.sub(r"\s{2,}", " ", text).strip()
 
 
 def write(item: dict, now: dt.datetime, feedback: str = "") -> dict:
@@ -176,7 +196,7 @@ def build_episode(plan: dict, chk: dict, item: dict, ep_id: str, folder: Path, v
     n = len(plan["beats"])
     for i, (b, vis) in enumerate(zip(plan["beats"], visuals)):
         scenes.append({
-            "id": f"b{i + 1}", "component": "Dossier", "narration": b["narration"].strip(), "claims": b["claims"],
+            "id": f"b{i + 1}", "component": "Dossier", "narration": spoken(b["narration"]), "claims": b["claims"],
             "illustrative": bool(b["illustrative"]), "pad_before": 0.0 if i == 0 else 0.12, "pad_after": 0.9 if i == n - 1 else 0.22,
             "props": {"index": i, "total": n, "year": b["year"], "tag": b["tag"], "label": b["label"], "red": b["red"],
                       "visual": vis, "seed": i * 7 + 3, "sfx": {"start": "thud" if i == 0 else "whoosh"}},
