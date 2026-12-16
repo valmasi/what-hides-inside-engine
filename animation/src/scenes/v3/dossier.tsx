@@ -19,7 +19,23 @@ export const RED = "#e2453a";
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const HEAD = 12; // cold open: beat 1 is already landed at frame 0
 
-type Visual = { kind: "photo" | "icon"; src?: string; icon?: string; icon_name?: string; credit?: string };
+type Visual = { kind: "photo" | "trace" | "icon"; src?: string; icon?: string; icon_name?: string; credit?: string; subject?: string };
+
+/** Edge-detect filter: turns a real photo of the subject into a technical line drawing (bone lines on dark). */
+const TraceFilter: React.FC = () => (
+  <svg width={0} height={0} style={{ position: "absolute" }}>
+    <filter id="dossier-trace" colorInterpolationFilters="sRGB">
+      <feColorMatrix type="saturate" values="0" />
+      <feConvolveMatrix order="3" kernelMatrix="-1 -1 -1 -1 8 -1 -1 -1 -1" preserveAlpha="true" />
+      <feComponentTransfer>
+        <feFuncR type="linear" slope="5" intercept="-0.05" />
+        <feFuncG type="linear" slope="5" intercept="-0.05" />
+        <feFuncB type="linear" slope="5" intercept="-0.05" />
+      </feComponentTransfer>
+      <feColorMatrix type="matrix" values="0.93 0 0 0 0  0.90 0 0 0 0  0.84 0 0 0 0  0 0 0 1 0" />
+    </filter>
+  </svg>
+);
 type Props = { index: number; total: number; year?: string; tag?: string; label?: string; red?: string[]; visual: Visual; seed?: number };
 
 const norm = (w: string) => w.toLowerCase().replace(/[^a-z0-9$%~.]/g, "").replace(/\.$/, "");
@@ -69,7 +85,7 @@ const Paper: React.FC<{ text: string; at: number; size: number; rotate: number; 
 };
 
 /** Archival photo: silver tone, slow push-in, soft edges, corner registration marks. */
-const Photo: React.FC<{ src: string; seed: number; dur: number; flash: number; fo: number; hot: number }> = ({ src, seed, dur, flash, fo, hot }) => {
+const Photo: React.FC<{ src: string; seed: number; dur: number; flash: number; fo: number; hot: number; trace?: boolean }> = ({ src, seed, dur, flash, fo, hot, trace }) => {
   const f = useCurrentFrame() + fo;
   const { fps } = useVideoConfig();
   const punch = hot > 0 ? spring({ frame: f - hot, fps, config: { damping: 12, stiffness: 180 } }) : 0;
@@ -79,8 +95,9 @@ const Photo: React.FC<{ src: string; seed: number; dur: number; flash: number; f
   return (
     <div style={{ position: "absolute", left: 60, right: 60, top: 300, height: 860, overflow: "hidden", opacity: o,
       WebkitMaskImage: "radial-gradient(ellipse 75% 70% at 50% 50%, #000 55%, transparent 100%)" }}>
+      {trace ? <TraceFilter /> : null}
       <Img src={staticFile(src)} style={{ width: "100%", height: "100%", objectFit: "cover",
-        filter: `grayscale(1) sepia(0.28) contrast(1.28) brightness(${0.78 + flash * 0.5})`,
+        filter: trace ? `url(#dossier-trace) brightness(${1 + flash * 0.5})` : `grayscale(1) sepia(0.28) contrast(1.28) brightness(${0.78 + flash * 0.5})`,
         transform: `scale(${z}) translateX(${interpolate(f, [0, dur], [0, dx], clamp)}px)` }} />
     </div>
   );
@@ -174,9 +191,9 @@ export const Dossier: React.FC<Props> = ({ index, total, year, tag, label, red =
     <AbsoluteFill style={{ transform: `scale(${jolt})` }}>
       <Ground seed={seed} />
       <AbsoluteFill>
-        {visual.kind === "photo" && visual.src ? (
+        {(visual.kind === "photo" || visual.kind === "trace") && visual.src ? (
           <>
-            <Photo src={visual.src} seed={seed} dur={dur} flash={flash} fo={off} hot={hot} />
+            <Photo src={visual.src} seed={seed} dur={dur} flash={flash} fo={off} hot={hot} trace={visual.kind === "trace"} />
             {label ? <div style={{ position: "absolute", top: 1120, width: "100%", textAlign: "center", fontFamily: mono, fontWeight: 600,
               fontSize: 32, letterSpacing: "0.18em", color: "rgba(236,230,216,0.75)",
               opacity: interpolate(f, [dur * 0.45, dur * 0.45 + 10], [0, 1], clamp) }}>— {label} —</div> : null}

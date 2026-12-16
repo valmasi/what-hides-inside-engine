@@ -13,6 +13,7 @@ on:
       test_plan: {description: "Private test plan (path in the studio repo): build + render only, no upload", default: ""}
       dry_run: {description: "Scan + write + render, but do not upload", type: boolean, default: false}
       resume_episode: {description: "Re-render + publish an already written episode folder (e.g. episodes/T-20261216-b)", default: ""}
+      replace_video: {description: "With resume_episode: set this earlier video id to private after the new one is up", default: ""}
 permissions: {contents: read}
 concurrency: {group: daily-trend, cancel-in-progress: false}
 jobs:
@@ -73,7 +74,7 @@ jobs:
           cp build/trend/cover.jpg "build/${{ steps.plan.outputs.ep_id }}/thumb_dossier.jpg"
       - name: Publish (public, on its own; QA must pass)
         if: steps.plan.outputs.route == 'animate' || steps.plan.outputs.route == 'reshare'
-        run: python -m trend.run publish ${{ (inputs.dry_run || inputs.test_plan) && '--dry-run' || '' }}
+        run: python -m trend.run publish ${{ (inputs.dry_run || inputs.test_plan) && '--dry-run' || '' }} ${{ inputs.replace_video && format('--replace {0}', inputs.replace_video) || '' }}
       - name: Private review copy (test and dry runs only)
         if: always() && (inputs.dry_run || inputs.test_plan) && steps.plan.outputs.route == 'animate'
         run: |

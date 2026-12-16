@@ -40,9 +40,10 @@ PLAN_SCHEMA = {
                 "narration": {"type": "string"}, "claims": {"type": "array", "items": {"type": "string"}},
                 "year": {"type": "string"}, "tag": {"type": "string"}, "label": {"type": "string"},
                 "red": {"type": "array", "items": {"type": "string"}}, "illustrative": {"type": "boolean"},
-                "visual": {"type": "object", "additionalProperties": False, "required": ["kind", "query", "icon"],
-                           "properties": {"kind": {"type": "string", "enum": ["photo", "icon"]},
-                                          "query": {"type": "string"}, "icon": {"type": "string"}}}}}},
+                "visual": {"type": "object", "additionalProperties": False, "required": ["subject", "queries", "kind"],
+                           "properties": {"subject": {"type": "string"},
+                                          "queries": {"type": "array", "items": {"type": "string"}},
+                                          "kind": {"type": "string", "enum": ["photo", "trace"]}}}}}},
         "cover": {"type": "object", "additionalProperties": False, "required": ["lines", "red", "year"],
                   "properties": {"lines": {"type": "array", "items": {"type": "string"}},
                                  "red": {"type": "string"}, "year": {"type": "string"}}},
@@ -62,10 +63,18 @@ STYLE = """FORMAT: a 30-45 second vertical Short in a dark documentary 'dossier'
 - For each beat give: year (a 4-digit year shown on a paper tag, or '' if none), tag (a short number/price tag
   like '~$400' or '52 hits' that repeats a number SPOKEN in that same beat, with its unit, or ''), label (2-4 word blueprint label in capitals like 'ARMOUR THICKNESS', or ''),
   red (1-2 words from the beat's narration to show in red), illustrative (true if the picture is a simplification),
-  and visual: kind 'photo' with a Wikimedia Commons search query for a real object/place/machine (never a person's
-  face, never a logo, never gore), or kind 'icon' with a Tabler outline icon name (e.g. plane, drone, tank, rocket,
-  building-factory-2, world, cpu, battery-charging, car, ship, flame, bolt, coin, chart-line, clock, map-pin).
-  Always fill both query and icon (the icon is the fallback). Use photos for about half the beats.
+  and visual.
+- PICTURES MUST SHOW THE ACTUAL THING (owner rule): every beat's picture is a real photo or archival image of the
+  exact thing that beat talks about. visual.subject names it precisely (e.g. 'Jurassic World VelociCoaster at
+  Universal Islands of Adventure', 'Mauch Chunk Switchback Railway, Pennsylvania, 1800s', 'de Havilland Comet 1
+  airliner'), never a category ('a roller coaster', 'an aircraft'). visual.queries: 2-3 search queries for Wikimedia
+  Commons / Flickr that would find that exact subject (official names, places, model numbers, years).
+  kind 'photo' shows it as a photo; kind 'trace' shows the same real photo as a technical line drawing (use 'trace'
+  for beats about a mechanism or a principle, with the story's main real subject as the subject).
+- Abstract beats are about the main subject too: e.g. 'G-forces' -> subject = the coaster itself. Never a generic
+  stand-in. The hook beat's subject must be the story's main real subject.
+- Prefer stories whose subject is a real, photographed object, place or machine; avoid beats about things nobody
+  could have photographed.
 - cover: 2-3 short lines (max 4 words each) restating the hook, one word to show in red, an optional year.
 - title: 35-60 characters, the hook sharpened, honest, no clickbait the video does not pay off, no all-caps.
 - description: 1-2 sentences. tags: 5-8 lowercase tags."""
@@ -167,6 +176,10 @@ def lint(plan: dict) -> list[str]:
         spoken = b["narration"].replace(",", "")
         if nums and not any(n in spoken for n in nums):
             errs.append(f"beat {i + 1}: tag '{b['tag']}' shows a number that is not spoken in that beat")
+    for i, b in enumerate(plan["beats"]):
+        v = b.get("visual") or {}
+        if len((v.get("subject") or "").split()) < 2 or not v.get("queries"):
+            errs.append(f"beat {i + 1}: picture subject must name the exact real thing (with search queries)")
     if not 20 <= len(plan["title"]) <= 70:
         errs.append("title length")
     return errs
@@ -175,6 +188,13 @@ def lint(plan: dict) -> list[str]:
 VOICE = {"engine": "qwen-design",
          "design": ("A calm, measured British man in his late thirties, documentary narrator. Low, warm, clear voice, "
                     "steady and confident, brisk energetic pace with no long pauses, serious but intriguing, like a premium history documentary.")}
+
+
+def drop_beats(plan: dict, missing: list[int]) -> dict:
+    """Remove beats that have no verified picture of their subject (never the hook)."""
+    keep = [b for i, b in enumerate(plan["beats"]) if i not in missing]
+    used = {c for b in keep for c in b["claims"]}
+    return {**plan, "beats": keep, "claims": [c for c in plan["claims"] if c["id"] in used]}
 
 
 def build_episode(plan: dict, chk: dict, item: dict, ep_id: str, folder: Path, visuals: list[dict], now: dt.datetime) -> None:

@@ -1,17 +1,24 @@
-"""Step 4 (animated route): pictures for each beat, fetched onto the cloud runner only (animation/public/trend/,
-git-ignored, gone when the job ends).
+"""Step 4 (animated route): a REAL picture of the actual thing for every beat (owner rule, 2026-12-16: "the schemes/
+drawings MUST show the actual thing that we are talking about, not just a similar reference").
 
-- photo beats: Wikimedia Commons search, licences PD / CC0 / CC BY only (no ShareAlike, NonCommercial or NoDerivs),
-  then one Claude vision pass picks the candidate that shows the right thing and rejects faces of private people,
-  logos/watermarks and anything graphic. Credits go into the video description.
-- icon beats (and every rejected photo): Tabler outline icons (MIT), drawn on screen as blueprint line art.
+- Each beat names its exact subject (e.g. "Jurassic World VelociCoaster, Universal Islands of Adventure").
+- Candidates come from Wikimedia Commons and Openverse (Flickr, museums, libraries), licences PD / CC0 / CC BY only.
+- Claude looks at every candidate WITH its title/description and accepts it only if it shows that exact subject
+  (a different coaster, a look-alike, a modern photo for a historic event = rejected), and no private person's face,
+  gore, logo-as-subject or watermark.
+- A beat about the same subject may reuse another beat's verified picture. "trace" beats show a verified photo as a
+  technical line drawing. Generic icons are never used as a beat's picture.
+- Beats with no verified picture are listed in NoAccuratePicture: the caller drops them (if the hook still has its
+  picture and at least 6 beats remain) or skips the topic. Files live only on the runner (animation/public/trend/).
 """
 from __future__ import annotations
 
 import base64
+import io
 import json
 import os
 import re
+import time
 import urllib.parse
 from pathlib import Path
 
@@ -21,114 +28,144 @@ from .scan import _get
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "animation" / "public" / "trend"
-TABLER = "https://cdn.jsdelivr.net/npm/@tabler/icons@3.59.0/icons/outline/{}.svg"
 
 
-def icon_svg(name: str) -> tuple[str, str]:
-    """(name actually used, inner SVG markup with pathLength=1 on every stroke element for the draw-on effect)."""
-    for n in (name, re.sub(r"-\d+$", "", name), "point"):
-        n = re.sub(r"[^a-z0-9\-]", "", (n or "").lower())
-        if not n:
-            continue
-        try:
-            svg = _get(TABLER.format(n), timeout=20).decode()
-        except Exception:  # noqa: BLE001
-            continue
-        inner = svg[svg.index(">", svg.index("<svg")) + 1:svg.rindex("</svg>")]
-        inner = re.sub(r'<path stroke="none" d="M0 0h24v24H0z" fill="none"\s*/>', "", inner)
-        inner = re.sub(r"<(path|line|circle|rect|polyline|polygon|ellipse)\b", r'<\1 pathLength="1"', inner)
-        return n, inner.strip()
-    raise RuntimeError("no icon available")
+class NoAccuratePicture(RuntimeError):
+    def __init__(self, missing: list[int], visuals: list):
+        super().__init__(f"no verified picture for beats {[m + 1 for m in missing]}")
+        self.missing, self.visuals = missing, visuals
 
 
-def commons_photos(query: str, n: int = 3) -> list[dict]:
+def commons(query: str, n: int = 4) -> list[dict]:
     p = {"action": "query", "format": "json", "generator": "search", "gsrsearch": f"{query} filetype:bitmap",
-         "gsrnamespace": 6, "gsrlimit": 15, "prop": "imageinfo", "iiprop": "url|extmetadata|size|mime", "iiurlwidth": 1280}
-    import time
+         "gsrnamespace": 6, "gsrlimit": 20, "prop": "imageinfo", "iiprop": "url|extmetadata|size|mime", "iiurlwidth": 1280}
     for attempt in range(4):
         r = json.loads(_get("https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode(p)))
         if (r.get("error") or {}).get("code") != "cirrussearch-too-busy-error":
             break
         time.sleep(4 * (attempt + 1))  # Wikimedia's search is briefly overloaded: wait and retry
-    if "error" in r or "query" not in r:
-        print(f"  commons search returned no results block ({(r.get('error') or {}).get('code', 'empty')})")
-    pages = r.get("query", {}).get("pages", {})
     out = []
-    for pg in sorted(pages.values(), key=lambda x: x.get("index", 99)):
+    for pg in sorted(r.get("query", {}).get("pages", {}).values(), key=lambda x: x.get("index", 99)):
         ii = (pg.get("imageinfo") or [{}])[0]
         meta = ii.get("extmetadata", {})
         lic = meta.get("LicenseShortName", {}).get("value") or ""
-        if not ok_licence(lic) or ii.get("mime") not in ("image/jpeg", "image/png"):
+        if not ok_licence(lic) or ii.get("mime") not in ("image/jpeg", "image/png") or (ii.get("width") or 0) < 450:
             continue
-        if (ii.get("width") or 0) < 800:
-            continue
-        out.append({"title": pg.get("title"), "thumb": ii.get("thumburl"), "page": ii.get("descriptionurl"), "licence": lic,
-                    "artist": strip_html(meta.get("Artist", {}).get("value", "")) or "unknown author"})
+        out.append({"title": pg.get("title", "").removeprefix("File:"), "desc": strip_html(meta.get("ImageDescription", {}).get("value", ""))[:200],
+                    "url": ii.get("thumburl") or ii.get("url"), "page": ii.get("descriptionurl"), "licence": lic,
+                    "artist": strip_html(meta.get("Artist", {}).get("value", "")) or "unknown author", "via": "Wikimedia Commons"})
         if len(out) >= n:
             break
     return out
 
 
-VISION_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["choices"],
+def openverse(query: str, n: int = 4) -> list[dict]:
+    q = {"q": query, "license": "by,cc0,pdm", "page_size": 10, "mature": "false"}
+    r = json.loads(_get("https://api.openverse.org/v1/images/?" + urllib.parse.urlencode(q)))
+    out = []
+    for it in r.get("results", []):
+        if (it.get("width") or 0) < 450:
+            continue
+        lic = f"{'CC BY' if it['license'] == 'by' else it['license'].upper()} {it.get('license_version', '')}".strip()
+        out.append({"title": it.get("title") or "", "desc": ", ".join(t.get("name", "") for t in (it.get("tags") or [])[:8]),
+                    "url": it.get("url"), "page": it.get("foreign_landing_url"), "licence": lic,
+                    "artist": it.get("creator") or "unknown author", "via": it.get("source", "Openverse")})
+        if len(out) >= n:
+            break
+    return out
+
+
+def prepare(url: str, dest: Path, crop: list | None = None) -> bytes:
+    """Download one picture onto the runner, optionally crop (fractions x0,y0,x1,y1), save as a <=1400 px JPEG."""
+    from PIL import Image
+
+    im = Image.open(io.BytesIO(_get(url, timeout=60))).convert("RGB")
+    if crop:
+        w, h = im.size
+        im = im.crop((int(crop[0] * w), int(crop[1] * h), int(crop[2] * w), int(crop[3] * h)))
+    im.thumbnail((1400, 1400))
+    buf = io.BytesIO()
+    im.save(buf, "JPEG", quality=86)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_bytes(buf.getvalue())
+    return buf.getvalue()
+
+
+VERIFY_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["choices"],
                  "properties": {"choices": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-                     "required": ["beat", "candidate", "reason"],
-                     "properties": {"beat": {"type": "integer"}, "candidate": {"type": "integer"}, "reason": {"type": "string"}}}}}}
+                     "required": ["beat", "candidate", "exact_subject", "reason"],
+                     "properties": {"beat": {"type": "integer"}, "candidate": {"type": "integer"},
+                                    "exact_subject": {"type": "boolean"}, "reason": {"type": "string"}}}}}}
 
 
 def fetch(plan: dict) -> list[dict]:
     OUT.mkdir(parents=True, exist_ok=True)
     beats = plan["beats"]
     cands: dict[int, list[dict]] = {}
+    seen: dict[str, list[dict]] = {}
     for i, b in enumerate(beats):
-        if b["visual"]["kind"] == "photo" and b["visual"]["query"].strip():
-            try:
-                found = commons_photos(b["visual"]["query"], 2)
-            except Exception as e:  # noqa: BLE001
-                print(f"  photo search beat {i + 1} skipped ({type(e).__name__})")
-                found = []
-            for c in found:
+        v = b["visual"]
+        key = v["subject"].strip().lower()
+        if key in seen:
+            cands[i] = seen[key]
+            continue
+        found: list[dict] = []
+        for q in (v.get("queries") or [v["subject"]])[:3]:
+            for fn in (commons, openverse):
                 try:
-                    c["data"] = _get(c["thumb"], timeout=40)
+                    found += fn(q)
                 except Exception as e:  # noqa: BLE001
-                    print(f"  thumbnail fetch failed ({type(e).__name__} {getattr(e, 'code', '')})")
-                    c["data"] = b""
-            cands[i] = [c for c in found if c["data"]]
-            print(f"  beat {i + 1}: {len(cands[i])} licensed photo candidates")
+                    print(f"  picture search ({fn.__name__}) failed: {type(e).__name__}")
+        uniq = list({c["url"]: c for c in found if c.get("url")}.values())[:5]
+        for c in uniq:
+            try:
+                c["data"] = prepare(c["url"], OUT / "_cand" / f"{abs(hash(c['url']))}.jpg")
+            except Exception as e:  # noqa: BLE001
+                print(f"  picture download failed ({type(e).__name__})")
+                c["data"] = b""
+        cands[i] = seen[key] = [c for c in uniq if c["data"]][:4]
+        print(f"  beat {i + 1}: {len(cands[i])} licensed candidates for '{v['subject'][:50]}'")
     chosen: dict[int, dict] = {}
-    if any(cands.values()):
-        content: list = []
-        for i, cs in cands.items():
+    asked = {i: cs for i, cs in cands.items() if cs}
+    if asked:
+        content: list = [{"type": "text", "text": "You check that each beat's picture shows EXACTLY the named subject."}]
+        for i, cs in asked.items():
             for k, c in enumerate(cs):
-                mt = "image/png" if c["thumb"].lower().endswith(".png") else "image/jpeg"
-                content.append({"type": "text", "text": f"beat {i} candidate {k}: wanted '{beats[i]['visual']['query']}' "
-                                f"for narration: {beats[i]['narration']}"})
-                content.append({"type": "image", "source": {"type": "base64", "media_type": mt,
+                content.append({"type": "text", "text": f"beat {i} candidate {k}. Subject wanted: {beats[i]['visual']['subject']}. "
+                                f"Narration: {beats[i]['narration']}. File title: {c['title']}. Description: {c['desc']}"})
+                content.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
                                                             "data": base64.standard_b64encode(c["data"]).decode()}})
-        content.append({"type": "text", "text": "For each beat pick the candidate that clearly shows what is wanted, or -1. "
-                        "Reject: any recognisable face of a non-public person, children, logos or watermarks as the main "
-                        "subject, gore or injury, text-heavy images, maps or charts that state facts the narration does "
-                        "not, and anything misleading for the narration."})
+        content.append({"type": "text", "text": (
+            "For each beat pick the candidate that clearly shows the exact subject named (that specific object, place, "
+            "vehicle, ride, building or historic event, confirmed by the image and its title/description), else -1. "
+            "A similar-looking but different thing is NOT acceptable (another coaster, another aircraft model, a modern "
+            "photo for a historic event, a generic stock picture). Also reject: a recognisable face of a non-public "
+            "person as the main subject, children, gore, a logo or watermark as the main subject, maps or charts that "
+            "state facts. exact_subject must be true only when you are confident.")})
         try:
-            r = llm.ask("You are a careful picture editor for a factual documentary channel.", content, VISION_SCHEMA,
-                        effort="low", max_tokens=4000, label="picture check")
+            r = llm.ask("You are a strict picture editor for a factual documentary channel.", content, VERIFY_SCHEMA,
+                        effort="medium", max_tokens=6000, label="picture check")
             for ch in r.get("choices", []):
                 bi, ci = int(ch["beat"]), int(ch["candidate"])
-                if bi in cands and 0 <= ci < len(cands[bi]):
-                    chosen[bi] = cands[bi][ci]
-        except Exception as e:  # noqa: BLE001 - no picture check means no photos: line drawings are the safe fallback
-            print(f"  picture check unavailable ({type(e).__name__}): using line drawings")
-            if os.environ.get("TEST_PLAN"):  # test renders only (never uploaded): show the first licensed candidate
-                chosen = {i: cs[0] for i, cs in cands.items() if cs}
-    visuals = []
+                if bi in asked and 0 <= ci < len(asked[bi]) and ch.get("exact_subject"):
+                    chosen[bi] = asked[bi][ci]
+        except Exception as e:  # noqa: BLE001 - no check means no verified pictures
+            print(f"  picture check unavailable ({type(e).__name__})")
+    # a beat about the same subject may reuse a verified picture
+    by_subject = {beats[i]["visual"]["subject"].strip().lower(): c for i, c in chosen.items()}
+    visuals, missing = [], []
     for i, b in enumerate(beats):
-        name, svg = icon_svg(b["visual"]["icon"])
-        if i in chosen:
-            c = chosen[i]
-            ext = ".png" if c["thumb"].lower().endswith(".png") else ".jpg"
-            (OUT / f"b{i + 1}{ext}").write_bytes(c["data"])
-            visuals.append({"kind": "photo", "src": f"trend/b{i + 1}{ext}", "icon": svg,
-                            "credit": f"{c['title'].removeprefix('File:')}: {c['artist']}, {c['licence']}, via Wikimedia Commons ({c['page']})"})
-        else:
-            visuals.append({"kind": "icon", "icon": svg, "icon_name": name})
-    print(f"  pictures: {sum(v['kind'] == 'photo' for v in visuals)} photos, {sum(v['kind'] == 'icon' for v in visuals)} line drawings")
+        c = chosen.get(i) or by_subject.get(b["visual"]["subject"].strip().lower())
+        if not c:
+            missing.append(i)
+            visuals.append(None)
+            continue
+        name = f"b{i + 1}.jpg"
+        (OUT / name).write_bytes(c["data"])
+        visuals.append({"kind": "trace" if b["visual"].get("kind") == "trace" else "photo", "src": f"trend/{name}",
+                        "subject": b["visual"]["subject"], "url": c["url"],
+                        "credit": f"{c['title']}: {c['artist']}, {c['licence']}, via {c['via']} ({c['page']})"})
+    print(f"  pictures: {len(beats) - len(missing)} of {len(beats)} beats show a verified picture of their subject")
+    if missing:
+        raise NoAccuratePicture(missing, visuals)
     return visuals

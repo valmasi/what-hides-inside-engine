@@ -152,10 +152,23 @@ def cmd_plan(a) -> None:
                 continue
             (B / "plan.json").write_text(json.dumps(plan, indent=1, ensure_ascii=False))
             (B / "factcheck.json").write_text(json.dumps(chk, indent=1, ensure_ascii=False))
-            visuals = assets.fetch(plan)
+            try:
+                visuals = assets.fetch(plan)
+            except assets.NoAccuratePicture as e:
+                if 0 in e.missing or len(plan["beats"]) - len(e.missing) < 6:
+                    state["skipped"].append({"topic": item["topic"], "why": f"no verified real picture for {len(e.missing)} beats"
+                                             + (" incl. the hook" if 0 in e.missing else "")})
+                    continue
+                plan = write.drop_beats(plan, e.missing)
+                visuals = [v for v in e.visuals if v]
+                state["log"].append(f"dropped {len(e.missing)} beat(s) with no verified picture of their subject")
+                if write.lint(plan):
+                    state["skipped"].append({"topic": item["topic"], "why": "too short after dropping unpictured beats"})
+                    continue
+                (B / "plan.json").write_text(json.dumps(plan, indent=1, ensure_ascii=False))
             write.build_episode(plan, chk, item, ep_id, ROOT / folder, visuals, now)
             state.update(route="animate", item=item, folder=str(folder).replace("\\", "/"), title=plan["title"],
-                         cover=plan["cover"], hero=next((v for v in visuals if v["kind"] == "photo"), visuals[0]))
+                         cover=plan["cover"], hero=next((v for v in visuals if v["kind"] == "photo"), visuals[0]))  # verified real picture
             return save(state)
         except (llm.BudgetExceeded, llm.Refused) as e:
             state["skipped"].append({"topic": item.get("topic"), "why": str(e)})
@@ -183,24 +196,35 @@ def cmd_build(a) -> None:
 
 
 def cmd_resume(a) -> None:
-    """Re-render and publish an already written + fact-checked episode (e.g. after a QA fix). No new Claude spend."""
+    """Re-render and publish an already written + fact-checked episode (e.g. after a fix). No new Claude spend.
+    Every scene's picture is re-downloaded from its recorded source (visual.url, optional visual.crop); a scene
+    without a real picture of its subject stops the run (owner rule 2026-12-16: no generic stand-ins)."""
     folder = Path(a.folder.rstrip("/"))
     ep_id = folder.name
     meta = yaml.safe_load((ROOT / folder / "metadata.yml").read_text(encoding="utf-8"))
     epf = ROOT / folder / "short-1" / "episode.yml"
     ep = yaml.safe_load(epf.read_text(encoding="utf-8"))
-    for sc in ep["scenes"]:
+    n = len(ep["scenes"])
+    credits = []
+    for k, sc in enumerate(ep["scenes"]):
         sc["narration"] = write.spoken(sc["narration"])
+        sc["props"].update(index=k, total=n)
+        v = sc["props"]["visual"]
+        if not v.get("url"):
+            sys.exit(f"{sc['id']}: no recorded source for a real picture of its subject; refusing to render a stand-in")
+        name = f"{sc['id']}.jpg"
+        assets.prepare(v["url"], assets.OUT / name, v.get("crop"))
+        v["src"] = f"trend/{name}"
+        if v.get("credit") and v["credit"] not in credits:
+            credits.append(v["credit"])
     epf.write_text(yaml.safe_dump(ep, sort_keys=False, allow_unicode=True, width=120), encoding="utf-8")
+    meta["image_credits"] = credits
+    (ROOT / folder / "metadata.yml").write_text(yaml.safe_dump(meta, sort_keys=False, allow_unicode=True, width=120), encoding="utf-8")
     vis = [sc["props"]["visual"] for sc in ep["scenes"]]
-    for v in vis:  # photos are not kept between runs: re-fetching is not possible, so use the line drawing
-        if v.get("kind") == "photo" and not (ROOT / "animation" / "public" / v["src"]).exists():
-            v["kind"] = "icon"
-    epf.write_text(yaml.safe_dump(ep, sort_keys=False, allow_unicode=True, width=120), encoding="utf-8")
     item = dict(meta.get("trend_source") or {})
     save({"ep_id": ep_id, "route": "animate", "item": item, "folder": str(folder).replace("\\", "/"), "title": meta["title"],
           "cover": meta["cover"], "hero": next((v for v in vis if v.get("kind") == "photo"), vis[0]),
-          "skipped": [], "log": [f"resumed {ep_id} (re-render after a QA fix)"], "scan_counts": {"resumed": 1}})
+          "skipped": [], "log": [f"resumed {ep_id} (re-render with real pictures of each subject)"], "scan_counts": {"resumed": 1}})
 
 
 def _description(state: dict) -> tuple[str, list[str]]:
@@ -228,6 +252,39 @@ def _description(state: dict) -> tuple[str, list[str]]:
     return text, tags
 
 
+REVIEW_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["scenes", "ok", "problems"],
+                 "properties": {"scenes": {"type": "array", "items": {"type": "object", "additionalProperties": False,
+                     "required": ["scene", "shows_the_subject", "misleading", "note"],
+                     "properties": {"scene": {"type": "integer"}, "shows_the_subject": {"type": "boolean"},
+                                    "misleading": {"type": "boolean"}, "note": {"type": "string"}}}},
+                                "ok": {"type": "boolean"}, "problems": {"type": "array", "items": {"type": "string"}}}}
+
+
+def visual_review(state: dict, bdir: Path) -> dict:
+    """Last gate before posting (owner rule 2026-12-16): one rendered frame per scene, checked against what that
+    scene says. Every frame must show the actual thing being talked about, and nothing may mislead."""
+    import base64
+    ep = yaml.safe_load((ROOT / state["folder"] / "short-1" / "episode.yml").read_text(encoding="utf-8"))
+    frames = sorted((bdir / "frames").glob("frame_*.jpg"))
+    if len(frames) != len(ep["scenes"]):
+        return {"ok": False, "problems": [f"{len(frames)} frames for {len(ep['scenes'])} scenes"]}
+    content: list = []
+    for k, (sc, fr) in enumerate(zip(ep["scenes"], frames)):
+        subj = (sc["props"].get("visual") or {}).get("subject", "")
+        content.append({"type": "text", "text": f"Scene {k + 1}. Narration: {sc['narration']} Picture is meant to show: {subj}"})
+        content.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                                    "data": base64.standard_b64encode(fr.read_bytes()).decode()}})
+    content.append({"type": "text", "text": (
+        "For each scene: does the picture show the actual thing the narration talks about (not a generic symbol, not a "
+        "different object)? Is anything misleading (wrong object, wrong era, numbers on screen that the narration does not "
+        "say)? ok = every scene shows its subject and nothing is misleading. List problems plainly.")})
+    try:
+        return llm.ask("You review short documentary videos for visual accuracy before they are published.", content,
+                       REVIEW_SCHEMA, effort="medium", max_tokens=6000, label="visual review")
+    except Exception as e:  # noqa: BLE001 - no review, no post
+        return {"ok": False, "problems": [f"review unavailable: {type(e).__name__}"]}
+
+
 def cmd_publish(a) -> None:
     from trend import youtube
 
@@ -250,6 +307,11 @@ def cmd_publish(a) -> None:
         if blocking:
             state["log"].append("QA failed: " + ", ".join(blocking))
             return save(state)
+        review = visual_review(state, bdir)
+        state["visual_review"] = review
+        if not review.get("ok"):
+            state["log"].append("visual accuracy review failed: " + "; ".join(review.get("problems", []))[:400])
+            return save(state)
         video, caps, thumb = bdir / f"{state['ep_id']}.mp4", bdir / "captions.srt", B / "cover.jpg"
         desc, tags = _description(state)
         synthetic = True
@@ -269,6 +331,9 @@ def cmd_publish(a) -> None:
         return save(state)
     vid = youtube.upload_public(video, state["title"], desc, tags, synthetic, caps, thumb)
     state.update(video_id=vid, url=f"https://youtube.com/shorts/{vid}", published_utc=now_utc().strftime("%Y-%m-%dT%H:%MZ"))
+    if a.replace:
+        youtube.make_private(a.replace)
+        state["log"].append(f"replaced {a.replace} (set to private, not deleted)")
     print("published")
     save(state)
 
@@ -332,7 +397,8 @@ def main() -> None:
     p = sub.add_parser("plan"); p.add_argument("--force", action="store_true"); p.set_defaults(fn=cmd_plan)
     p = sub.add_parser("build"); p.add_argument("--plan", required=True); p.add_argument("--id"); p.set_defaults(fn=cmd_build)
     p = sub.add_parser("resume"); p.add_argument("--folder", required=True); p.set_defaults(fn=cmd_resume)
-    p = sub.add_parser("publish"); p.add_argument("--dry-run", action="store_true"); p.set_defaults(fn=cmd_publish)
+    p = sub.add_parser("publish"); p.add_argument("--dry-run", action="store_true"); p.add_argument("--replace", default="")
+    p.set_defaults(fn=cmd_publish)
     p = sub.add_parser("report"); p.set_defaults(fn=cmd_report)
     a = ap.parse_args()
     a.fn(a)

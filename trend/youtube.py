@@ -67,3 +67,13 @@ def upload_public(video: Path, title: str, description: str, tags: list[str], sy
         except Exception as e:  # noqa: BLE001 - the video is up; a missing extra is reported, not fatal
             print(f"  {what} not set ({type(e).__name__})")
     return vid
+
+
+def make_private(video_id: str) -> None:
+    """Take an earlier trend Short out of public view when a corrected version replaces it (kept, not deleted)."""
+    require_trend_publish()
+    yt = _client()
+    item = yt.videos().list(part="status", id=video_id).execute()["items"][0]
+    st = item["status"]
+    st["privacyStatus"] = "private"
+    yt.videos().update(part="status", body={"id": video_id, "status": {k: st[k] for k in ("privacyStatus", "selfDeclaredMadeForKids", "embeddable", "license", "publicStatsViewable") if k in st}}).execute()
