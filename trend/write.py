@@ -98,7 +98,7 @@ _SPOKEN = [
     (r"(\d)\s?mph\b", r"\1 miles per hour"), (r"\bmph\b", "miles per hour"),
     (r"(\d)\s?km/h\b", r"\1 kilometres per hour"), (r"(\d)\s?kph\b", r"\1 kilometres per hour"),
     (r"(\d)\s?°C\b", r"\1 degrees Celsius"), (r"(\d)\s?°F\b", r"\1 degrees Fahrenheit"), (r"(\d)\s?°", r"\1 degrees"),
-    (r"(\d)\s?%", r"\1 per cent"), (r"~\s?(?=\d)", "about "), (r"\s&\s", " and "),
+    (r"(\d)\s?%", r"\1 per cent"), (r"~\s?(?=[\d$£€])", "about "), (r"\s&\s", " and "),
     (r"(\d)\s?km\b", r"\1 kilometres"), (r"(\d)\s?kg\b", r"\1 kilograms"), (r"(\d)\s?cm\b", r"\1 centimetres"),
     (r"(\d)\s?mm\b", r"\1 millimetres"), (r"(\d)\s?ft\b", r"\1 feet"), (r"(\d)\s?lb?s\b", r"\1 pounds"),
 ]

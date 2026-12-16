@@ -44,7 +44,12 @@ def icon_svg(name: str) -> tuple[str, str]:
 def commons_photos(query: str, n: int = 3) -> list[dict]:
     p = {"action": "query", "format": "json", "generator": "search", "gsrsearch": f"{query} filetype:bitmap",
          "gsrnamespace": 6, "gsrlimit": 15, "prop": "imageinfo", "iiprop": "url|extmetadata|size|mime", "iiurlwidth": 1280}
-    r = json.loads(_get("https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode(p)))
+    import time
+    for attempt in range(4):
+        r = json.loads(_get("https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode(p)))
+        if (r.get("error") or {}).get("code") != "cirrussearch-too-busy-error":
+            break
+        time.sleep(4 * (attempt + 1))  # Wikimedia's search is briefly overloaded: wait and retry
     if "error" in r or "query" not in r:
         print(f"  commons search returned no results block ({(r.get('error') or {}).get('code', 'empty')})")
     pages = r.get("query", {}).get("pages", {})
