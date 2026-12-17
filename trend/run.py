@@ -128,6 +128,7 @@ def cmd_plan(a) -> None:
     print("pick")
     ranked = pick.choose(res, covered_topics(), now)
     state["ranked"] = [{k: r.get(k) for k in ("ref", "views", "topic", "owner_type")} for r in ranked]
+    state["log"].append(f"{len(ranked)} safe candidate(s) after the safety rules and today's skips")
     for item in ranked[: int(cfg.get("max_attempts", 3))]:
         try:
             src = pick.public_domain_source(item, now)
@@ -191,9 +192,11 @@ def cmd_plan(a) -> None:
                 # second failure: cut the flagged scenes (never the hook) and review once more
                 bad = sorted({int(x["scene"]) - 1 for x in pr.get("scenes", []) if not x.get("shows_the_subject") or x.get("misleading")})
                 if not bad or 0 in bad:
+                    state["log"].append("no cut: " + ("the hook was flagged" if 0 in bad else "no scene marked"))
                     break
                 cut = write.drop_beats(plan, bad)
                 if write.lint(cut, ids):
+                    state["log"].append("no cut: " + "; ".join(write.lint(cut, ids))[:200])
                     break
                 state["log"].append(f"cut {len(bad)} scene(s) the picture review flagged")
                 plan = cut
