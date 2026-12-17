@@ -172,20 +172,31 @@ def cmd_plan(a) -> None:
             # visual plan review BEFORE rendering: each sentence next to the exact photo it will get; repair once
             by_id = {p["id"]: p for p in lib}
             review_ok = False
-            for rnd in range(2):
+            for rnd in range(3):
                 pr = plan_review(plan, by_id)
                 if pr.get("ok"):
                     review_ok = True
                     break
                 problems = "; ".join(pr.get("problems", []))
                 state["log"].append(f"picture plan review {rnd + 1}: {problems[:300]}")
-                if rnd == 1:
+                if rnd == 2:
                     break
-                fixed = write.revise(plan, "VISUAL REVIEW PROBLEMS: " + problems + ". Fix ONLY by changing a beat's photo_id, "
-                                     "year, tag or visual type, or by dropping beats. Do not change any narration text.", lib)
-                if write.lint(fixed, ids) or not {b["narration"] for b in fixed["beats"]} <= {b["narration"] for b in plan["beats"]}:
+                if rnd == 0:
+                    fixed = write.revise(plan, "VISUAL REVIEW PROBLEMS: " + problems + ". Fix ONLY by changing a beat's photo_id, "
+                                         "year, tag or visual type, or by dropping beats. Do not change any narration text.", lib)
+                    if write.lint(fixed, ids) or not {b["narration"] for b in fixed["beats"]} <= {b["narration"] for b in plan["beats"]}:
+                        fixed = plan
+                    plan = fixed
+                    continue
+                # second failure: cut the flagged scenes (never the hook) and review once more
+                bad = sorted({int(x["scene"]) - 1 for x in pr.get("scenes", []) if not x.get("shows_the_subject") or x.get("misleading")})
+                if not bad or 0 in bad:
                     break
-                plan = fixed
+                cut = write.drop_beats(plan, bad)
+                if write.lint(cut, ids):
+                    break
+                state["log"].append(f"cut {len(bad)} scene(s) the picture review flagged")
+                plan = cut
             if not review_ok:
                 state["skipped"].append({"topic": item["topic"], "why": "pictures did not match the script (plan review)"})
                 continue

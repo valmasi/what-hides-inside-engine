@@ -188,9 +188,9 @@ def lint(plan: dict, lib_ids: set | None = None) -> list[str]:
     """Cheap structural checks before spending on a render."""
     errs = []
     words = sum(len(b["narration"].split()) for b in plan["beats"])
-    if not 6 <= len(plan["beats"]) <= 10:
+    if not 5 <= len(plan["beats"]) <= 10:
         errs.append(f"{len(plan['beats'])} beats (want 6-9)")
-    if not 70 <= words <= 135:
+    if not 55 <= words <= 135:
         errs.append(f"{words} words (want 85-120)")
     ids = {c["id"] for c in plan["claims"]}
     srcs = {s["id"] for s in plan["sources"]}
