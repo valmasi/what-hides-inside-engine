@@ -21,7 +21,7 @@ const Zone: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 );
 
 const Label: React.FC<{ x: number; y: number; text: string; color?: string; size?: number; anchor?: "start" | "middle" | "end"; o?: number }> = ({
-  x, y, text, color = BONE, size = 30, anchor = "start", o = 1,
+  x, y, text, color = BONE, size = 40, anchor = "start", o = 1,
 }) => (
   <text x={x} y={y} fill={color} opacity={o} fontFamily={mono} fontWeight={600} fontSize={size} letterSpacing="0.12em" textAnchor={anchor}>{text}</text>
 );
@@ -64,9 +64,9 @@ export const EnergyTrack: React.FC<{ dur: number; fo: number }> = ({ dur, fo }) 
   const speed = f < Math.round(dur * 0.38) ? 0.08 : Math.min(1, pts[k].v / vmax);
   const bar = (y: number, label: string, val: number, color: string) => (
     <g>
-      <Label x={40} y={y - 14} text={label} size={26} />
-      <rect x={40} y={y} width={400} height={26} fill="none" stroke={DIM} strokeWidth={2} />
-      <rect x={42} y={y + 2} width={396 * val} height={22} fill={color} />
+      <Label x={40} y={y - 14} text={label} size={36} />
+      <rect x={40} y={y} width={520} height={36} fill="none" stroke={DIM} strokeWidth={3} />
+      <rect x={43} y={y + 3} width={514 * val} height={30} fill={color} />
     </g>
   );
   return (
@@ -74,8 +74,8 @@ export const EnergyTrack: React.FC<{ dur: number; fo: number }> = ({ dur, fo }) 
       <path d={d} fill="none" stroke={BONE} strokeWidth={4} strokeLinecap="round" strokeDasharray={len} strokeDashoffset={len * (1 - draw)} />
       <path d="M 30 790 L 930 790" stroke={DIM} strokeWidth={2} strokeDasharray="8 10" />
       <circle cx={p.x} cy={p.y - 14} r={16} fill={RED} style={{ filter: `drop-shadow(0 0 ${8 + speed * 18}px ${RED})` }} />
-      {bar(70, "HEIGHT (POTENTIAL)", height, BONE)}
-      {bar(150, "SPEED (KINETIC)", speed, RED)}
+      {bar(60, "HEIGHT (POTENTIAL)", height, BONE)}
+      {bar(170, "SPEED (KINETIC)", speed, RED)}
     </Zone>
   );
 };
@@ -105,9 +105,9 @@ export const ForceCrest: React.FC<{ dur: number; fo: number }> = ({ dur, fo }) =
       <line x1={p.x} y1={p.y - 26 - lift} x2={p.x} y2={p.y - 26 - lift + Math.max(6, arrow)} stroke={RED} strokeWidth={8} strokeLinecap="round" />
       <path d={`M ${p.x - 16} ${p.y - 26 - lift + Math.max(6, arrow) - 18} L ${p.x} ${p.y - 26 - lift + Math.max(6, arrow) + 4} L ${p.x + 16} ${p.y - 26 - lift + Math.max(6, arrow) - 18}`}
         fill="none" stroke={RED} strokeWidth={8} strokeLinejoin="round" />
-      <Label x={300} y={800} text="HEAVIER" anchor="middle" color={RED} o={dipK} size={40} />
-      <Label x={580} y={170} text="WEIGHTLESS" anchor="middle" color={RED} o={crestK} size={40} />
-      <Label x={40} y={60} text="FORCE ON THE RIDER" size={26} o={0.8} />
+      <Label x={300} y={800} text="HEAVIER" anchor="middle" color={RED} o={dipK} size={54} />
+      <Label x={580} y={170} text="WEIGHTLESS" anchor="middle" color={RED} o={crestK} size={54} />
+      <Label x={40} y={60} text="FORCE ON THE RIDER" size={36} o={0.8} />
     </Zone>
   );
 };
@@ -131,17 +131,17 @@ export const EddyBrake: React.FC<{ dur: number; fo: number }> = ({ dur, fo }) =>
     <Zone>
       <rect x={340} y={220} width={280} height={150} fill="rgba(226,69,58,0.18)" stroke={BONE} strokeWidth={4} />
       <rect x={340} y={490} width={280} height={150} fill="rgba(236,230,216,0.10)" stroke={BONE} strokeWidth={4} />
-      <Label x={480} y={310} text="N" anchor="middle" size={56} />
-      <Label x={480} y={585} text="S" anchor="middle" size={56} />
+      <Label x={480} y={310} text="N" anchor="middle" size={76} />
+      <Label x={480} y={585} text="S" anchor="middle" size={76} />
       <rect x={x} y={395} width={330} height={70} fill="rgba(236,230,216,0.14)" stroke={BONE} strokeWidth={4} />
       {loops}
       <path d={`M ${x + 40} 380 L ${x - 20} 380`} stroke={RED} strokeWidth={6} opacity={inGap} />
       <path d={`M ${x - 4} 368 L ${x - 22} 380 L ${x - 4} 392`} fill="none" stroke={RED} strokeWidth={6} opacity={inGap} />
       <line x1={650} y1={372} x2={650} y2={393} stroke={DIM} strokeWidth={3} />
       <line x1={650} y1={467} x2={650} y2={488} stroke={DIM} strokeWidth={3} />
-      <Label x={672} y={392} text="NO CONTACT" size={26} color={BONE} />
-      <Label x={480} y={760} text="EDDY CURRENTS" anchor="middle" size={36} color={RED} o={inGap} />
-      <Label x={40} y={60} text="MAGNETIC BRAKE (TOP VIEW)" size={26} o={0.8} />
+      <Label x={672} y={392} text="NO CONTACT" size={36} color={BONE} />
+      <Label x={480} y={760} text="EDDY CURRENTS" anchor="middle" size={49} color={RED} o={inGap} />
+      <Label x={40} y={60} text="MAGNETIC BRAKE (TOP VIEW)" size={36} o={0.8} />
     </Zone>
   );
 };
@@ -168,10 +168,10 @@ export const LaunchProfile: React.FC<{ dur: number; fo: number; speed?: string; 
       })}
       <line x1={640} y1={720} x2={640} y2={160} stroke={RED} strokeWidth={3} strokeDasharray="10 10"
         opacity={interpolate(f, [tl, tl + 12], [0, 1], clamp)} />
-      {height ? <Label x={660} y={300} text={height.toUpperCase()} size={40} color={RED} o={interpolate(f, [tl + 6, tl + 16], [0, 1], clamp)} /> : null}
-      {speed ? <Label x={200} y={660} text={speed.toUpperCase()} anchor="middle" size={44} color={RED} o={interpolate(f, [tl - 8, tl + 4], [0, 1], clamp)} /> : null}
+      {height ? <Label x={660} y={300} text={height.toUpperCase()} size={54} color={RED} o={interpolate(f, [tl + 6, tl + 16], [0, 1], clamp)} /> : null}
+      {speed ? <Label x={200} y={660} text={speed.toUpperCase()} anchor="middle" size={59} color={RED} o={interpolate(f, [tl - 8, tl + 4], [0, 1], clamp)} /> : null}
       <circle cx={p.x} cy={p.y - 14} r={16} fill={RED} style={{ filter: `drop-shadow(0 0 16px ${RED})` }} />
-      <Label x={40} y={60} text="LAUNCH, THEN GRAVITY" size={26} o={0.8} />
+      <Label x={40} y={60} text="LAUNCH, THEN GRAVITY" size={36} o={0.8} />
     </Zone>
   );
 };
