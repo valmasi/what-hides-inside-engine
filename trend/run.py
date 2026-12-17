@@ -136,21 +136,23 @@ def cmd_plan(a) -> None:
                 state["skipped"].append({"topic": item["topic"], "why": "script structure: " + "; ".join(write.lint(plan))[:200]})
                 continue
 
-            def pictures(pl: dict):
-                """Real, verified pictures first (cheap): no picture of the hook subject = skip the topic early."""
+            def pictures(pl: dict, repaired: bool = False):
+                """Real, verified pictures first (cheap). Beats without one are edited once to focus on something that
+                is pictured (or become an exact diagram); then any still missing are dropped; no hook picture = skip."""
                 try:
                     return pl, assets.fetch(pl)
                 except assets.NoAccuratePicture as e:
-                    pictured = [i for i, v in enumerate(e.visuals) if v and v.get("kind") != "diagram"]
-                    if 0 in e.missing and pictured and len(pl["beats"]) - len(e.missing) >= 5 and not pl.get("_hook_fixed"):
-                        k = pictured[0]
-                        fix = write.revise(pl, f"No real photo could be verified for the hook beat's subject "
-                                           f"('{pl['beats'][0]['visual']['subject']}'). Keep the hook's narration and claims, but "
-                                           f"set beat 1's visual to the story's main subject that IS pictured in beat {k + 1}: "
-                                           f"subject '{pl['beats'][k]['visual']['subject']}', same queries, type REAL_PHOTO.")
-                        fix["_hook_fixed"] = True
-                        state["log"].append("hook picture re-pointed to the pictured main subject")
-                        return pictures(fix)
+                    if not repaired:
+                        ok = [f"beat {i + 1}: {v['subject']}" for i, v in enumerate(e.visuals) if v and v.get("kind") != "diagram"]
+                        bad = [f"beat {i + 1}: '{pl['beats'][i]['visual']['subject']}'" for i in e.missing]
+                        fix = write.revise(pl, "No free, verifiable real photo exists for these beats' subjects: " + "; ".join(bad)
+                                           + ". Subjects that DO have verified photos: " + ("; ".join(ok) or "none")
+                                           + ". For each listed beat: point its picture at a pictured subject that the narration is "
+                                           "really about, or make it a PHYSICS_DIAGRAM if one fits exactly, or drop the beat. Keep "
+                                           "6-9 beats, the hook first, no new facts. Use short 1-4 word queries.")
+                        if not write.lint(fix):
+                            state["log"].append(f"edited {len(e.missing)} beat(s) to subjects with real pictures")
+                            return pictures(fix, repaired=True)
                     if 0 in e.missing or len(pl["beats"]) - len(e.missing) < 6:
                         return pl, None
                     pl2 = write.drop_beats(pl, e.missing)

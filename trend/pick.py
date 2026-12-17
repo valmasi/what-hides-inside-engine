@@ -64,7 +64,9 @@ def choose(scan: dict, covered: list[str], now: dt.datetime) -> list[dict]:
               "story (topic), why it is trending, an explainer angle for a 35-45 second dark 'dossier' style animated Short "
               "(a timeline of how this came to be, or the hidden mechanism behind it; about the real-world thing, not the video "
               "itself), who owns the video (owner_type), "
-              "safe true/false with skip_reason, and public_domain_query: a short search query for NASA's video "
+              "safe true/false with skip_reason (prefer stories about famous, widely photographed real things: free photos "
+              "of the actual subject are required, so a story about an obscure prototype or private event is a poor pick), "
+              "and public_domain_query: a short search query for NASA's video "
               "library or Wikimedia Commons ONLY if the video itself is, or is clearly a re-post of, official NASA or "
               "other public-domain footage of the event (else an empty string). Return at most 8 items.")
     r = llm.ask(system, prompt, PICK_SCHEMA, effort="low", max_tokens=12000, label="pick")
