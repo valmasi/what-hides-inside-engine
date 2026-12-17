@@ -105,6 +105,8 @@ def fetch(plan: dict) -> list[dict]:
     seen: dict[str, list[dict]] = {}
     for i, b in enumerate(beats):
         v = b["visual"]
+        if v.get("type") == "PHYSICS_DIAGRAM":
+            continue
         key = v["subject"].strip().lower()
         if key in seen:
             cands[i] = seen[key]
@@ -155,6 +157,13 @@ def fetch(plan: dict) -> list[dict]:
     by_subject = {beats[i]["visual"]["subject"].strip().lower(): c for i, c in chosen.items()}
     visuals, missing = [], []
     for i, b in enumerate(beats):
+        bv = b["visual"]
+        ov = bv.get("overlay") or {}
+        overlay = {k: ov[k] for k in ("type", "value", "unit", "prefix")} if ov.get("type") in ("counter", "height") else None
+        if bv.get("type") == "PHYSICS_DIAGRAM":
+            params = {k: val for k, val in (bv.get("params") or {}).items() if val}
+            visuals.append({"kind": "diagram", "diagram": bv["diagram"], "params": params, "subject": bv["subject"], "overlay": overlay})
+            continue
         c = chosen.get(i) or by_subject.get(b["visual"]["subject"].strip().lower())
         if not c:
             missing.append(i)
@@ -163,9 +172,9 @@ def fetch(plan: dict) -> list[dict]:
         name = f"b{i + 1}.jpg"
         (OUT / name).write_bytes(c["data"])
         visuals.append({"kind": "trace" if b["visual"].get("kind") == "trace" else "photo", "src": f"trend/{name}",
-                        "subject": b["visual"]["subject"], "url": c["url"],
+                        "subject": b["visual"]["subject"], "url": c["url"], "motion": bv.get("motion", "push"), "overlay": overlay,
                         "credit": f"{c['title']}: {c['artist']}, {c['licence']}, via {c['via']} ({c['page']})"})
-    print(f"  pictures: {len(beats) - len(missing)} of {len(beats)} beats show a verified picture of their subject")
+    print(f"  pictures: {len(beats) - len(missing)} of {len(beats)} beats show a verified picture or an exact diagram")
     if missing:
         raise NoAccuratePicture(missing, visuals)
     return visuals

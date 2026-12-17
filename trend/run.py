@@ -210,11 +210,19 @@ def cmd_resume(a) -> None:
         sc["narration"] = write.spoken(sc["narration"])
         sc["props"].update(index=k, total=n)
         v = sc["props"]["visual"]
+        sc["illustrative"] = v.get("kind") in ("diagram", "trace")
+        if v.get("kind") == "diagram":
+            continue
         if not v.get("url"):
             sys.exit(f"{sc['id']}: no recorded source for a real picture of its subject; refusing to render a stand-in")
         name = f"{sc['id']}.jpg"
         assets.prepare(v["url"], assets.OUT / name, v.get("crop"))
         v["src"] = f"trend/{name}"
+        if v.get("then", {}).get("url"):
+            assets.prepare(v["then"]["url"], assets.OUT / f"{sc['id']}-then.jpg", v["then"].get("crop"))
+            v["then"]["src"] = f"trend/{sc['id']}-then.jpg"
+            if v["then"].get("credit") and v["then"]["credit"] not in credits:
+                credits.append(v["then"]["credit"])
         if v.get("credit") and v["credit"] not in credits:
             credits.append(v["credit"])
     epf.write_text(yaml.safe_dump(ep, sort_keys=False, allow_unicode=True, width=120), encoding="utf-8")
@@ -275,9 +283,11 @@ def visual_review(state: dict, bdir: Path) -> dict:
         content.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
                                                     "data": base64.standard_b64encode(fr.read_bytes()).decode()}})
     content.append({"type": "text", "text": (
-        "For each scene: does the picture show the actual thing the narration talks about (not a generic symbol, not a "
-        "different object)? Is anything misleading (wrong object, wrong era, numbers on screen that the narration does not "
-        "say)? ok = every scene shows its subject and nothing is misleading. List problems plainly.")})
+        "For each scene: does the picture show the actual thing the narration talks about (a real photo of that exact "
+        "subject, or an animated technical diagram that accurately shows the mechanism being explained), not a generic "
+        "symbol or a different object? Is anything misleading (wrong object, wrong era, numbers on screen that the narration "
+        "does not say)? Muted-viewer test: with the sound off, could a viewer tell WHAT real object is discussed and HOW it "
+        "works? ok = every scene passes and nothing is misleading. List problems plainly.")})
     try:
         return llm.ask("You review short documentary videos for visual accuracy before they are published.", content,
                        REVIEW_SCHEMA, effort="medium", max_tokens=6000, label="visual review")

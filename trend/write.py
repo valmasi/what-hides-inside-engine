@@ -40,10 +40,21 @@ PLAN_SCHEMA = {
                 "narration": {"type": "string"}, "claims": {"type": "array", "items": {"type": "string"}},
                 "year": {"type": "string"}, "tag": {"type": "string"}, "label": {"type": "string"},
                 "red": {"type": "array", "items": {"type": "string"}}, "illustrative": {"type": "boolean"},
-                "visual": {"type": "object", "additionalProperties": False, "required": ["subject", "queries", "kind"],
-                           "properties": {"subject": {"type": "string"},
-                                          "queries": {"type": "array", "items": {"type": "string"}},
-                                          "kind": {"type": "string", "enum": ["photo", "trace"]}}}}}},
+                "visual": {"type": "object", "additionalProperties": False,
+                           "required": ["type", "subject", "queries", "kind", "motion", "diagram", "params", "overlay"],
+                           "properties": {
+                               "type": {"type": "string", "enum": ["REAL_PHOTO", "PHYSICS_DIAGRAM"]},
+                               "subject": {"type": "string"},
+                               "queries": {"type": "array", "items": {"type": "string"}},
+                               "kind": {"type": "string", "enum": ["photo", "trace"]},
+                               "motion": {"type": "string", "enum": ["push", "pull", "pan-left", "pan-right", "tilt-up", "tilt-down"]},
+                               "diagram": {"type": "string", "enum": ["", "energy_track", "force_crest", "eddy_brake", "launch_profile"]},
+                               "params": {"type": "object", "additionalProperties": False, "required": ["speed", "height"],
+                                          "properties": {"speed": {"type": "string"}, "height": {"type": "string"}}},
+                               "overlay": {"type": "object", "additionalProperties": False, "required": ["type", "value", "unit", "prefix"],
+                                           "properties": {"type": {"type": "string", "enum": ["none", "counter", "height"]},
+                                                          "value": {"type": "number"}, "unit": {"type": "string"},
+                                                          "prefix": {"type": "string"}}}}}}}},
         "cover": {"type": "object", "additionalProperties": False, "required": ["lines", "red", "year"],
                   "properties": {"lines": {"type": "array", "items": {"type": "string"}},
                                  "red": {"type": "string"}, "year": {"type": "string"}}},
@@ -64,7 +75,25 @@ STYLE = """FORMAT: a 30-45 second vertical Short in a dark documentary 'dossier'
   like '~$400' or '52 hits' that repeats a number SPOKEN in that same beat, with its unit, or ''), label (2-4 word blueprint label in capitals like 'ARMOUR THICKNESS', or ''),
   red (1-2 words from the beat's narration to show in red), illustrative (true if the picture is a simplification),
   and visual.
-- PICTURES MUST SHOW THE ACTUAL THING (owner rule): every beat's picture is a real photo or archival image of the
+VISUAL PLANNING RULES (STRICT, owner 2026-12-17):
+1. NO GENERIC ICON SUBSTITUTION: never a generic symbol (rocket, lightbulb, magnet, lightning bolt, arrow) standing in
+   for a real place, historic event, machine or mechanism.
+2. Classify every beat as one of two asset types:
+   - REAL_PHOTO: mandatory for any named event, year, person, place or real-world machine. Give the exact subject,
+     2-3 search queries for a verified public-domain / CC photo (Wikimedia Commons, Library of Congress, NASA, Flickr
+     Commons), and a camera move (motion): push / pull / pan-left / pan-right / tilt-up / tilt-down. Use tilt-up to
+     show height, pan along tracks or rows, push-in for a hook or detail.
+   - PHYSICS_DIAGRAM: for forces, cause and effect, scale or a hidden mechanism, ONLY when one of these animated
+     diagrams fits exactly: energy_track (height turning into speed on a track), force_crest (feeling heavier in a dip,
+     weightless over a crest), eddy_brake (magnets braking a metal fin without contact), launch_profile (a launched
+     train climbing a tall hill; params.speed and params.height like '70 mph', '155 ft'). If none fits, use REAL_PHOTO
+     of the main subject (kind 'trace' shows that real photo as a technical line drawing).
+3. TEXT AND DATA SEPARATION: numbers, labels and units are drawn by code, never in pictures. overlay: 'counter'
+   (counts up to a spoken number, e.g. value 70, unit 'mph', prefix 'up to'), 'height' (a height scale, e.g. 50 'ft'),
+   or 'none'. Every number in params or overlay must be spoken in that beat.
+4. VISUAL PROOF CHECK: with the sound off, a viewer must still see WHAT real object is being discussed and HOW the fact
+   works. The hook beat is always a REAL_PHOTO of the story's main real subject.
+- PICTURES MUST SHOW THE ACTUAL THING (owner rule): every REAL_PHOTO beat's picture is a real photo or archival image of the
   exact thing that beat talks about. visual.subject names it precisely (e.g. 'Jurassic World VelociCoaster at
   Universal Islands of Adventure', 'Mauch Chunk Switchback Railway, Pennsylvania, 1800s', 'de Havilland Comet 1
   airliner'), never a category ('a roller coaster', 'an aircraft'). visual.queries: 2-3 search queries for Wikimedia
@@ -176,10 +205,25 @@ def lint(plan: dict) -> list[str]:
         spoken = b["narration"].replace(",", "")
         if nums and not any(n in spoken for n in nums):
             errs.append(f"beat {i + 1}: tag '{b['tag']}' shows a number that is not spoken in that beat")
+    diagrams = {"energy_track", "force_crest", "eddy_brake", "launch_profile"}
     for i, b in enumerate(plan["beats"]):
         v = b.get("visual") or {}
-        if len((v.get("subject") or "").split()) < 2 or not v.get("queries"):
+        spoken_b = b["narration"].replace(",", "")
+        if v.get("type") == "PHYSICS_DIAGRAM":
+            if i == 0:
+                errs.append("beat 1 (the hook) must be a REAL_PHOTO of the main subject")
+            if v.get("diagram") not in diagrams:
+                errs.append(f"beat {i + 1}: PHYSICS_DIAGRAM needs one of {sorted(diagrams)} (else use REAL_PHOTO)")
+            for val in (v.get("params") or {}).values():
+                if re.findall(r"\d+", val) and not any(n in spoken_b for n in re.findall(r"\d+", val)):
+                    errs.append(f"beat {i + 1}: diagram label '{val}' is not spoken in that beat")
+        elif len((v.get("subject") or "").split()) < 2 or not v.get("queries"):
             errs.append(f"beat {i + 1}: picture subject must name the exact real thing (with search queries)")
+        ov = v.get("overlay") or {}
+        if ov.get("type") in ("counter", "height"):
+            num = f"{ov.get('value', 0):g}"
+            if num not in spoken_b:
+                errs.append(f"beat {i + 1}: overlay number {num} is not spoken in that beat")
     if not 20 <= len(plan["title"]) <= 70:
         errs.append("title length")
     return errs
@@ -217,7 +261,7 @@ def build_episode(plan: dict, chk: dict, item: dict, ep_id: str, folder: Path, v
     for i, (b, vis) in enumerate(zip(plan["beats"], visuals)):
         scenes.append({
             "id": f"b{i + 1}", "component": "Dossier", "narration": spoken(b["narration"]), "claims": b["claims"],
-            "illustrative": bool(b["illustrative"]), "pad_before": 0.0 if i == 0 else 0.12, "pad_after": 0.9 if i == n - 1 else 0.22,
+            "illustrative": (vis or {}).get("kind") in ("diagram", "trace") or bool(b["illustrative"] and (vis or {}).get("kind") != "photo"), "pad_before": 0.0 if i == 0 else 0.12, "pad_after": 0.9 if i == n - 1 else 0.22,
             "props": {"index": i, "total": n, "year": b["year"], "tag": b["tag"], "label": b["label"], "red": b["red"],
                       "visual": vis, "seed": i * 7 + 3, "sfx": {"start": "thud" if i == 0 else "whoosh"}},
         })

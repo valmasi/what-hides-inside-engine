@@ -7,6 +7,7 @@ import { loadFont as loadSerif } from "@remotion/google-fonts/LibreBaskerville";
 import { loadFont as loadType } from "@remotion/google-fonts/SpecialElite";
 import { loadFont as loadMono } from "@remotion/google-fonts/IBMPlexMono";
 import { useScene, useTimeline } from "../../lib/timeline";
+import { DIAGRAMS } from "./diagrams";
 
 const serif = loadSerif("normal", { weights: ["400", "700"], subsets: ["latin"] }).fontFamily;
 const type = loadType("normal", { weights: ["400"], subsets: ["latin"] }).fontFamily;
@@ -19,7 +20,11 @@ export const RED = "#e2453a";
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const HEAD = 12; // cold open: beat 1 is already landed at frame 0
 
-type Visual = { kind: "photo" | "trace" | "icon"; src?: string; icon?: string; icon_name?: string; credit?: string; subject?: string };
+type Overlay = { type: "counter" | "height"; value: number; unit: string; prefix?: string };
+type Visual = { kind: "photo" | "trace" | "icon" | "diagram"; src?: string; icon?: string; icon_name?: string; credit?: string;
+  subject?: string; motion?: Motion; diagram?: string; params?: Record<string, string>; overlay?: Overlay;
+  then?: { src: string; kind?: "photo" | "trace"; motion?: Motion; at_word?: string } };
+type Motion = "push" | "pull" | "pan-left" | "pan-right" | "tilt-up" | "tilt-down";
 
 /** Edge-detect filter: turns a real photo of the subject into a technical line drawing (bone lines on dark). */
 const TraceFilter: React.FC = () => (
@@ -85,12 +90,17 @@ const Paper: React.FC<{ text: string; at: number; size: number; rotate: number; 
 };
 
 /** Archival photo: silver tone, slow push-in, soft edges, corner registration marks. */
-const Photo: React.FC<{ src: string; seed: number; dur: number; flash: number; fo: number; hot: number; trace?: boolean }> = ({ src, seed, dur, flash, fo, hot, trace }) => {
+const Photo: React.FC<{ src: string; seed: number; dur: number; flash: number; fo: number; hot: number; trace?: boolean; motion?: Motion }> = ({ src, seed, dur, flash, fo, hot, trace, motion = "push" }) => {
   const f = useCurrentFrame() + fo;
   const { fps } = useVideoConfig();
   const punch = hot > 0 ? spring({ frame: f - hot, fps, config: { damping: 12, stiffness: 180 } }) : 0;
-  const z = interpolate(f, [0, dur], [1.04, 1.16], clamp) + punch * 0.08;
-  const dx = (random(`dx${seed}`) - 0.5) * 60;
+  // camera move on the real photo (no generated pixels): push / pull / pan / tilt, slow and steady
+  const k = interpolate(f, [0, dur], [0, 1], clamp);
+  const zoomed = motion === "push" || motion === "pull" ? false : true;
+  const z = (motion === "pull" ? 1.2 - 0.14 * k : zoomed ? 1.2 : 1.04 + 0.12 * k) + punch * 0.08;
+  const panX = motion === "pan-right" ? 7 - 14 * k : motion === "pan-left" ? -7 + 14 * k : 0;
+  const panY = motion === "tilt-up" ? -7 + 14 * k : motion === "tilt-down" ? 7 - 14 * k : 0;
+  const dx = zoomed ? 0 : (random(`dx${seed}`) - 0.5) * 60;
   const o = interpolate(f, [0, 8], [0, 1], clamp);
   return (
     <div style={{ position: "absolute", left: 60, right: 60, top: 300, height: 860, overflow: "hidden", opacity: o,
@@ -98,7 +108,7 @@ const Photo: React.FC<{ src: string; seed: number; dur: number; flash: number; f
       {trace ? <TraceFilter /> : null}
       <Img src={staticFile(src)} style={{ width: "100%", height: "100%", objectFit: "cover",
         filter: trace ? `url(#dossier-trace) brightness(${1 + flash * 0.5})` : `grayscale(1) sepia(0.28) contrast(1.28) brightness(${0.78 + flash * 0.5})`,
-        transform: `scale(${z}) translateX(${interpolate(f, [0, dur], [0, dx], clamp)}px)` }} />
+        transform: `scale(${z}) translate(${panX}%, ${panY}%) translateX(${interpolate(f, [0, dur], [0, dx], clamp)}px)` }} />
     </div>
   );
 };
@@ -133,6 +143,35 @@ const Drawing: React.FC<{ svg: string; at: number; hot: number; label?: string; 
         transform: `scaleX(${interpolate(f, [at + 18, at + 36], [0, 1], clamp)})` }} />
       {label ? <div style={{ position: "absolute", top: 778, width: "100%", textAlign: "center", fontFamily: mono, fontWeight: 600,
         fontSize: 34, letterSpacing: "0.18em", color: "rgba(236,230,216,0.8)", opacity: interpolate(f, [at + 28, at + 38], [0, 1], clamp) }}>{label}</div> : null}
+    </div>
+  );
+};
+
+/** Data overlays drawn in code (never inside a picture): a counter that lands on the spoken number, or a height scale. */
+const DataOverlay: React.FC<{ o: Overlay; dur: number; fo: number }> = ({ o, dur, fo }) => {
+  const f = useCurrentFrame() + fo;
+  if (o.type === "counter") {
+    const v = Math.round(interpolate(f, [dur * 0.15, dur * 0.7], [0, o.value], { ...clamp, easing: (t) => 1 - Math.pow(1 - t, 3) }));
+    const landed = v === o.value;
+    return (
+      <div style={{ position: "absolute", left: 90, top: 1030, fontFamily: mono, fontWeight: 600, color: landed ? RED : BONE,
+        fontSize: 64, letterSpacing: "0.06em", textShadow: "0 4px 18px rgba(0,0,0,0.9)" }}>
+        {landed && o.prefix ? <span style={{ fontSize: 34, marginRight: 14 }}>{o.prefix.toUpperCase()}</span> : null}
+        {v} <span style={{ fontSize: 40 }}>{o.unit.toUpperCase()}</span>
+      </div>
+    );
+  }
+  const p = interpolate(f, [dur * 0.15, dur * 0.6], [0, 1], clamp);
+  return (
+    <div style={{ position: "absolute", right: 90, top: 330, height: 800, width: 120 }}>
+      <div style={{ position: "absolute", right: 30, bottom: 0, width: 4, height: `${p * 100}%`,
+        backgroundImage: `repeating-linear-gradient(to top, ${RED} 0 14px, transparent 14px 24px)` }} />
+      <div style={{ position: "absolute", right: 10, bottom: 0, width: 44, height: 4, background: RED }} />
+      {p > 0.98 ? <div style={{ position: "absolute", right: 10, top: -2, width: 44, height: 4, background: RED }} /> : null}
+      <div style={{ position: "absolute", right: 0, top: -58, fontFamily: mono, fontWeight: 600, fontSize: 40, color: RED,
+        opacity: interpolate(p, [0.9, 1], [0, 1], clamp), whiteSpace: "nowrap", textShadow: "0 4px 18px rgba(0,0,0,0.9)" }}>
+        {o.prefix ? o.prefix.toUpperCase() + " " : ""}{o.value} {o.unit.toUpperCase()}
+      </div>
     </div>
   );
 };
@@ -185,15 +224,24 @@ export const Dossier: React.FC<Props> = ({ index, total, year, tag, label, red =
   const tagAt = tagW ? Math.max(6, Math.round(tagW.s * fps) - 4) + off : Math.round(dur * 0.35);
   const flash = index > 0 ? interpolate(raw, [0, 5], [1, 0], clamp) : 0;
   const jolt = index > 0 ? interpolate(raw, [0, 7], [1.05, 1], clamp) : 1;
+  const cutW = visual.then?.at_word ? sc.words.find((w) => norm(w.w) === norm(visual.then!.at_word!)) : undefined;
+  const cutAt = cutW ? Math.round(cutW.s * fps) : -1;
   const firstClaim = sc.claims[0];
   const src = firstClaim && tl.sources ? tl.sources[firstClaim] : undefined;
   return (
     <AbsoluteFill style={{ transform: `scale(${jolt})` }}>
       <Ground seed={seed} />
       <AbsoluteFill>
-        {(visual.kind === "photo" || visual.kind === "trace") && visual.src ? (
+        {visual.kind === "diagram" && visual.diagram && DIAGRAMS[visual.diagram] ? (
+          React.createElement(DIAGRAMS[visual.diagram], { dur, fo: off, ...(visual.params || {}) })
+        ) : (visual.kind === "photo" || visual.kind === "trace") && visual.src ? (
           <>
-            <Photo src={visual.src} seed={seed} dur={dur} flash={flash} fo={off} hot={hot} trace={visual.kind === "trace"} />
+            {cutAt >= 0 && raw >= cutAt && visual.then ? (
+              <Photo src={visual.then.src} seed={seed + 1} dur={dur - cutAt} flash={interpolate(raw - cutAt, [0, 5], [1, 0], clamp)} fo={-cutAt}
+                hot={0} trace={visual.then.kind === "trace"} motion={visual.then.motion} />
+            ) : (
+              <Photo src={visual.src} seed={seed} dur={dur} flash={flash} fo={off} hot={hot} trace={visual.kind === "trace"} motion={visual.motion} />
+            )}
             {label ? <div style={{ position: "absolute", top: 1120, width: "100%", textAlign: "center", fontFamily: mono, fontWeight: 600,
               fontSize: 32, letterSpacing: "0.18em", color: "rgba(236,230,216,0.75)",
               opacity: interpolate(f, [dur * 0.45, dur * 0.45 + 10], [0, 1], clamp) }}>— {label} —</div> : null}
@@ -215,6 +263,7 @@ export const Dossier: React.FC<Props> = ({ index, total, year, tag, label, red =
       {tag ? <div style={{ position: "absolute", right: 110, top: 360 }}><Paper text={tag} at={tagAt} size={72} rotate={-7} font={serif} hole fo={off} /></div> : null}
       {sc.illustrative ? <div style={{ position: "absolute", right: 70, top: 215, fontFamily: mono, fontSize: 24, letterSpacing: "0.16em",
         color: "rgba(236,230,216,0.6)" }}>ILLUSTRATIVE</div> : null}
+      {visual.overlay ? <DataOverlay o={visual.overlay} dur={dur} fo={off} /> : null}
       <Caption red={red} />
       {src ? <div style={{ position: "absolute", left: 80, right: 80, top: 1520, textAlign: "center", fontFamily: mono, fontSize: 24,
         letterSpacing: "0.12em", color: "rgba(236,230,216,0.45)", textTransform: "uppercase" }}>Source: {src}</div> : null}
