@@ -21,7 +21,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from studio.policy import load_policy, require_not_paused  # noqa: E402
-from trend import assets, llm, pick, scan, write  # noqa: E402
+from trend import assets, llm, motion, pick, scan, write  # noqa: E402
 
 B = ROOT / "build" / "trend"
 STATE = B / "state.json"
@@ -190,6 +190,14 @@ def cmd_plan(a) -> None:
                 state["skipped"].append({"topic": item["topic"], "why": "pictures did not match the script (plan review)"})
                 continue
             visuals = write.visuals_from(plan, lib, assets.OUT)
+            month = now.strftime("%Y-%m")
+            mf = REC / "motion_spend.json"
+            mspent = json.loads(mf.read_text()) if mf.exists() else {}
+            usd = motion.animate(plan, lib, visuals, assets.OUT, float(mspent.get(month, 0)), float(cfg.get("motion_month_cap_usd", 60)))
+            if usd:
+                mspent[month] = round(float(mspent.get(month, 0)) + usd, 2)
+                mf.write_text(json.dumps(mspent, indent=1))
+                state["motion_usd"] = round(usd, 2)
             (B / "plan.json").write_text(json.dumps(plan, indent=1, ensure_ascii=False))
             (B / "factcheck.json").write_text(json.dumps(chk, indent=1, ensure_ascii=False))
             write.build_episode(plan, chk, item, ep_id, ROOT / folder, visuals, now)
@@ -296,7 +304,8 @@ def _description(state: dict) -> tuple[str, list[str]]:
     tags = [t.lower().lstrip("#") for t in meta.get("tags", [])]
     text = (meta["description"].strip() + "\n\nSOURCES\n" + "\n".join(lines) +
             ("\n\nPICTURES\n" + "\n".join(f"- {c}" for c in credits) if credits else "") +
-            "\n\nLine drawings: Tabler Icons (MIT). Narration voice is AI-generated. Animation is simplified where marked "
+            ("\nSome photos are animated with AI (Runway); the motion is synthetic." if any("animated with AI" in c for c in credits) else "") +
+            "\n\nPhotos are colour-graded. Narration voice is AI-generated. Animation is simplified where marked "
             "\"Illustrative\". Music generated in code.\nAn independent explainer on a story trending today; it does not "
             "reuse anyone's video.\n\n" + " ".join("#" + t.replace(" ", "") for t in tags[:4]) +
             f"\n\n[studio:{state['ep_id']}]")
@@ -465,6 +474,8 @@ def cmd_report(_a) -> None:
         md.append(f"- skipped: {s['topic']} — {s['why']}")
     if state.get("qa"):
         md.append(f"**QA:** blocking failures {state['qa']['blocking'] or 'none'}; {state['qa']['seconds']} s; shorts_audit {state.get('audit_score')}")
+    if state.get("motion_usd"):
+        md.append(f"**AI motion:** ≈ ${state['motion_usd']:.2f} (Runway)")
     md.append(f"**Result:** {state.get('url') or ('dry run' if state.get('dry_run') else 'not posted')}  ·  "
               f"API spend this run ≈ ${sp['usd']:.2f} ({sp['calls']} calls, {sp['searches']} searches)")
     md += [f"- {x}" for x in state.get("log", [])]

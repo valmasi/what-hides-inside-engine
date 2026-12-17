@@ -2,7 +2,7 @@
 // photos in silver tone, blueprint line drawings with a red accent, serif captions with one red keyword.
 // One component, driven per beat by props from trend/write.py. Original design; fonts are SIL OFL, icons Tabler (MIT).
 import React from "react";
-import { AbsoluteFill, Img, interpolate, random, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Img, interpolate, OffthreadVideo, random, Sequence, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { loadFont as loadSerif } from "@remotion/google-fonts/LibreBaskerville";
 import { loadFont as loadType } from "@remotion/google-fonts/SpecialElite";
 import { loadFont as loadMono } from "@remotion/google-fonts/IBMPlexMono";
@@ -21,7 +21,7 @@ const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const HEAD = 12; // cold open: beat 1 is already landed at frame 0
 
 type Overlay = { type: "counter" | "height"; value: number; unit: string; prefix?: string };
-type Visual = { kind: "photo" | "trace" | "icon" | "diagram"; src?: string; icon?: string; icon_name?: string; credit?: string;
+type Visual = { kind: "photo" | "trace" | "icon" | "diagram"; src?: string; clip?: string; clip_seconds?: number; icon?: string; icon_name?: string; credit?: string;
   subject?: string; motion?: Motion; diagram?: string; params?: Record<string, string>; overlay?: Overlay;
   then?: { src: string; kind?: "photo" | "trace"; motion?: Motion; at_word?: string } };
 type Motion = "push" | "pull" | "pan-left" | "pan-right" | "tilt-up" | "tilt-down";
@@ -90,7 +90,8 @@ const Paper: React.FC<{ text: string; at: number; size: number; rotate: number; 
 };
 
 /** Archival photo: silver tone, slow push-in, soft edges, corner registration marks. */
-const Photo: React.FC<{ src: string; seed: number; dur: number; flash: number; fo: number; hot: number; trace?: boolean; motion?: Motion }> = ({ src, seed, dur, flash, fo, hot, trace, motion = "push" }) => {
+const Photo: React.FC<{ src: string; seed: number; dur: number; flash: number; fo: number; hot: number; trace?: boolean; motion?: Motion;
+  clip?: string; clipSeconds?: number }> = ({ src, seed, dur, flash, fo, hot, trace, motion = "push", clip, clipSeconds = 0 }) => {
   const f = useCurrentFrame() + fo;
   const { fps } = useVideoConfig();
   const punch = hot > 0 ? spring({ frame: f - hot, fps, config: { damping: 12, stiffness: 180 } }) : 0;
@@ -98,9 +99,10 @@ const Photo: React.FC<{ src: string; seed: number; dur: number; flash: number; f
   const k = interpolate(f, [0, dur], [0, 1], clamp);
   const zoomed = motion === "push" || motion === "pull" ? false : true;
   // gentle moves on a whole (contained) photo, so the subject stays in frame
-  const z = (motion === "pull" ? 1.1 - 0.1 * k : zoomed ? 1.1 : 1.0 + 0.08 * k) + punch * 0.05;
-  const panX = motion === "pan-right" ? 4 - 8 * k : motion === "pan-left" ? -4 + 8 * k : 0;
-  const panY = motion === "tilt-up" ? -4 + 8 * k : motion === "tilt-down" ? 4 - 8 * k : 0;
+  // an AI-animated clip already moves: no extra camera move on top of it
+  const z = clip ? 1 + punch * 0.03 : (motion === "pull" ? 1.1 - 0.1 * k : zoomed ? 1.1 : 1.0 + 0.08 * k) + punch * 0.05;
+  const panX = clip ? 0 : motion === "pan-right" ? 4 - 8 * k : motion === "pan-left" ? -4 + 8 * k : 0;
+  const panY = clip ? 0 : motion === "tilt-up" ? -4 + 8 * k : motion === "tilt-down" ? 4 - 8 * k : 0;
   const dx = zoomed ? 0 : (random(`dx${seed}`) - 0.5) * 60;
   const o = interpolate(f, [0, 8], [0, 1], clamp);
   return (
@@ -112,7 +114,14 @@ const Photo: React.FC<{ src: string; seed: number; dur: number; flash: number; f
         filter: "grayscale(1) sepia(0.28) blur(28px) brightness(0.32)", transform: "scale(1.15)" }} />
       <Img src={staticFile(src)} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain",
         filter: trace ? `url(#dossier-trace) brightness(${1 + flash * 0.5})` : `grayscale(1) sepia(0.22) contrast(1.1) brightness(${0.98 + flash * 0.4})`,
-        transform: `scale(${z}) translate(${panX}%, ${panY}%) translateX(${interpolate(f, [0, dur], [0, dx], clamp)}px)` }} />
+        transform: `scale(${z}) translate(${panX}%, ${panY}%) translateX(${interpolate(f, [0, dur], [0, clip ? 0 : dx], clamp)}px)` }} />
+      {clip ? (
+        <Sequence from={-fo} durationInFrames={Math.max(1, Math.round(clipSeconds * fps) - 2)} layout="none">
+          <OffthreadVideo src={staticFile(clip)} muted style={{ position: "absolute", inset: 0, width: "100%", height: "100%",
+            objectFit: "contain", filter: `grayscale(1) sepia(0.22) contrast(1.1) brightness(${0.98 + flash * 0.4})`,
+            transform: `scale(${z})` }} />
+        </Sequence>
+      ) : null}
     </div>
   );
 };
@@ -247,7 +256,8 @@ export const Dossier: React.FC<Props> = ({ index, total, year, tag, label, red =
               <Photo src={visual.then.src} seed={seed + 1} dur={dur - cutAt} flash={interpolate(raw - cutAt, [0, 5], [1, 0], clamp)} fo={-cutAt}
                 hot={0} trace={visual.then.kind === "trace"} motion={visual.then.motion} />
             ) : (
-              <Photo src={visual.src} seed={seed} dur={dur} flash={flash} fo={off} hot={hot} trace={visual.kind === "trace"} motion={visual.motion} />
+              <Photo src={visual.src} seed={seed} dur={dur} flash={flash} fo={off} hot={hot} trace={visual.kind === "trace"} motion={visual.motion}
+                clip={visual.clip} clipSeconds={visual.clip_seconds} />
             )}
             {label ? <div style={{ position: "absolute", top: 1120, width: "100%", textAlign: "center", fontFamily: mono, fontWeight: 600,
               fontSize: 32, letterSpacing: "0.18em", color: "rgba(236,230,216,0.75)",

@@ -202,9 +202,9 @@ def fetch(plan: dict) -> list[dict]:
 
 LIB_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["photos"],
               "properties": {"photos": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-                  "required": ["cid", "ok", "shows", "label"],
+                  "required": ["cid", "ok", "shows", "label", "animatable"],
                   "properties": {"cid": {"type": "integer"}, "ok": {"type": "boolean"}, "shows": {"type": "string"},
-                                 "label": {"type": "string"}}}}}}
+                                 "label": {"type": "string"}, "animatable": {"type": "boolean"}}}}}}
 
 
 def build_library(subjects: list[dict]) -> list[dict]:
@@ -247,7 +247,9 @@ def build_library(subjects: list[dict]) -> list[dict]:
         "thing), with no recognisable face of a non-public person as the subject, no children, no gore, no logo or "
         "watermark as the subject, and no prominent numbers, scores or text. shows = a plain factual caption of what the "
         "photo really shows, max 12 words; name a species, model, place or date only if the title/description confirms it. "
-        "label = 1-4 words in capitals naming only what is certain (e.g. 'CLOWNFISH', 'VELOCICOASTER, ORLANDO').")})
+        "label = 1-4 words in capitals naming only what is certain (e.g. 'CLOWNFISH', 'VELOCICOASTER, ORLANDO'). "
+        "animatable = true only for a modern colour photo with NO people anywhere and not an archival, historic or "
+        "engraved image, where subtle natural motion (water, clouds, smoke, light, a slow camera move) would look real.")})
     try:
         r = llm.ask("You are a strict picture editor for a factual documentary channel.", content, LIB_SCHEMA,
                     effort="medium", max_tokens=6000, label="picture library check")
@@ -260,7 +262,7 @@ def build_library(subjects: list[dict]) -> list[dict]:
         if ph.get("ok") and 0 <= k < len(cands) and ph.get("shows"):
             c = cands[k]
             lib.append({"id": f"p{len(lib) + 1}", "subject": c["subject"], "caption": ph["shows"].strip(), "url": c["url"],
-                        "label": (ph.get("label") or "").strip().upper()[:40],
+                        "label": (ph.get("label") or "").strip().upper()[:40], "animatable": bool(ph.get("animatable")),
                         "data": c["data"], "credit": f"{c['title']}: {c['artist']}, {c['licence']}, via {c['via']} ({c['page']})"})
     print(f"  picture library: {len(lib)} verified photos")
     return lib
