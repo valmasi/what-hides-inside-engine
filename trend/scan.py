@@ -26,15 +26,15 @@ UA = {"User-Agent": "what-hides-inside-engine/1.0 (+github.com/valmasi/what-hide
 YT = "https://www.googleapis.com/youtube/v3/"
 
 
-def _get(url: str, headers: dict | None = None, timeout=30) -> bytes:
+def _get(url: str, headers: dict | None = None, timeout=30, retries: int = 4) -> bytes:
     import time
     req = urllib.request.Request(url, headers={**UA, **(headers or {})})
-    for attempt in range(4):
+    for attempt in range(retries):
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return r.read()
         except urllib.error.HTTPError as e:
-            if e.code not in (429, 503) or attempt == 3:
+            if e.code not in (429, 503) or attempt >= retries - 1:
                 raise
             time.sleep(3 * 2 ** attempt)  # polite back-off (Wikimedia rate limits)
     raise RuntimeError("unreachable")

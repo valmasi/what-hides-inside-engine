@@ -19,6 +19,7 @@ import json
 import os
 import re
 import time
+import urllib.error
 import urllib.parse
 from pathlib import Path
 
@@ -59,9 +60,22 @@ def commons(query: str, n: int = 4) -> list[dict]:
     return out
 
 
+_OPENVERSE = {"off": False}
+
+
 def openverse(query: str, n: int = 4) -> list[dict]:
+    """Openverse limits anonymous searches; after its first refusal the run uses Wikimedia Commons only."""
+    if _OPENVERSE["off"]:
+        return []
     q = {"q": query, "license": "by,cc0,pdm", "page_size": 10, "mature": "false"}
-    r = json.loads(_get("https://api.openverse.org/v1/images/?" + urllib.parse.urlencode(q)))
+    try:
+        r = json.loads(_get("https://api.openverse.org/v1/images/?" + urllib.parse.urlencode(q), retries=1))
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403, 429):
+            _OPENVERSE["off"] = True
+            print(f"  openverse: refused ({e.code}); Wikimedia Commons only for the rest of this run")
+            return []
+        raise
     out = []
     for it in r.get("results", []):
         if (it.get("width") or 0) < 450:
