@@ -23,16 +23,19 @@ UTC) the engine:
 5. **Finds real pictures of the actual thing** (`trend/assets.py`): every beat is either a REAL_PHOTO of its exact
    subject (Wikimedia Commons / Openverse, PD / CC0 / CC BY only, identity confirmed from the image and its source
    record) or an animated PHYSICS_DIAGRAM of the mechanism. Generic icons never stand in for a real object.
-6. **Renders** in the dossier format (`animation/src/scenes/v3/`): dark documentary look, archival-toned photos
+6. **Adds AI motion** to the hook photo and 2 key photos (Runway gen4_turbo, `trend/motion.py`): only modern photos with
+   no people and nothing archival, subtle natural motion, each clip checked against its photo (fallback: the still with
+   a camera move), within a monthly cap; disclosed in the description.
+7. **Renders** in the dossier format (`animation/src/scenes/v3/`): dark documentary look, archival-toned photos
    with camera moves, technical diagrams that move with real physics, numbers drawn in code only when they are spoken.
-7. **Checks before posting**: automated QA gates (format, loudness, captions vs. speech, timing, claims reviewed),
+8. **Checks before posting**: automated QA gates (format, loudness, captions vs. speech, timing, claims reviewed),
    then a final visual-accuracy review of one frame per scene ("would a viewer with the sound off know what real
    thing is shown and how it works?"). Any failure means no post; the next hourly run tries another story.
-8. **Posts** publicly with sources and picture credits in the description, and writes a private daily report.
+9. **Posts** publicly with sources and picture credits in the description, and writes a private daily report.
 
 ## Layout
 - `trend/` — the daily pipeline: `scan`, `pick`, `write` (script + fact-check), `assets` (verified pictures),
-  `reshare`, `youtube` (upload), `run` (orchestration and report), `llm` (Claude API calls with spending caps).
+  `reshare`, `motion` (AI photo motion), `youtube` (upload), `run` (orchestration and report), `llm` (Claude API calls with spending caps).
 - `animation/` — Remotion (React) scenes. `scenes/v3/dossier.tsx` + `diagrams.tsx` is the current format;
   `kit/` and `scenes/v2/` are the earlier explainer style.
 - `studio/` — Python: narration (Qwen3-TTS), word alignment, captions, sound and mixing, QA gates, storage client.
@@ -47,7 +50,7 @@ UTC) the engine:
 - `render.yml`, `packaging.yml`, `lab.yml`, `ci.yml`, `fitness-*.yml` — manual only and currently disabled.
 
 Episode data, research, reports and approvals live in a separate private repository; rendered media is never
-attached to runs here, and run pages show progress lines only. Secrets (names only): `ANTHROPIC_API_KEY`,
+attached to runs here, and run pages show progress lines only. Secrets (names only): `ANTHROPIC_API_KEY`, `RUNWAYML_API_SECRET`,
 `YT_CLIENT_ID`, `YT_CLIENT_SECRET`, `YT_REFRESH_TOKEN`, `YT_CHANNEL_ID`, `DATA_DEPLOY_KEY`,
 `STUDIO_UPLOAD_TOKEN`, `STUDIO_GATEWAY_URL`.
 
