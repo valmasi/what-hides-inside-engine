@@ -134,7 +134,7 @@ def cmd_plan(a) -> None:
             for attempt in range(2):
                 errs = write.lint(plan)
                 if errs:
-                    plan = write.write(item, now, feedback="Structural problems: " + "; ".join(errs))
+                    plan = write.revise(plan, "Structural problems: " + "; ".join(errs))
                     continue
                 chk = write.factcheck(plan)
                 if chk.get("ok") and all(c["verdict"] != "unsupported" for c in chk["claims"]):
@@ -145,7 +145,7 @@ def cmd_plan(a) -> None:
                     json.dumps({"plan": plan, "factcheck": chk}, indent=1, ensure_ascii=False))
                 state["log"].append("fact-check rejected a draft: " + write.feedback_from(chk)[:300])
                 if attempt == 0:
-                    plan = write.write(item, now, feedback=write.feedback_from(chk))
+                    plan = write.revise(plan, write.feedback_from(chk))
                 chk = None
             if not chk or write.lint(plan):
                 state["skipped"].append({"topic": item["topic"], "why": "did not pass the fact-check"})

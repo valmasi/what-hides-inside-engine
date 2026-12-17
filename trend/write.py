@@ -170,8 +170,19 @@ def factcheck(plan: dict) -> dict:
               "and no unsourced sentences.")
     body = {"sources": plan["sources"], "claims": plan["claims"], "narration": [b["narration"] for b in plan["beats"]],
             "title": plan["title"], "cover": plan["cover"]}
-    return llm.ask(system, json.dumps(body, ensure_ascii=False), CHECK_SCHEMA, search=3, fetch=6, effort="high",
-                   max_tokens=16000, label="fact-check")
+    return llm.ask(system, json.dumps(body, ensure_ascii=False), CHECK_SCHEMA, search=3,
+                   fetch=min(12, len(plan["sources"]) + 3), effort="high", max_tokens=16000, label="fact-check")
+
+
+def revise(plan: dict, feedback: str) -> dict:
+    """Fix only what the fact-checker flagged (cheaper and safer than a full rewrite): reword a claim to what its
+    source says, or drop the claim and its sentence/beat. No new claims, no new sources."""
+    system = ("You edit a fact-checked Shorts script. Change ONLY what the fact-checker flagged: reword the flagged claim "
+              "to exactly what its source supports, or remove that claim and the narration that states it (drop a whole "
+              "beat if needed, keeping 6-9 beats and the hook). Do not add new facts, claims or sources. Keep every other "
+              "field identical. Return the full corrected script as JSON.\n" + STYLE)
+    prompt = "Script:\n" + json.dumps(plan, ensure_ascii=False) + "\n\nFact-checker's problems:\n" + feedback
+    return llm.ask(system, prompt, PLAN_SCHEMA, effort="medium", max_tokens=32000, label="script fix")
 
 
 def feedback_from(chk: dict) -> str:
