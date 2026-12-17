@@ -144,7 +144,9 @@ def fetch(plan: dict) -> list[dict]:
             "place or historic event), the image must be that exact thing, confirmed by the image and its title or "
             "description: a similar-looking different one is NOT acceptable (another coaster, another aircraft model, a "
             "modern photo for a historic event). If the subject is a KIND of thing (a Rubik's Cube, epoxy resin, a "
-            "foam pit), any real photo of that kind of thing is correct. Also reject: a recognisable face of a non-public "
+            "foam pit), any real photo of that kind of thing is correct. The picture must also fit what the narration "
+            "says about it (clear vs opaque, the era, the scale, the material); an industrial product is not a craft "
+            "material, a modern photo is not a historic one. Also reject: a recognisable face of a non-public "
             "person as the main subject, children, gore, a logo or watermark as the main subject, maps or charts that "
             "state facts. exact_subject must be true only when you are confident.")})
         try:
@@ -177,6 +179,20 @@ def fetch(plan: dict) -> list[dict]:
         visuals.append({"kind": "trace" if b["visual"].get("kind") == "trace" else "photo", "src": f"trend/{name}",
                         "subject": b["visual"]["subject"], "url": c["url"], "motion": bv.get("motion", "push"), "overlay": overlay,
                         "credit": f"{c['title']}: {c['artist']}, {c['licence']}, via {c['via']} ({c['page']})"})
+    # variety: one photo may illustrate at most two beats; a Short needs >= 3 different real pictures or diagrams
+    uses: dict[str, int] = {}
+    for i, v in enumerate(visuals):
+        if v and v.get("kind") != "diagram":
+            uses[v["url"]] = uses.get(v["url"], 0) + 1
+            if uses[v["url"]] > 2:
+                visuals[i] = None
+                missing.append(i)
+    distinct = len({v["url"] for v in visuals if v and v.get("kind") != "diagram"}) + len(
+        {v["diagram"] for v in visuals if v and v.get("kind") == "diagram"})
+    if distinct < 3:
+        missing = sorted(set(missing) | {i for i, v in enumerate(visuals) if v})
+        print(f"  only {distinct} different pictures: not enough variety")
+    missing = sorted(set(missing))
     print(f"  pictures: {len(beats) - len(missing)} of {len(beats)} beats show a verified picture or an exact diagram")
     if missing:
         raise NoAccuratePicture(missing, visuals)

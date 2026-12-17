@@ -149,7 +149,8 @@ def cmd_plan(a) -> None:
                                            + ". Subjects that DO have verified photos: " + ("; ".join(ok) or "none")
                                            + ". For each listed beat: point its picture at a pictured subject that the narration is "
                                            "really about, or make it a PHYSICS_DIAGRAM if one fits exactly, or drop the beat. Keep "
-                                           "6-9 beats, the hook first, no new facts. Use short 1-4 word queries.")
+                                           "6-9 beats, the hook first, no new facts. Use short 1-4 word queries. Each subject may illustrate at most "
+                                           "two beats; use at least 3 different pictured subjects or diagrams.")
                         if not write.lint(fix):
                             state["log"].append(f"edited {len(e.missing)} beat(s) to subjects with real pictures")
                             return pictures(fix, repaired=True)
