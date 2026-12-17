@@ -12,6 +12,7 @@ on:
     inputs:
       test_plan: {description: "Private test plan (path in the studio repo): build + render only, no upload", default: ""}
       dry_run: {description: "Scan + write + render, but do not upload", type: boolean, default: false}
+      force: {description: "Make a Short even if no slot is due (use with dry_run for a practice run)", type: boolean, default: false}
       resume_episode: {description: "Re-render + publish an already written episode folder (e.g. episodes/T-20261216-b)", default: ""}
       replace_video: {description: "With resume_episode: set this earlier video id to private after the new one is up", default: ""}
 permissions: {contents: read}
@@ -48,7 +49,7 @@ jobs:
           elif [ -n "$TEST_PLAN" ]; then
             python -m trend.run build --plan "private/$TEST_PLAN" --id "T-test-$(date -u +%Y%m%d%H%M)"
           else
-            python -m trend.run plan
+            python -m trend.run plan ${{ inputs.force && '--force' || '' }}
           fi
       - uses: actions/setup-node@v4
         if: steps.plan.outputs.route == 'animate'
