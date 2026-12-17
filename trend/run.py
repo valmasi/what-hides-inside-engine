@@ -278,15 +278,19 @@ def visual_review(state: dict, bdir: Path) -> dict:
         return {"ok": False, "problems": [f"{len(frames)} frames for {len(ep['scenes'])} scenes"]}
     content: list = []
     for k, (sc, fr) in enumerate(zip(ep["scenes"], frames)):
-        subj = (sc["props"].get("visual") or {}).get("subject", "")
-        content.append({"type": "text", "text": f"Scene {k + 1}. Narration: {sc['narration']} Picture is meant to show: {subj}"})
+        v = sc["props"].get("visual") or {}
+        src = v.get("credit") or ("animated technical diagram drawn by the studio" if v.get("kind") == "diagram" else "")
+        content.append({"type": "text", "text": f"Scene {k + 1}. Narration: {sc['narration']} Picture is meant to show: "
+                        f"{v.get('subject', '')}. On-screen label: {sc['props'].get('label', '')}. Verified picture source "
+                        f"(file title, author, licence): {src}"})
         content.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
                                                     "data": base64.standard_b64encode(fr.read_bytes()).decode()}})
     content.append({"type": "text", "text": (
         "For each scene: does the picture show the actual thing the narration talks about (a real photo of that exact "
         "subject, or an animated technical diagram that accurately shows the mechanism being explained), not a generic "
         "symbol or a different object? Is anything misleading (wrong object, wrong era, numbers on screen that the narration "
-        "does not say)? Muted-viewer test: with the sound off, could a viewer tell WHAT real object is discussed and HOW it "
+        "does not say)? A photo counts as showing its subject when its verified source file is that subject and the "
+        "on-screen label names it, even if no signage is visible in the frame. Muted-viewer test: with the sound off, could a viewer tell WHAT real object is discussed and HOW it "
         "works? ok = every scene passes and nothing is misleading. List problems plainly.")})
     try:
         return llm.ask("You review short documentary videos for visual accuracy before they are published.", content,

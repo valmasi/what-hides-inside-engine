@@ -72,7 +72,7 @@ STYLE = """FORMAT: a 30-45 second vertical Short in a dark documentary 'dossier'
   no abbreviations or symbols in narration (no mph, km/h, °C, %, ~, &). Digits are fine. Prefer common words over
   rare proper names; use at most two unusual names in the whole script. (Tags and labels may use short forms.)
 - For each beat give: year (a 4-digit year shown on a paper tag, or '' if none), tag (a short number/price tag
-  like '~$400' or '52 hits' that repeats a number SPOKEN in that same beat, with its unit, or ''), label (2-4 word blueprint label in capitals like 'ARMOUR THICKNESS', or ''),
+  like '~$400' or '52 hits' that repeats a number SPOKEN in that same beat, with its unit, or ''), label (for a REAL_PHOTO beat: the subject's short name in capitals so muted viewers know what they see, e.g. 'VELOCICOASTER, ORLANDO' or 'CONEY ISLAND, 1884'; for a diagram: 2-4 words like 'ARMOUR THICKNESS'),
   red (1-2 words from the beat's narration to show in red), illustrative (true if the picture is a simplification),
   and visual.
 VISUAL PLANNING RULES (STRICT, owner 2026-12-17):
