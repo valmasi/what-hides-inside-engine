@@ -141,6 +141,16 @@ def cmd_plan(a) -> None:
                 try:
                     return pl, assets.fetch(pl)
                 except assets.NoAccuratePicture as e:
+                    pictured = [i for i, v in enumerate(e.visuals) if v and v.get("kind") != "diagram"]
+                    if 0 in e.missing and pictured and len(pl["beats"]) - len(e.missing) >= 5 and not pl.get("_hook_fixed"):
+                        k = pictured[0]
+                        fix = write.revise(pl, f"No real photo could be verified for the hook beat's subject "
+                                           f"('{pl['beats'][0]['visual']['subject']}'). Keep the hook's narration and claims, but "
+                                           f"set beat 1's visual to the story's main subject that IS pictured in beat {k + 1}: "
+                                           f"subject '{pl['beats'][k]['visual']['subject']}', same queries, type REAL_PHOTO.")
+                        fix["_hook_fixed"] = True
+                        state["log"].append("hook picture re-pointed to the pictured main subject")
+                        return pictures(fix)
                     if 0 in e.missing or len(pl["beats"]) - len(e.missing) < 6:
                         return pl, None
                     pl2 = write.drop_beats(pl, e.missing)
