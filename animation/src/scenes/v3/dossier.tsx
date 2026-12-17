@@ -184,11 +184,14 @@ const Caption: React.FC<{ red: string[] }> = ({ red }) => {
   const t = f / fps;
   const chunks: { s: number; e: number; words: string[] }[] = [];
   let cur: { s: number; e: number; words: string[] } | null = null;
-  sc.words.forEach((w) => {
+  sc.words.forEach((w, k) => {
     if (!cur) cur = { s: w.s, e: w.e, words: [] };
     cur.words.push(w.w);
     cur.e = w.e;
-    if (/[.,!?;:]$/.test(w.w) || cur.words.length >= 5) { chunks.push(cur); cur = null; }
+    // never split a negation from its verb ("did / not cut" reads as the opposite)
+    const next = (sc.words[k + 1]?.w || "").toLowerCase().replace(/[^a-z']/g, "");
+    const keep = ["not", "never", "no", "n't"].includes(next) && !/[.!?;:]$/.test(w.w);
+    if (!keep && (/[.,!?;:]$/.test(w.w) || cur.words.length >= 5)) { chunks.push(cur); cur = null; }
   });
   if (cur) chunks.push(cur);
   const reds = new Set(red.flatMap((r) => r.split(" ")).map(norm));

@@ -218,8 +218,12 @@ def lint(plan: dict) -> list[str]:
     for i, b in enumerate(plan["beats"]):
         nums = re.findall(r"\d+(?:\.\d+)?", (b.get("tag") or "").replace(",", ""))
         spoken = b["narration"].replace(",", "")
-        if nums and not any(n in spoken for n in nums):
-            errs.append(f"beat {i + 1}: tag '{b['tag']}' shows a number that is not spoken in that beat")
+        spoken_nums = set(re.findall(r"\d+(?:\.\d+)?", spoken))
+        if nums and not all(n in spoken_nums for n in nums):
+            errs.append(f"beat {i + 1}: tag '{b['tag']}' must show exactly the number(s) spoken in that beat")
+        lab_nums = re.findall(r"\d+(?:\.\d+)?", (b.get("label") or "").replace(",", ""))
+        if lab_nums and not all(n in spoken_nums for n in lab_nums):
+            errs.append(f"beat {i + 1}: label '{b['label']}' shows a number not spoken in that beat")
     diagrams = {"energy_track", "force_crest", "eddy_brake", "launch_profile"}
     for i, b in enumerate(plan["beats"]):
         v = b.get("visual") or {}
