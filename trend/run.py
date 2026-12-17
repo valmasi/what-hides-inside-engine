@@ -151,6 +151,8 @@ def cmd_plan(a) -> None:
                 state["skipped"].append({"topic": item["topic"], "why": f"only {len(lib)} verified free photos of its real subjects"})
                 continue
             ids = {p["id"] for p in lib}
+            write.SIMILAR.clear()
+            write.SIMILAR.update(p["id"] for p in lib if not p.get("exact", True))
             plan = write.write(item, now, lib)
             for _ in range(2):
                 errs = write.lint(plan, ids)
@@ -330,10 +332,13 @@ def _description(state: dict) -> tuple[str, list[str]]:
                     used.append(s)
     lines = [f"- {src[s]['title']}, {src[s]['publisher']}{', ' + src[s]['date'][:4] if src[s].get('date') else ''}" for s in used]
     credits = meta.get("image_credits") or []
+    ep_ = yaml.safe_load((folder / "short-1" / "episode.yml").read_text(encoding="utf-8"))
+    standins = any((sc["props"].get("visual") or {}).get("standin") for sc in ep_["scenes"])
     tags = [t.lower().lstrip("#") for t in meta.get("tags", [])]
     text = (meta["description"].strip() + "\n\nSOURCES\n" + "\n".join(lines) +
             ("\n\nPICTURES\n" + "\n".join(f"- {c}" for c in credits) if credits else "") +
             ("\nSome photos are animated with AI (Runway); the motion is synthetic." if any("animated with AI" in c for c in credits) else "") +
+            ("\nPhotos labelled SIMILAR are examples of the same kind of thing, not the exact one in the story." if standins else "") +
             "\n\nPhotos are colour-graded. Narration voice is AI-generated. Animation is simplified where marked "
             "\"Illustrative\". Music generated in code.\nAn independent explainer on a story trending today; it does not "
             "reuse anyone's video.\n\n" + " ".join("#" + t.replace(" ", "") for t in tags[:4]) +
@@ -362,14 +367,18 @@ def plan_review(plan: dict, by_id: dict) -> dict:
         ph = by_id.get(v.get("photo_id"))
         if not ph:
             return {"ok": False, "problems": [f"scene {k + 1}: unknown photo"]}
+        lbl = write.standin_label(ph) if not ph.get("exact", True) else ph.get("label", "")
         content.append({"type": "text", "text": f"Scene {k + 1}. Narration: {b['narration']} Year tag: {b['year']} Tag: {b['tag']} "
-                        f"On-screen label: {ph.get('label', '')}. Photo caption: {ph['caption']}. Source: {ph['credit']}"})
+                        f"On-screen label: {lbl}. Photo caption: {ph['caption']}. Source: {ph['credit']}"
+                        + (" (an honest stand-in: a similar example, labelled as not the original)" if not ph.get("exact", True) else "")})
         content.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
                                                     "data": base64.standard_b64encode(ph["data"]).decode()}})
     content.append({"type": "text", "text": (
         "For each scene: does the photo (or diagram) show the actual thing the narration talks about, in the right place "
         "and era, clearly enough that a muted viewer sees it? Do the year tag, tag and label agree with the narration and "
-        "the photo's source? ok = every scene passes. List problems plainly, naming the scene.")})
+        "the photo's source? An honest stand-in passes when it is a real photo of the same kind of thing, its on-screen "
+        "label says it is a similar example and not the original, and no year tag or wording presents it as the original. "
+        "ok = every scene passes. List problems plainly, naming the scene.")})
     try:
         return llm.ask("You review a documentary Short's picture plan for visual accuracy before it is rendered.", content,
                        REVIEW_SCHEMA, effort="medium", max_tokens=6000, label="picture plan review")
@@ -399,7 +408,9 @@ def visual_review(state: dict, bdir: Path) -> dict:
         "subject, or an animated technical diagram that accurately shows the mechanism being explained), not a generic "
         "symbol or a different object? Is anything misleading (wrong object, wrong era, numbers on screen that the narration "
         "does not say)? A photo counts as showing its subject when its verified source file is that subject and the "
-        "on-screen label names it, even if no signage is visible in the frame. Muted-viewer test: with the sound off, could a viewer tell WHAT real object is discussed and HOW it "
+        "on-screen label names it, even if no signage is visible in the frame. An honest stand-in (label 'SIMILAR ... · NOT "
+        "THE ORIGINAL') passes when it is a real photo of the same kind of thing and nothing presents it as the original. "
+        "Muted-viewer test: with the sound off, could a viewer tell WHAT real object is discussed and HOW it "
         "works? ok = every scene passes and nothing is misleading. List problems plainly.")})
     try:
         return llm.ask("You review short documentary videos for visual accuracy before they are published.", content,

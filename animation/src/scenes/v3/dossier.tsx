@@ -21,7 +21,7 @@ const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const HEAD = 12; // cold open: beat 1 is already landed at frame 0
 
 type Overlay = { type: "counter" | "height"; value: number; unit: string; prefix?: string };
-type Visual = { kind: "photo" | "trace" | "icon" | "diagram"; src?: string; clip?: string; clip_seconds?: number; icon?: string; icon_name?: string; credit?: string;
+type Visual = { kind: "photo" | "trace" | "icon" | "diagram"; src?: string; clip?: string; clip_seconds?: number; standin?: boolean; icon?: string; icon_name?: string; credit?: string;
   subject?: string; motion?: Motion; diagram?: string; params?: Record<string, string>; overlay?: Overlay;
   then?: { src: string; kind?: "photo" | "trace"; motion?: Motion; at_word?: string } };
 type Motion = "push" | "pull" | "pan-left" | "pan-right" | "tilt-up" | "tilt-down";
@@ -267,7 +267,7 @@ export const Dossier: React.FC<Props> = ({ index, total, year, tag, label, red =
             )}
             {label ? <div style={{ position: "absolute", top: 1120, width: "100%", textAlign: "center", fontFamily: mono, fontWeight: 600,
               fontSize: 32, letterSpacing: "0.18em", color: "rgba(236,230,216,0.75)",
-              opacity: interpolate(f, [dur * 0.45, dur * 0.45 + 10], [0, 1], clamp) }}>— {label} —</div> : null}
+              opacity: visual.standin ? 1 : interpolate(f, [dur * 0.45, dur * 0.45 + 10], [0, 1], clamp) }}>— {label} —</div> : null}
           </>
         ) : (
           <Drawing svg={visual.icon || ""} at={4} hot={hot} label={label} dur={dur} fo={off} />

@@ -216,8 +216,9 @@ def fetch(plan: dict) -> list[dict]:
 
 LIB_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["photos"],
               "properties": {"photos": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-                  "required": ["cid", "ok", "shows", "label", "animatable"],
-                  "properties": {"cid": {"type": "integer"}, "ok": {"type": "boolean"}, "shows": {"type": "string"},
+                  "required": ["cid", "ok", "exact", "shows", "label", "animatable"],
+                  "properties": {"cid": {"type": "integer"}, "ok": {"type": "boolean"}, "exact": {"type": "boolean"},
+                                 "shows": {"type": "string"},
                                  "label": {"type": "string"}, "animatable": {"type": "boolean"}}}}}}
 
 
@@ -256,9 +257,11 @@ def build_library(subjects: list[dict]) -> list[dict]:
         content.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
                                                     "data": base64.standard_b64encode(c["data"]).decode()}})
     content.append({"type": "text", "text": (
-        "For every cid: ok = true only if it is a real, clear photo of what was looked for (that exact item when it is a "
-        "specific named thing, confirmed by the image and its title/description; any real example when it is a kind of "
-        "thing), with no recognisable face of a non-public person as the subject, no children, no gore, no logo or "
+        "For every cid: ok = true if it is a real, clear photo of what was looked for OR of the same kind of thing "
+        "(owner 2026-12-17: honest, labelled stand-ins are allowed). exact = true only when it shows that exact item for a "
+        "specific named thing (confirmed by the image and its title/description), or any real example when what was looked "
+        "for is a kind of thing; exact = false for a similar example of a specific thing (e.g. a modern chairlift for the "
+        "1936 original). Either way, with no recognisable face of a non-public person as the subject, no children, no gore, no logo or "
         "watermark as the subject, and no prominent numbers, scores or text. shows = a plain factual caption of what the "
         "photo really shows, max 12 words; name a species, model, place or date only if the title/description confirms it. "
         "label = 1-4 words in capitals naming only what is certain (e.g. 'CLOWNFISH', 'VELOCICOASTER, ORLANDO'). "
@@ -277,6 +280,7 @@ def build_library(subjects: list[dict]) -> list[dict]:
             c = cands[k]
             lib.append({"id": f"p{len(lib) + 1}", "subject": c["subject"], "caption": ph["shows"].strip(), "url": c["url"],
                         "label": (ph.get("label") or "").strip().upper()[:40], "animatable": bool(ph.get("animatable")),
+                        "exact": bool(ph.get("exact")),
                         "data": c["data"], "credit": f"{c['title']}: {c['artist']}, {c['licence']}, via {c['via']} ({c['page']})"})
     print(f"  picture library: {len(lib)} verified photos")
     return lib

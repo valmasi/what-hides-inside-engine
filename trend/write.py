@@ -84,6 +84,10 @@ VISUAL PLANNING RULES (STRICT, owner 2026-12-17):
    REAL_PHOTO beat uses one photo_id from it whose caption shows exactly what that beat's sentence is about. You may
    not use any other picture. If a point cannot be shown with a library photo or a diagram below, LEAVE IT OUT.
    Each photo at most twice; at least 4 different photos; the hook beat (beat 1) is a REAL_PHOTO.
+   HONEST STAND-INS (owner 2026-12-17): photos marked [SIMILAR EXAMPLE] show the same kind of thing, not the exact one.
+   Prefer exact photos; use a similar example only when no exact photo exists, at most 3 per Short. The video labels
+   it on screen ("SIMILAR ... · NOT THE ORIGINAL"); never put a year tag on it and never word the sentence as if the
+   picture were the original ("this is the 1936 lift").
    Camera move (motion): push / pull / pan-left / pan-right / tilt-up / tilt-down (tilt-up shows height, pans follow
    tracks or rows, push-in for a hook or a detail).
 3. PHYSICS_DIAGRAM only when one fits exactly: energy_track (height turning into speed on a track), force_crest
@@ -153,7 +157,15 @@ def spoken(text: str) -> str:
 
 
 def library_text(lib: list[dict]) -> str:
-    return "\n".join(f"{p['id']}: {p['caption']} (looked for: {p['subject']})" for p in lib)
+    return "\n".join(f"{p['id']}: {p['caption']} (looked for: {p['subject']})"
+                     + ("" if p.get("exact", True) else " [SIMILAR EXAMPLE, not the exact thing: shown with an on-screen "
+                        "label saying so]") for p in lib)
+
+
+def standin_label(p: dict) -> str:
+    """On-screen label for an honest stand-in (owner 2026-12-17)."""
+    base = (p.get("label") or "").split(",")[0].strip()
+    return f"SIMILAR {base} · NOT THE ORIGINAL" if base and len(base) <= 18 else "SIMILAR EXAMPLE · NOT THE ORIGINAL"
 
 
 def write(item: dict, now: dt.datetime, lib: list[dict], feedback: str = "") -> dict:
@@ -200,6 +212,9 @@ def feedback_from(chk: dict) -> str:
     return "\n".join(bad + ([chk["notes"]] if chk.get("notes") else []))
 
 
+SIMILAR: set[str] = set()  # photo ids that are honest stand-ins (set by the run from the picture library)
+
+
 def lint(plan: dict, lib_ids: set | None = None) -> list[str]:
     """Cheap structural checks before spending on a render."""
     errs = []
@@ -231,6 +246,7 @@ def lint(plan: dict, lib_ids: set | None = None) -> list[str]:
             errs.append(f"beat {i + 1}: label '{b['label']}' shows a number not spoken in that beat")
     diagrams = {"energy_track", "force_crest", "eddy_brake", "launch_profile"}
     uses: dict[str, int] = {}
+    standins = 0
     for i, b in enumerate(plan["beats"]):
         v = b.get("visual") or {}
         spoken_b = b["narration"].replace(",", "")
@@ -247,6 +263,10 @@ def lint(plan: dict, lib_ids: set | None = None) -> list[str]:
             if lib_ids is not None and pid not in lib_ids:
                 errs.append(f"beat {i + 1}: photo_id '{pid}' is not in the picture library")
             uses[pid] = uses.get(pid, 0) + 1
+            if lib_ids is not None and pid in SIMILAR:
+                standins += 1
+                if b.get("year"):
+                    errs.append(f"beat {i + 1}: no year tag on a similar-example photo")
         ov = v.get("overlay") or {}
         if ov.get("type") in ("counter", "height") and (b.get("tag") or "").strip():
             errs.append(f"beat {i + 1}: use either a tag or an overlay for a number, not both")
@@ -254,6 +274,8 @@ def lint(plan: dict, lib_ids: set | None = None) -> list[str]:
             num = f"{ov.get('value', 0):g}"
             if num not in spoken_b:
                 errs.append(f"beat {i + 1}: overlay number {num} is not spoken in that beat")
+    if standins > 3:
+        errs.append(f"{standins} similar-example photos (at most 3)")
     if any(n > 2 for n in uses.values()):
         errs.append("a photo is used for more than two beats")
     distinct = len([k for k in uses if k]) + len({b["visual"].get("diagram") for b in plan["beats"] if b["visual"].get("type") == "PHYSICS_DIAGRAM"})
@@ -280,8 +302,9 @@ def visuals_from(plan: dict, lib: list[dict], out: Path) -> list[dict]:
         p = by_id[v["photo_id"]]
         name = f"b{i + 1}.jpg"
         (out / name).write_bytes(p["data"])
+        standin = not p.get("exact", True)
         vis.append({"kind": "photo", "src": f"trend/{name}", "subject": p["caption"], "url": p["url"], "credit": p["credit"],
-                    "label": p.get("label", ""),
+                    "label": standin_label(p) if standin else p.get("label", ""), "standin": standin,
                     "motion": v.get("motion", "push"), "overlay": overlay})
     return vis
 
