@@ -57,6 +57,13 @@ page, the Shorts shelf and subscriptions show the cover. Our channel can upload 
     the official statement says them (keep "no immediate threat"-type qualifiers); no hype the sources don't support.
 17. **Shorts only.** No long films (owner decision 2026-12-06).
 
+## Pictures: exact first, honest stand-ins allowed (owner 2026-12-16/17)
+- Every beat shows a real photo of the exact thing it talks about, or an exact animated diagram of the mechanism.
+- When no free photo of the exact thing exists, a real photo of the same kind of thing may stand in (owner chose
+  "Allow honest stand-ins"): it is labelled on screen for the whole beat as "SIMILAR … · NOT THE ORIGINAL", noted in
+  the description, never carries a year tag, and the sentence never presents it as the original. At most 3 per Short.
+- Year tags appear only over photos whose own record shows that year.
+
 ## Skills and tools (owner 2026-12-17)
 - **antialgorithm** (github.com/mankidev/antialgorithm, MIT; installed as a Claude skill): steers creative choices
   away from the first, most average pick. Its method is built into the trend writer (`trend/write.py`, CREATIVE
