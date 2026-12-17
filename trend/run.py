@@ -129,7 +129,14 @@ def cmd_plan(a) -> None:
     state["scan_counts"] = {k: len(res.get(k, [])) for k in ("youtube", "social", "google_trends")}
     print("pick")
     ranked = pick.choose(res, covered_topics(), now)
-    state["ranked"] = [{k: r.get(k) for k in ("ref", "views", "topic", "owner_type")} for r in ranked]
+    # best-photographed first (free photos of the actual subjects are required); videos stay ahead on a tie
+    for it_ in ranked[:8]:
+        it_["photo_score"] = pick.photo_score(it_)
+    ranked = sorted(ranked[:8], key=lambda x: (-(x.get("photo_score", 0) >= 4), -x.get("photo_score", 0),
+                                               0 if x.get("ref", "").startswith(("youtube", "social")) else 1)) + ranked[8:]
+    ranked = [x for x in ranked if x.get("photo_score", 4) >= 3]
+    print("  candidates by photos: " + ", ".join(f"{x.get('ref')}={x.get('photo_score')}" for x in ranked[:6]))
+    state["ranked"] = [{k: r.get(k) for k in ("ref", "views", "topic", "owner_type", "photo_score")} for r in ranked]
     state["log"].append(f"{len(ranked)} safe candidate(s) after the safety rules and today's skips")
     for item in ranked[: int(cfg.get("max_attempts", 3))]:
         try:

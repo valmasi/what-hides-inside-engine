@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import re
 import urllib.parse
 
 from . import llm
@@ -50,34 +51,74 @@ consumer products, records, military technology and history explained factually 
 with a real mechanism behind them."""
 
 
+def _traffic(t: str) -> int:
+    """'2000+' / '50K+' / '1M+' -> number (Google Trends approximate searches)."""
+    m = re.match(r"([\d.,]+)\s*([KM]?)", (t or "").replace(",", ""), re.I)
+    if not m:
+        return 0
+    n = float(m.group(1))
+    return int(n * {"K": 1e3, "M": 1e6}.get(m.group(2).upper(), 1))
+
+
 def choose(scan: dict, covered: list[str], now: dt.datetime) -> list[dict]:
+    """Owner 2026-12-17 ("Yes, widen it"): today's most-viewed videos stay the first choice, and today's top Google
+    searches (with the news stories behind them) are candidates too. The run then orders the safe ones by how many
+    free, verifiable photos exist for their real subjects."""
     pool = []
     for i, v in enumerate(scan.get("youtube", [])[:20]):
-        pool.append({"ref": f"youtube:{i}", **{k: v.get(k) for k in ("title", "creator", "views", "age_hours", "licence", "description")}})
+        pool.append({"ref": f"youtube:{i}", "kind": "most-viewed video",
+                     **{k: v.get(k) for k in ("title", "creator", "views", "age_hours", "licence", "description")}})
     for i, v in enumerate(scan.get("social", [])):
-        pool.append({"ref": f"social:{i}", **{k: v.get(k) for k in ("platform", "title", "creator", "views", "views_source", "story")}})
-    trends = [{"q": t["query"], "traffic": t["traffic"], "geo": t["geo"]} for t in scan.get("google_trends", [])[:25]]
-    system = ("You are the editor of an animated explainer Shorts channel. You pick which of today's most-viewed videos "
-              "to cover. You follow the safety rules exactly and you prefer the highest views among safe items.\n" + RULES)
-    prompt = (f"Today is {now:%d %B %Y}. Candidates (most-viewed videos of the last 24 hours):\n{json.dumps(pool, ensure_ascii=False)}\n\n"
-              f"What people are searching for now (Google Trends): {json.dumps(trends, ensure_ascii=False)}\n\n"
-              f"Topics this channel covered in the last 14 days (do not repeat): {json.dumps(covered, ensure_ascii=False)}\n\n"
-              "Rank the candidates by views, highest first, and judge each one. For every item give: the underlying "
-              "story (topic), why it is trending, an explainer angle for a 35-45 second dark 'dossier' style animated Short "
-              "(a timeline of how this came to be, or the hidden mechanism behind it; about the real-world thing, not the video "
-              "itself), who owns the video (owner_type), "
-              "safe true/false with skip_reason (prefer stories about famous, widely photographed real things: free photos "
-              "of the actual subject are required, so a story about an obscure prototype or private event is a poor pick), "
-              "and public_domain_query: a short search query for NASA's video "
-              "library or Wikimedia Commons ONLY if the video itself is, or is clearly a re-post of, official NASA or "
-              "other public-domain footage of the event (else an empty string), and subjects: 5-8 concrete, widely "
-              "photographed real things at the heart of the explainer (objects, machines, animals, places, buildings), each "
-              "with a 1-3 word search query (e.g. subject 'Jurassic World VelociCoaster', query 'VelociCoaster'). "
-              "Return at most 8 items.")
-    r = llm.ask(system, prompt, PICK_SCHEMA, effort="low", max_tokens=12000, label="pick")
+        pool.append({"ref": f"social:{i}", "kind": "viral social video",
+                     **{k: v.get(k) for k in ("platform", "title", "creator", "views", "views_source", "story")}})
+    seen = set()
+    for i, t in enumerate(scan.get("google_trends", [])[:30]):
+        q = (t.get("query") or "").strip().lower()
+        if not q or q in seen:
+            continue
+        seen.add(q)
+        pool.append({"ref": f"trend:{i}", "kind": "top Google search today", "title": t["query"], "geo": t.get("geo"),
+                     "views": _traffic(t.get("traffic", "")), "views_source": f"Google Trends approx. searches {t.get('traffic')}",
+                     "news": [n.get("title") for n in (t.get("news") or []) if n.get("title")][:2]})
+    system = ("You are the editor of an animated explainer Shorts channel. You pick today's trending stories to cover. "
+              "You follow the safety rules exactly.\n" + RULES)
+    prompt = (f"Today is {now:%d %B %Y}. Candidates: today's most-viewed videos, viral social videos, and today's top Google "
+              f"searches with the news behind them:\n{json.dumps(pool, ensure_ascii=False)}\n\n"
+              f"Topics this channel covered or already tried today (do not repeat): {json.dumps(covered, ensure_ascii=False)}\n\n"
+              "Judge each candidate and return the best 10. Most-viewed videos come first when they make a strong, safe, "
+              "factual explainer; top searches and news stories are equally welcome when they do. For every item give: "
+              "views (copy the candidate's number), the underlying story (topic), why it is trending, an explainer angle for "
+              "a 35-45 second dark 'dossier' style animated Short (a timeline of how this came to be, or the hidden mechanism "
+              "behind it; about the real-world thing, not the video itself), who owns the video (owner_type; 'news_outlet' "
+              "for a search/news story), safe true/false with skip_reason (free photos of the actual subject are required, so "
+              "prefer stories about famous, widely photographed real things: machines, places, buildings, animals, space, "
+              "vehicles, everyday objects; an obscure prototype, a private event or a person-centred story is a poor pick), "
+              "public_domain_query: a short query for NASA's video library or Wikimedia Commons ONLY if the video itself is, "
+              "or clearly re-posts, official NASA or other public-domain footage (else an empty string), and subjects: 5-8 "
+              "concrete, widely photographed real things at the heart of the explainer, each with a 1-3 word search query "
+              "(e.g. subject 'Jurassic World VelociCoaster', query 'VelociCoaster').")
+    r = llm.ask(system, prompt, PICK_SCHEMA, effort="low", max_tokens=14000, label="pick")
     ranked = [x for x in r.get("ranked", []) if x.get("safe")]
-    ranked.sort(key=lambda x: -int(x.get("views") or 0))
+    ranked.sort(key=lambda x: (0 if x.get("ref", "").startswith(("youtube", "social")) else 1, -int(x.get("views") or 0)))
     return ranked
+
+
+def photo_score(item: dict) -> int:
+    """How many of the story's real subjects have at least 2 free, licensed photos (search only, no downloads)."""
+    from .assets import commons, openverse
+    score = 0
+    for sub in (item.get("subjects") or [])[:6]:
+        q = " ".join((sub.get("query") or sub.get("subject") or "").split()[:4])
+        n = 0
+        for fn in (commons, openverse):
+            try:
+                n += len(fn(q, 3))
+            except Exception:  # noqa: BLE001
+                pass
+            if n >= 2:
+                break
+        score += n >= 2
+    return score
 
 
 def _nasa(q: str, now: dt.datetime) -> list[dict]:
