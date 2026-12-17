@@ -87,8 +87,12 @@ def check(photo: bytes, clip: Path, seconds: int) -> bool:
     frames = []
     for t in (0.3, seconds / 2, max(0.5, seconds - 0.3)):
         out = clip.with_suffix(f".{t:.1f}.jpg")
-        subprocess.run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-ss", f"{t:.2f}", "-i", str(clip),
-                        "-frames:v", "1", "-vf", "scale=640:-2", "-q:v", "4", str(out)], check=False)
+        try:
+            subprocess.run(["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-ss", f"{t:.2f}", "-i", str(clip),
+                            "-frames:v", "1", "-vf", "scale=640:-2", "-q:v", "4", str(out)], check=False, timeout=60)
+        except (OSError, subprocess.SubprocessError) as e:  # no ffmpeg / bad clip: the clip is simply not used
+            print(f"  motion check could not read the clip ({type(e).__name__})")
+            return False
         if out.exists():
             frames.append(out.read_bytes())
     if len(frames) < 3:
@@ -148,7 +152,12 @@ def animate(plan: dict, lib: list[dict], visuals: list[dict], out: Path, month_s
             print(f"  motion clip error ({type(e).__name__})")
             billed = 0
         spent += billed * USD_PER_SECOND
-        if billed and check(p["data"], dest, billed):
+        try:
+            good = bool(billed) and check(p["data"], dest, billed)
+        except Exception as e:  # noqa: BLE001 - a clip problem must never stop the Short
+            print(f"  motion check failed ({type(e).__name__})")
+            good = False
+        if good:
             visuals[i]["clip"] = f"trend/{dest.name}"
             visuals[i]["clip_seconds"] = billed
             visuals[i]["credit"] = visuals[i]["credit"] + " (animated with AI: Runway)"
