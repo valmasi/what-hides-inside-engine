@@ -130,12 +130,29 @@ def cmd_plan(a) -> None:
                 return save(state)
             print(f"write: {item['topic'][:80]}")
             plan = write.write(item, now)
+            if write.lint(plan):
+                plan = write.revise(plan, "Structural problems: " + "; ".join(write.lint(plan)))
+            if write.lint(plan):
+                state["skipped"].append({"topic": item["topic"], "why": "script structure: " + "; ".join(write.lint(plan))[:200]})
+                continue
+
+            def pictures(pl: dict):
+                """Real, verified pictures first (cheap): no picture of the hook subject = skip the topic early."""
+                try:
+                    return pl, assets.fetch(pl)
+                except assets.NoAccuratePicture as e:
+                    if 0 in e.missing or len(pl["beats"]) - len(e.missing) < 6:
+                        return pl, None
+                    pl2 = write.drop_beats(pl, e.missing)
+                    state["log"].append(f"dropped {len(e.missing)} beat(s) with no verified picture of their subject")
+                    return (pl2, [v for v in e.visuals if v]) if not write.lint(pl2) else (pl2, None)
+
+            plan, visuals = pictures(plan)
+            if visuals is None:
+                state["skipped"].append({"topic": item["topic"], "why": "no verified real pictures of the subject (hook or too many beats)"})
+                continue
             chk = None
             for attempt in range(2):
-                errs = write.lint(plan)
-                if errs:
-                    plan = write.revise(plan, "Structural problems: " + "; ".join(errs))
-                    continue
                 chk = write.factcheck(plan)
                 if chk.get("ok") and all(c["verdict"] != "unsupported" for c in chk["claims"]):
                     break
@@ -143,29 +160,21 @@ def cmd_plan(a) -> None:
                 rej.mkdir(parents=True, exist_ok=True)
                 (rej / f"{ep_id}-{len(list(rej.glob(ep_id + '-*')))}.json").write_text(
                     json.dumps({"plan": plan, "factcheck": chk}, indent=1, ensure_ascii=False))
-                state["log"].append("fact-check rejected a draft: " + write.feedback_from(chk)[:300])
-                if attempt == 0:
-                    plan = write.revise(plan, write.feedback_from(chk))
+                problems = write.feedback_from(chk)
+                state["log"].append("fact-check rejected a draft: " + problems[:300])
                 chk = None
-            if not chk or write.lint(plan):
+                if attempt == 0:
+                    fixed = write.revise(plan, problems)
+                    if write.lint(fixed):
+                        break
+                    plan, visuals = pictures(fixed)
+                    if visuals is None:
+                        break
+            if not chk:
                 state["skipped"].append({"topic": item["topic"], "why": "did not pass the fact-check"})
                 continue
             (B / "plan.json").write_text(json.dumps(plan, indent=1, ensure_ascii=False))
             (B / "factcheck.json").write_text(json.dumps(chk, indent=1, ensure_ascii=False))
-            try:
-                visuals = assets.fetch(plan)
-            except assets.NoAccuratePicture as e:
-                if 0 in e.missing or len(plan["beats"]) - len(e.missing) < 6:
-                    state["skipped"].append({"topic": item["topic"], "why": f"no verified real picture for {len(e.missing)} beats"
-                                             + (" incl. the hook" if 0 in e.missing else "")})
-                    continue
-                plan = write.drop_beats(plan, e.missing)
-                visuals = [v for v in e.visuals if v]
-                state["log"].append(f"dropped {len(e.missing)} beat(s) with no verified picture of their subject")
-                if write.lint(plan):
-                    state["skipped"].append({"topic": item["topic"], "why": "too short after dropping unpictured beats"})
-                    continue
-                (B / "plan.json").write_text(json.dumps(plan, indent=1, ensure_ascii=False))
             write.build_episode(plan, chk, item, ep_id, ROOT / folder, visuals, now)
             state.update(route="animate", item=item, folder=str(folder).replace("\\", "/"), title=plan["title"],
                          cover=plan["cover"], hero=next((v for v in visuals if v["kind"] == "photo"), visuals[0]))  # verified real picture
@@ -394,7 +403,8 @@ def cmd_report(_a) -> None:
         fh.write(head + "\n".join(md) + "\n")
     spend_f = REC / "spend.json"
     spend = json.loads(spend_f.read_text()) if spend_f.exists() else {}
-    spend[day] = round(spend.get(day, 0) + sp["usd"], 3)
+    key = day + ("-practice" if os.environ.get("DRY_RUN") == "true" or os.environ.get("TEST_PLAN") else "")
+    spend[key] = round(spend.get(key, 0) + sp["usd"], 3)
     spend_f.write_text(json.dumps(spend, indent=1))
     if state.get("url"):
         cov_f = REC / "covered.json"

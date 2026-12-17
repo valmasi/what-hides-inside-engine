@@ -112,7 +112,9 @@ def fetch(plan: dict) -> list[dict]:
             cands[i] = seen[key]
             continue
         found: list[dict] = []
-        for q in (v.get("queries") or [v["subject"]])[:3]:
+        short = " ".join(re.sub(r"[(),]", " ", v["subject"]).split()[:4])
+        qs = [" ".join(q.split()[:7]) for q in (v.get("queries") or [])[:3]] + [short]
+        for q in list(dict.fromkeys(qs)):
             for fn in (commons, openverse):
                 try:
                     found += fn(q)

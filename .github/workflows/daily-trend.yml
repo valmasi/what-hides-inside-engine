@@ -33,6 +33,7 @@ jobs:
       RENDER_CONCURRENCY: "4"
       TEST_PLAN: ${{ inputs.test_plan }}
       RESUME: ${{ inputs.resume_episode }}
+      DRY_RUN: ${{ inputs.dry_run }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/private-data
