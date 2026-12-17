@@ -35,11 +35,15 @@ def now_utc() -> dt.datetime:
 SLOT_HOURS = (11, 17)  # UTC: post 1 is due from 11:00, post 2 from 17:00 (hourly runs pick up whatever is due)
 
 
+def practice() -> bool:
+    return os.environ.get("DRY_RUN") == "true" or bool(os.environ.get("TEST_PLAN"))
+
+
 def slot_id(now: dt.datetime) -> str:
-    """Next unused attempt id for today: T-YYYYMMDD-a, -b, -c ..."""
-    day = f"T-{now:%Y%m%d}-"
+    """Next unused attempt id for today: T-YYYYMMDD-a, -b ... (practice runs: T-pYYYYMMDD-a ...)."""
+    day = f"T-{'p' if practice() else ''}{now:%Y%m%d}-"
     used = {p.name for p in (ROOT / "episodes").glob(day + "*")} if (ROOT / "episodes").exists() else set()
-    return next(day + c for c in "abcdefgh" if day + c not in used)
+    return next((day + c for c in "abcdefghijklmnopqrstuvwxyz" if day + c not in used), day + "z")
 
 
 def posted_today(now: dt.datetime) -> int:
@@ -113,7 +117,7 @@ def cmd_plan(a) -> None:
     if done >= due and not a.force:
         state["log"].append(f"nothing due ({done} of {due} posts made today)")
         return save(state)
-    if ep_id.endswith(("-g", "-h")) and not a.force:
+    if not practice() and ord(ep_id[-1]) - ord("a") >= 8 and not a.force:
         state["log"].append("too many attempts today")
         return save(state)
     print("scan")

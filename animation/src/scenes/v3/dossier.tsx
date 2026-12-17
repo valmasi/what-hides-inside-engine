@@ -111,7 +111,7 @@ const Photo: React.FC<{ src: string; seed: number; dur: number; flash: number; f
       <Img src={staticFile(src)} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover",
         filter: "grayscale(1) sepia(0.28) blur(28px) brightness(0.32)", transform: "scale(1.15)" }} />
       <Img src={staticFile(src)} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain",
-        filter: trace ? `url(#dossier-trace) brightness(${1 + flash * 0.5})` : `grayscale(1) sepia(0.28) contrast(1.28) brightness(${0.78 + flash * 0.5})`,
+        filter: trace ? `url(#dossier-trace) brightness(${1 + flash * 0.5})` : `grayscale(1) sepia(0.22) contrast(1.1) brightness(${0.98 + flash * 0.4})`,
         transform: `scale(${z}) translate(${panX}%, ${panY}%) translateX(${interpolate(f, [0, dur], [0, dx], clamp)}px)` }} />
     </div>
   );
