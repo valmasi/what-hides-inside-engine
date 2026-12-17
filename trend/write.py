@@ -91,7 +91,10 @@ VISUAL PLANNING RULES (STRICT, owner 2026-12-17):
 3. TEXT AND DATA SEPARATION: numbers, labels and units are drawn by code, never in pictures. overlay: 'counter'
    (counts up to a spoken number, e.g. value 70, unit 'mph', prefix 'up to'), 'height' (a height scale, e.g. 50 'ft'),
    or 'none'. Every number in params or overlay must be spoken in that beat.
-4. VISUAL PROOF CHECK: with the sound off, a viewer must still see WHAT real object is being discussed and HOW the fact
+4. EVERY BEAT MUST BE SHOWABLE: as a free photo of a real thing or as one of the listed diagrams. Do not write beats
+   about software, algorithms, statistics, studies or ideas that cannot be photographed or drawn with those diagrams;
+   say such points over a photo of the real thing they are about, or leave them out.
+5. VISUAL PROOF CHECK: with the sound off, a viewer must still see WHAT real object is being discussed and HOW the fact
    works. The hook beat is always a REAL_PHOTO of the story's main real subject.
 - PICTURES MUST SHOW THE ACTUAL THING (owner rule): every REAL_PHOTO beat's picture is a real photo or archival image of the
   exact thing that beat talks about. visual.subject names it precisely (e.g. 'Jurassic World VelociCoaster at

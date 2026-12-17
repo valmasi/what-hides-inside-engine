@@ -146,7 +146,8 @@ def fetch(plan: dict) -> list[dict]:
             "modern photo for a historic event). If the subject is a KIND of thing (a Rubik's Cube, epoxy resin, a "
             "foam pit), any real photo of that kind of thing is correct. The picture must also fit what the narration "
             "says about it (clear vs opaque, the era, the scale, the material); an industrial product is not a craft "
-            "material, a modern photo is not a historic one. Also reject: a recognisable face of a non-public "
+            "material, a modern photo is not a historic one. Reject photos that prominently show numbers, scores, timers or text the "
+            "narration does not say. Also reject: a recognisable face of a non-public "
             "person as the main subject, children, gore, a logo or watermark as the main subject, maps or charts that "
             "state facts. exact_subject must be true only when you are confident.")})
         try:
@@ -176,7 +177,7 @@ def fetch(plan: dict) -> list[dict]:
             continue
         name = f"b{i + 1}.jpg"
         (OUT / name).write_bytes(c["data"])
-        visuals.append({"kind": "trace" if b["visual"].get("kind") == "trace" else "photo", "src": f"trend/{name}",
+        visuals.append({"kind": "photo", "src": f"trend/{name}",  # real photos only (edge-traced views lost detail)
                         "subject": b["visual"]["subject"], "url": c["url"], "motion": bv.get("motion", "push"), "overlay": overlay,
                         "credit": f"{c['title']}: {c['artist']}, {c['licence']}, via {c['via']} ({c['page']})"})
     # variety: one photo may illustrate at most two beats; a Short needs >= 3 different real pictures or diagrams

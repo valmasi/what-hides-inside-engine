@@ -79,7 +79,10 @@ def covered_topics() -> list[str]:
     if not f.exists():
         return []
     cut = (now_utc() - dt.timedelta(days=14)).strftime("%Y-%m-%d")
-    return [x["topic"] for x in json.loads(f.read_text()) if x.get("date", "") >= cut]
+    today = now_utc().strftime("%Y-%m-%d")
+    # posted topics are not repeated for 14 days; topics that failed today are not retried today
+    return [x["topic"] for x in json.loads(f.read_text())
+            if x.get("date", "") >= cut and (x.get("route") != "failed" or x.get("date") == today)]
 
 
 def day_spend(date: str) -> float:
@@ -419,9 +422,16 @@ def cmd_report(_a) -> None:
     key = day + ("-practice" if os.environ.get("DRY_RUN") == "true" or os.environ.get("TEST_PLAN") else "")
     spend[key] = round(spend.get(key, 0) + sp["usd"], 3)
     spend_f.write_text(json.dumps(spend, indent=1))
+    cov_f = REC / "covered.json"
+    cov = json.loads(cov_f.read_text()) if cov_f.exists() else []
+    failed = [x["topic"] for x in state.get("skipped", []) if x.get("topic")]
+    if it.get("topic") and not state.get("url") and not state.get("dry_run") and state.get("route") in ("animate", "reshare"):
+        failed.append(it["topic"])
+    for t in failed:
+        cov.append({"date": day, "ep_id": state.get("ep_id"), "topic": t, "route": "failed"})
+    if failed:
+        cov_f.write_text(json.dumps(cov, indent=1, ensure_ascii=False))
     if state.get("url"):
-        cov_f = REC / "covered.json"
-        cov = json.loads(cov_f.read_text()) if cov_f.exists() else []
         cov.append({"date": day, "ep_id": state["ep_id"], "topic": it.get("topic"), "route": state["route"],
                     "video_id": state.get("video_id"), "title": state.get("title")})
         cov_f.write_text(json.dumps(cov, indent=1, ensure_ascii=False))
