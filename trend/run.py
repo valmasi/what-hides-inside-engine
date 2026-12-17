@@ -427,8 +427,9 @@ def cmd_report(_a) -> None:
     spend_f.write_text(json.dumps(spend, indent=1))
     cov_f = REC / "covered.json"
     cov = json.loads(cov_f.read_text()) if cov_f.exists() else []
-    failed = [x["topic"] for x in state.get("skipped", []) if x.get("topic")]
-    if it.get("topic") and not state.get("url") and not state.get("dry_run") and state.get("route") in ("animate", "reshare"):
+    practice = os.environ.get("DRY_RUN") == "true" or bool(os.environ.get("TEST_PLAN"))
+    failed = [] if practice else [x["topic"] for x in state.get("skipped", []) if x.get("topic")]
+    if it.get("topic") and not practice and not state.get("url") and not state.get("dry_run") and state.get("route") in ("animate", "reshare"):
         failed.append(it["topic"])
     for t in failed:
         cov.append({"date": day, "ep_id": state.get("ep_id"), "topic": t, "route": "failed"})

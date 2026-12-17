@@ -52,7 +52,7 @@ with a real mechanism behind them."""
 
 def choose(scan: dict, covered: list[str], now: dt.datetime) -> list[dict]:
     pool = []
-    for i, v in enumerate(scan.get("youtube", [])[:15]):
+    for i, v in enumerate(scan.get("youtube", [])[:20]):
         pool.append({"ref": f"youtube:{i}", **{k: v.get(k) for k in ("title", "creator", "views", "age_hours", "licence", "description")}})
     for i, v in enumerate(scan.get("social", [])):
         pool.append({"ref": f"social:{i}", **{k: v.get(k) for k in ("platform", "title", "creator", "views", "views_source", "story")}})
