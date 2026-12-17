@@ -96,8 +96,12 @@ VISUAL PLANNING RULES (STRICT, owner 2026-12-17):
 - PICTURES MUST SHOW THE ACTUAL THING (owner rule): every REAL_PHOTO beat's picture is a real photo or archival image of the
   exact thing that beat talks about. visual.subject names it precisely (e.g. 'Jurassic World VelociCoaster at
   Universal Islands of Adventure', 'Mauch Chunk Switchback Railway, Pennsylvania, 1800s', 'de Havilland Comet 1
-  airliner'), never a category ('a roller coaster', 'an aircraft'). visual.queries: 2-3 search queries for Wikimedia
-  Commons / Flickr that would find that exact subject (official names, places, model numbers, years).
+  airliner'), never a vague category ('a roller coaster', 'an aircraft') when the beat is about a specific thing. When
+  the beat is about a kind of thing in general (a Rubik's Cube, epoxy resin, a foam pit), the subject is that kind of
+  thing and any real photo of it is correct. visual.queries: 2-3 SHORT search queries of 1-4 words each, the most
+  common name first (e.g. 'VelociCoaster', 'Mauch Chunk', 'Rubik's Cube'); long descriptive queries find nothing.
+- Choose subjects that are likely to have free photos (famous objects, places, machines, everyday things). Avoid
+  beats whose only possible picture is of a little-known prototype, a private event or a document nobody published.
   kind 'photo' shows it as a photo; kind 'trace' shows the same real photo as a technical line drawing (use 'trace'
   for beats about a mechanism or a principle, with the story's main real subject as the subject).
 - Abstract beats are about the main subject too: e.g. 'G-forces' -> subject = the coaster itself. Never a generic

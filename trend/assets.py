@@ -112,8 +112,7 @@ def fetch(plan: dict) -> list[dict]:
             cands[i] = seen[key]
             continue
         found: list[dict] = []
-        short = " ".join(re.sub(r"[(),]", " ", v["subject"]).split()[:4])
-        qs = [" ".join(q.split()[:7]) for q in (v.get("queries") or [])[:3]] + [short]
+        qs = [" ".join(q.split()[:4]) for q in (v.get("queries") or [])[:3]]  # short searches find far more
         for q in list(dict.fromkeys(qs)):
             for fn in (commons, openverse):
                 try:
@@ -135,15 +134,17 @@ def fetch(plan: dict) -> list[dict]:
         content: list = [{"type": "text", "text": "You check that each beat's picture shows EXACTLY the named subject."}]
         for i, cs in asked.items():
             for k, c in enumerate(cs):
-                content.append({"type": "text", "text": f"beat {i} candidate {k}. Subject wanted: {beats[i]['visual']['subject']}. "
+                content.append({"type": "text", "text": f"beat_id {i}, candidate {k}. Subject wanted: {beats[i]['visual']['subject']}. "
                                 f"Narration: {beats[i]['narration']}. File title: {c['title']}. Description: {c['desc']}"})
                 content.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
                                                             "data": base64.standard_b64encode(c["data"]).decode()}})
         content.append({"type": "text", "text": (
-            "For each beat pick the candidate that clearly shows the exact subject named (that specific object, place, "
-            "vehicle, ride, building or historic event, confirmed by the image and its title/description), else -1. "
-            "A similar-looking but different thing is NOT acceptable (another coaster, another aircraft model, a modern "
-            "photo for a historic event, a generic stock picture). Also reject: a recognisable face of a non-public "
+            "For each beat_id pick the candidate that clearly shows the subject, else -1. Copy beat_id exactly as given "
+            "(it is not a 1-based count). If the subject is a SPECIFIC named thing (a named ride, aircraft model, building, "
+            "place or historic event), the image must be that exact thing, confirmed by the image and its title or "
+            "description: a similar-looking different one is NOT acceptable (another coaster, another aircraft model, a "
+            "modern photo for a historic event). If the subject is a KIND of thing (a Rubik's Cube, epoxy resin, a "
+            "foam pit), any real photo of that kind of thing is correct. Also reject: a recognisable face of a non-public "
             "person as the main subject, children, gore, a logo or watermark as the main subject, maps or charts that "
             "state facts. exact_subject must be true only when you are confident.")})
         try:
