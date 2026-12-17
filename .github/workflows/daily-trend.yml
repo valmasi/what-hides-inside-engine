@@ -75,8 +75,17 @@ jobs:
           ffmpeg -y -hide_banner -loglevel error -i build/trend/cover.png -q:v 3 build/trend/cover.jpg
           cp build/trend/cover.jpg "build/${{ steps.plan.outputs.ep_id }}/thumb_dossier.jpg"
       - name: Publish (public, on its own; QA must pass)
+        id: publish
         if: steps.plan.outputs.route == 'animate' || steps.plan.outputs.route == 'reshare'
         run: python -m trend.run publish ${{ (inputs.dry_run || inputs.test_plan) && '--dry-run' || '' }} ${{ inputs.replace_video && format('--replace {0}', inputs.replace_video) || '' }}
+      - name: Repair (cut scenes the visual review failed, re-render, publish)
+        if: steps.publish.outputs.repair == 'true'
+        run: |
+          python -m trend.run dropscenes
+          rm -rf "build/${{ steps.plan.outputs.ep_id }}/frames"
+          set -o pipefail
+          bash scripts/render_episode.sh "${{ steps.plan.outputs.episode }}" > build/render2.log 2>&1 || { tail -5 build/render2.log | grep -iE "error|fail" || true; exit 1; }
+          python -m trend.run publish ${{ (inputs.dry_run || inputs.test_plan) && '--dry-run' || '' }} ${{ inputs.replace_video && format('--replace {0}', inputs.replace_video) || '' }}
       - name: Private review copy (test and dry runs only)
         if: always() && (inputs.dry_run || inputs.test_plan) && steps.plan.outputs.route == 'animate'
         run: |

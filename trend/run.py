@@ -150,8 +150,9 @@ def cmd_plan(a) -> None:
                         bad = [f"beat {i + 1}: '{pl['beats'][i]['visual']['subject']}'" for i in e.missing]
                         fix = write.revise(pl, "No free, verifiable real photo exists for these beats' subjects: " + "; ".join(bad)
                                            + ". Subjects that DO have verified photos: " + ("; ".join(ok) or "none")
-                                           + ". For each listed beat: point its picture at a pictured subject that the narration is "
-                                           "really about, or make it a PHYSICS_DIAGRAM if one fits exactly, or drop the beat. Keep "
+                                           + ". For each listed beat: if its sentence is really about a pictured subject, point the "
+                                           "picture there; or make it a PHYSICS_DIAGRAM if one fits exactly; otherwise DROP the beat. "
+                                           "Never put a picture of one thing under a sentence about another thing. Keep "
                                            "6-9 beats, the hook first, no new facts. Use short 1-4 word queries. Each subject may illustrate at most "
                                            "two beats; use at least 3 different pictured subjects or diagrams.")
                         if not write.lint(fix):
@@ -260,6 +261,23 @@ def cmd_resume(a) -> None:
           "skipped": [], "log": [f"resumed {ep_id} (re-render with real pictures of each subject)"], "scan_counts": {"resumed": 1}})
 
 
+def cmd_dropscenes(_a) -> None:
+    """Remove the scenes the visual review failed (1-based), keep their order, renumber. One repair per Short."""
+    state = load()
+    bad = set(state.get("drop_scenes") or [])
+    epf = ROOT / state["folder"] / "short-1" / "episode.yml"
+    ep = yaml.safe_load(epf.read_text(encoding="utf-8"))
+    ep["scenes"] = [sc for k, sc in enumerate(ep["scenes"]) if k + 1 not in bad]
+    n = len(ep["scenes"])
+    for k, sc in enumerate(ep["scenes"]):
+        sc["props"].update(index=k, total=n)
+        sc["pad_after"] = 0.9 if k == n - 1 else min(sc.get("pad_after", 0.22), 0.22)
+    epf.write_text(yaml.safe_dump(ep, sort_keys=False, allow_unicode=True, width=120), encoding="utf-8")
+    state.update(repaired=True, drop_scenes=[])
+    save(state)
+    print(f"cut {len(bad)} scene(s); {n} remain")
+
+
 def _description(state: dict) -> tuple[str, list[str]]:
     folder = ROOT / state["folder"]
     meta = yaml.safe_load((folder / "metadata.yml").read_text(encoding="utf-8"))
@@ -350,6 +368,15 @@ def cmd_publish(a) -> None:
         state["visual_review"] = review
         if not review.get("ok"):
             state["log"].append("visual accuracy review failed: " + "; ".join(review.get("problems", []))[:400])
+            bad = sorted({int(x["scene"]) for x in review.get("scenes", []) if not x.get("shows_the_subject") or x.get("misleading")})
+            n = len(yaml.safe_load((ROOT / state["folder"] / "short-1" / "episode.yml").read_text(encoding="utf-8"))["scenes"])
+            if bad and not state.get("repaired") and 1 not in bad and len(bad) <= 3 and n - len(bad) >= 6:
+                state["drop_scenes"] = bad  # salvage: cut the failing scenes, re-render, review once more
+                state["log"].append(f"cutting scene(s) {bad} and re-rendering")
+                out = os.environ.get("GITHUB_OUTPUT")
+                if out:
+                    with open(out, "a") as fh:
+                        fh.write("repair=true\n")
             return save(state)
         video, caps, thumb = bdir / f"{state['ep_id']}.mp4", bdir / "captions.srt", B / "cover.jpg"
         desc, tags = _description(state)
@@ -447,6 +474,7 @@ def main() -> None:
     p = sub.add_parser("publish"); p.add_argument("--dry-run", action="store_true"); p.add_argument("--replace", default="")
     p.set_defaults(fn=cmd_publish)
     p = sub.add_parser("report"); p.set_defaults(fn=cmd_report)
+    p = sub.add_parser("dropscenes"); p.set_defaults(fn=cmd_dropscenes)
     a = ap.parse_args()
     a.fn(a)
 
