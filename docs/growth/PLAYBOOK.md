@@ -68,6 +68,12 @@ page, the Shorts shelf and subscriptions show the cover. Our channel can upload 
   (render its scenes in CI to video for beats no photo or existing diagram can show). Not wired into the daily
   pipeline yet.
 
+- **claude-shorts-skills** (github.com/fahniazz/claude-shorts-skills, MIT; `cartoon-3d-short` + `captions` installed
+  as Claude skills, Minecraft skills not used): adopted its Shorts caption rules (2-3 words, no glue-word endings, no
+  split names, safe zones top 8 % / right 16 % / bottom 25 %) in the dossier captions and layout, and its story shapes
+  (evolution ladder, mocked-then-proven-right) in the writer. Candidate next step: free three.js builds of the story's
+  real hero object (its "hero prop" method) rendered in CI, instead of paid AI motion.
+
 ## Experiments queue (the daily task picks, implements and measures)
 - [x] Cold-open the hook visual at frame 0 (no pop-in delay): done in CueBeats 2026-12-04 (12-frame head start). Measure stayed-to-watch on v3 vs v2.
 - [~] Micro-beats: keyword-timed pops/punch-ins so `max_static_s` ≤ 2.5 s (What Short cues added 2026-12-04; audit must learn to see them).

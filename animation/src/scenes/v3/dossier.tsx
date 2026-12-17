@@ -176,7 +176,7 @@ const DataOverlay: React.FC<{ o: Overlay; dur: number; fo: number }> = ({ o, dur
   }
   const p = interpolate(f, [dur * 0.15, dur * 0.6], [0, 1], clamp);
   return (
-    <div style={{ position: "absolute", right: 90, top: 330, height: 800, width: 120 }}>
+    <div style={{ position: "absolute", left: 70, top: 330, height: 800, width: 120 }}>
       <div style={{ position: "absolute", right: 30, bottom: 0, width: 4, height: `${p * 100}%`,
         backgroundImage: `repeating-linear-gradient(to top, ${RED} 0 14px, transparent 14px 24px)` }} />
       <div style={{ position: "absolute", right: 10, bottom: 0, width: 44, height: 4, background: RED }} />
@@ -201,10 +201,16 @@ const Caption: React.FC<{ red: string[] }> = ({ red }) => {
     if (!cur) cur = { s: w.s, e: w.e, words: [] };
     cur.words.push(w.w);
     cur.e = w.e;
-    // never split a negation from its verb ("did / not cut" reads as the opposite)
-    const next = (sc.words[k + 1]?.w || "").toLowerCase().replace(/[^a-z']/g, "");
-    const keep = ["not", "never", "no", "n't"].includes(next) && !/[.!?;:]$/.test(w.w);
-    if (!keep && (/[.,!?;:]$/.test(w.w) || cur.words.length >= 5)) { chunks.push(cur); cur = null; }
+    // Shorts caption rules (claude-shorts-skills `captions`, adapted): 2-3 words at a time, never cross punctuation,
+    // never end on a glue word, never split a negation from its verb or a capitalised name.
+    const nextRaw = sc.words[k + 1]?.w || "";
+    const next = nextRaw.toLowerCase().replace(/[^a-z']/g, "");
+    const here = w.w.toLowerCase().replace(/[^a-z']/g, "");
+    const stop = /[.,!?;:]$/.test(w.w);
+    const glue = ["the", "a", "an", "of", "to", "in", "on", "at", "by", "for", "with", "from", "and", "or", "its", "their", "his", "her", "our", "your", "this", "that", "into", "than", "as"].includes(here);
+    const name = /^[A-Z]/.test(w.w) && /^[A-Z]/.test(nextRaw) && k > 0;
+    const keep = !stop && k + 1 < sc.words.length && (["not", "never", "no", "n't"].includes(next) || glue || name) && cur.words.length < 5;
+    if (!keep && (stop || cur.words.length >= 3)) { chunks.push(cur); cur = null; }
   });
   if (cur) chunks.push(cur);
   const reds = new Set(red.flatMap((r) => r.split(" ")).map(norm));
@@ -273,16 +279,16 @@ export const Dossier: React.FC<Props> = ({ index, total, year, tag, label, red =
           borderLeft: k % 2 ? undefined : "2px solid rgba(236,230,216,0.35)", borderRight: k % 2 ? "2px solid rgba(236,230,216,0.35)" : undefined,
           borderTop: k > 1 ? undefined : "2px solid rgba(236,230,216,0.35)", borderBottom: k > 1 ? "2px solid rgba(236,230,216,0.35)" : undefined }} />
       ))}
-      {year ? <div style={{ position: "absolute", left: 70, top: 150 }}><Paper text={year} at={2} size={58} rotate={-2} font={serif} fo={off} /></div> : null}
+      {year ? <div style={{ position: "absolute", left: 70, top: 172 }}><Paper text={year} at={2} size={58} rotate={-2} font={serif} fo={off} /></div> : null}
       <div style={{ position: "absolute", right: 70, top: 162, fontFamily: mono, fontSize: 28, letterSpacing: "0.2em", color: "rgba(236,230,216,0.55)" }}>
         FILE {String(index + 1).padStart(2, "0")}/{String(total).padStart(2, "0")}
       </div>
-      {tag ? <div style={{ position: "absolute", right: 110, top: 360 }}><Paper text={tag} at={tagAt} size={72} rotate={-7} font={serif} hole fo={off} /></div> : null}
+      {tag ? <div style={{ position: "absolute", right: 190, top: 360 }}><Paper text={tag} at={tagAt} size={72} rotate={-7} font={serif} hole fo={off} /></div> : null}
       {sc.illustrative ? <div style={{ position: "absolute", right: 70, top: 215, fontFamily: mono, fontSize: 24, letterSpacing: "0.16em",
         color: "rgba(236,230,216,0.6)" }}>ILLUSTRATIVE</div> : null}
       {visual.overlay ? <DataOverlay o={visual.overlay} dur={dur} fo={off} /> : null}
       <Caption red={red} />
-      {src ? <div style={{ position: "absolute", left: 80, right: 80, top: 1520, textAlign: "center", fontFamily: mono, fontSize: 24,
+      {src ? <div style={{ position: "absolute", left: 80, right: 180, top: 262, textAlign: "left", fontFamily: mono, fontSize: 22,
         letterSpacing: "0.12em", color: "rgba(236,230,216,0.45)", textTransform: "uppercase" }}>Source: {src}</div> : null}
       <AbsoluteFill style={{ background: "#fff", opacity: flash * 0.35, mixBlendMode: "overlay" }} />
     </AbsoluteFill>

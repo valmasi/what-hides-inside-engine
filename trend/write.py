@@ -64,6 +64,11 @@ STYLE = """FORMAT: a 30-45 second vertical Short in a dark documentary 'dossier'
 - Beat 1 is the hook and must work at frame 0: its FIRST sentence is a surprising question or exclamation about the
   topic, at most 10 words, ending in '?' or '!'. No 'In this video', no greetings, no channel name.
 - Then a timeline: how this came to be or how it works, using concrete years, numbers and named objects.
+  When the true story fits one, use a proven story shape (from claude-shorts-skills, adapted):
+  * EVOLUTION LADDER ("how it was invented"): each step is a real earlier version whose problem the next step fixed,
+    ending on today's version; every rung is a sourced fact and a photo of that real thing.
+  * MOCKED, THEN PROVEN RIGHT: an idea or person was doubted (sourced), then a real event proved it right.
+  * Otherwise the plain timeline or hidden-mechanism shape. Never bend facts to fit a shape.
 - The last beat pays off the hook and echoes its words so the video loops.
 - Plain, vivid British English. Numbers keep their units and qualifiers ('about', 'around', 'up to').
 - Write narration exactly as it is spoken: units in words ('70 miles per hour', '100 degrees Celsius', '5 per cent'),
