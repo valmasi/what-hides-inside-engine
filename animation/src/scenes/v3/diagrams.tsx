@@ -3,7 +3,7 @@
 // pipeline checks against the spoken narration. Drawn inside the picture zone (960 x 860 at left 60, top 300).
 import React, { useMemo } from "react";
 import { interpolate, useCurrentFrame } from "remotion";
-import { getLength, getPointAtLength, getTangentAtLength } from "@remotion/paths";
+import { getLength, getPointAtLength as rawPoint, getTangentAtLength as rawTangent } from "@remotion/paths";
 import { loadFont as loadMono } from "@remotion/google-fonts/IBMPlexMono";
 
 const mono = loadMono("normal", { weights: ["400", "600"], subsets: ["latin"] }).fontFamily;
@@ -11,6 +11,8 @@ const BONE = "#ece6d8";
 const RED = "#e2453a";
 const DIM = "rgba(236,230,216,0.35)";
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
+const getPointAtLength = (d: string, l: number) => rawPoint(d, l) ?? { x: 0, y: 0 };
+const getTangentAtLength = (d: string, l: number) => rawTangent(d, l) ?? { x: 1, y: 0 };
 
 const Zone: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <svg viewBox="0 0 960 860" width={960} height={860} style={{ position: "absolute", left: 60, top: 300, overflow: "visible" }}>
