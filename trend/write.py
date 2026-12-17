@@ -90,7 +90,9 @@ VISUAL PLANNING RULES (STRICT, owner 2026-12-17):
      of the main subject (kind 'trace' shows that real photo as a technical line drawing).
 3. TEXT AND DATA SEPARATION: numbers, labels and units are drawn by code, never in pictures. overlay: 'counter'
    (counts up to a spoken number, e.g. value 70, unit 'mph', prefix 'up to'), 'height' (a height scale, e.g. 50 'ft'),
-   or 'none'. Every number in params or overlay must be spoken in that beat.
+   or 'none'. Every number in params or overlay must be spoken in that beat. Never show the same number twice (a beat
+   with an overlay has no tag). Labels name only what the photo verifiably shows (say 'DOLPHINS' unless the species
+   is certain from the photo's source).
 4. EVERY BEAT MUST BE SHOWABLE: as a free photo of a real thing or as one of the listed diagrams. Do not write beats
    about software, algorithms, statistics, studies or ideas that cannot be photographed or drawn with those diagrams;
    say such points over a photo of the real thing they are about, or leave them out.
@@ -242,6 +244,8 @@ def lint(plan: dict) -> list[str]:
         elif len((v.get("subject") or "").split()) < 2 or not v.get("queries"):
             errs.append(f"beat {i + 1}: picture subject must name the exact real thing (with search queries)")
         ov = v.get("overlay") or {}
+        if ov.get("type") in ("counter", "height") and (b.get("tag") or "").strip():
+            errs.append(f"beat {i + 1}: use either a tag or an overlay for a number, not both")
         if ov.get("type") in ("counter", "height"):
             num = f"{ov.get('value', 0):g}"
             if num not in spoken_b:

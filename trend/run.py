@@ -370,7 +370,7 @@ def cmd_publish(a) -> None:
             state["log"].append("visual accuracy review failed: " + "; ".join(review.get("problems", []))[:400])
             bad = sorted({int(x["scene"]) for x in review.get("scenes", []) if not x.get("shows_the_subject") or x.get("misleading")})
             n = len(yaml.safe_load((ROOT / state["folder"] / "short-1" / "episode.yml").read_text(encoding="utf-8"))["scenes"])
-            if bad and not state.get("repaired") and 1 not in bad and len(bad) <= 3 and n - len(bad) >= 6:
+            if bad and not state.get("repaired") and 1 not in bad and len(bad) <= 3 and n - len(bad) >= 5:
                 state["drop_scenes"] = bad  # salvage: cut the failing scenes, re-render, review once more
                 state["log"].append(f"cutting scene(s) {bad} and re-rendering")
                 out = os.environ.get("GITHUB_OUTPUT")
