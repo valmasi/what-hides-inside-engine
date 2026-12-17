@@ -97,16 +97,20 @@ const Photo: React.FC<{ src: string; seed: number; dur: number; flash: number; f
   // camera move on the real photo (no generated pixels): push / pull / pan / tilt, slow and steady
   const k = interpolate(f, [0, dur], [0, 1], clamp);
   const zoomed = motion === "push" || motion === "pull" ? false : true;
-  const z = (motion === "pull" ? 1.2 - 0.14 * k : zoomed ? 1.2 : 1.04 + 0.12 * k) + punch * 0.08;
-  const panX = motion === "pan-right" ? 7 - 14 * k : motion === "pan-left" ? -7 + 14 * k : 0;
-  const panY = motion === "tilt-up" ? -7 + 14 * k : motion === "tilt-down" ? 7 - 14 * k : 0;
+  // gentle moves on a whole (contained) photo, so the subject stays in frame
+  const z = (motion === "pull" ? 1.1 - 0.1 * k : zoomed ? 1.1 : 1.0 + 0.08 * k) + punch * 0.05;
+  const panX = motion === "pan-right" ? 4 - 8 * k : motion === "pan-left" ? -4 + 8 * k : 0;
+  const panY = motion === "tilt-up" ? -4 + 8 * k : motion === "tilt-down" ? 4 - 8 * k : 0;
   const dx = zoomed ? 0 : (random(`dx${seed}`) - 0.5) * 60;
   const o = interpolate(f, [0, 8], [0, 1], clamp);
   return (
     <div style={{ position: "absolute", left: 60, right: 60, top: 300, height: 860, overflow: "hidden", opacity: o,
       WebkitMaskImage: "radial-gradient(ellipse 75% 70% at 50% 50%, #000 55%, transparent 100%)" }}>
       {trace ? <TraceFilter /> : null}
-      <Img src={staticFile(src)} style={{ width: "100%", height: "100%", objectFit: "cover",
+      {/* the whole photo is always visible (contain); a blurred copy fills the edges, so no crop can hide the subject */}
+      <Img src={staticFile(src)} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover",
+        filter: "grayscale(1) sepia(0.28) blur(28px) brightness(0.32)", transform: "scale(1.15)" }} />
+      <Img src={staticFile(src)} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain",
         filter: trace ? `url(#dossier-trace) brightness(${1 + flash * 0.5})` : `grayscale(1) sepia(0.28) contrast(1.28) brightness(${0.78 + flash * 0.5})`,
         transform: `scale(${z}) translate(${panX}%, ${panY}%) translateX(${interpolate(f, [0, dur], [0, dx], clamp)}px)` }} />
     </div>

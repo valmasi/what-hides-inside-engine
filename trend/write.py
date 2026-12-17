@@ -265,6 +265,7 @@ def visuals_from(plan: dict, lib: list[dict], out: Path) -> list[dict]:
         name = f"b{i + 1}.jpg"
         (out / name).write_bytes(p["data"])
         vis.append({"kind": "photo", "src": f"trend/{name}", "subject": p["caption"], "url": p["url"], "credit": p["credit"],
+                    "label": p.get("label", ""),
                     "motion": v.get("motion", "push"), "overlay": overlay})
     return vis
 
@@ -302,7 +303,9 @@ def build_episode(plan: dict, chk: dict, item: dict, ep_id: str, folder: Path, v
         scenes.append({
             "id": f"b{i + 1}", "component": "Dossier", "narration": spoken(b["narration"]), "claims": b["claims"],
             "illustrative": (vis or {}).get("kind") in ("diagram", "trace") or bool(b["illustrative"] and (vis or {}).get("kind") != "photo"), "pad_before": 0.0 if i == 0 else 0.12, "pad_after": 0.9 if i == n - 1 else 0.22,
-            "props": {"index": i, "total": n, "year": b["year"], "tag": b["tag"], "label": b["label"], "red": b["red"],
+            "props": {"index": i, "total": n, "year": b["year"], "tag": b["tag"], "red": b["red"],
+                      # photo labels come from the verified picture check, never from the script
+                      "label": (vis.get("label") if vis.get("kind") == "photo" else b["label"]) or "",
                       "visual": vis, "seed": i * 7 + 3, "sfx": {"start": "thud" if i == 0 else "whoosh"}},
         })
     ep = {"spec_version": "1.0", "id": ep_id, "pilot": "T", "kind": "short", "title_working": plan["title"],
