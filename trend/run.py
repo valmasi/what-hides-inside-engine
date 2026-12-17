@@ -49,7 +49,9 @@ def slot_id(now: dt.datetime) -> str:
 def posted_today(now: dt.datetime) -> int:
     f = REC / "covered.json"
     day = now.strftime("%Y-%m-%d")
-    return sum(1 for x in (json.loads(f.read_text()) if f.exists() else []) if x.get("date") == day and x.get("video_id"))
+    # a re-posted fix of an earlier Short (resume/replace) does not use one of today's slots
+    return sum(1 for x in (json.loads(f.read_text()) if f.exists() else [])
+               if x.get("date") == day and x.get("video_id") and x.get("route") != "replacement")
 
 
 def due_today(now: dt.datetime) -> int:
@@ -513,7 +515,8 @@ def cmd_report(_a) -> None:
     if failed:
         cov_f.write_text(json.dumps(cov, indent=1, ensure_ascii=False))
     if state.get("url"):
-        cov.append({"date": day, "ep_id": state["ep_id"], "topic": it.get("topic"), "route": state["route"],
+        replaced = any(str(x).startswith("resumed ") for x in state.get("log", []))
+        cov.append({"date": day, "ep_id": state["ep_id"], "topic": it.get("topic"), "route": "replacement" if replaced else state["route"],
                     "video_id": state.get("video_id"), "title": state.get("title")})
         cov_f.write_text(json.dumps(cov, indent=1, ensure_ascii=False))
     print("report written")
