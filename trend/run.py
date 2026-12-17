@@ -169,6 +169,26 @@ def cmd_plan(a) -> None:
             if not chk:
                 state["skipped"].append({"topic": item["topic"], "why": "did not pass the fact-check"})
                 continue
+            # visual plan review BEFORE rendering: each sentence next to the exact photo it will get; repair once
+            by_id = {p["id"]: p for p in lib}
+            review_ok = False
+            for rnd in range(2):
+                pr = plan_review(plan, by_id)
+                if pr.get("ok"):
+                    review_ok = True
+                    break
+                problems = "; ".join(pr.get("problems", []))
+                state["log"].append(f"picture plan review {rnd + 1}: {problems[:300]}")
+                if rnd == 1:
+                    break
+                fixed = write.revise(plan, "VISUAL REVIEW PROBLEMS: " + problems + ". Fix ONLY by changing a beat's photo_id, "
+                                     "year, tag or visual type, or by dropping beats. Do not change any narration text.", lib)
+                if write.lint(fixed, ids) or not {b["narration"] for b in fixed["beats"]} <= {b["narration"] for b in plan["beats"]}:
+                    break
+                plan = fixed
+            if not review_ok:
+                state["skipped"].append({"topic": item["topic"], "why": "pictures did not match the script (plan review)"})
+                continue
             visuals = write.visuals_from(plan, lib, assets.OUT)
             (B / "plan.json").write_text(json.dumps(plan, indent=1, ensure_ascii=False))
             (B / "factcheck.json").write_text(json.dumps(chk, indent=1, ensure_ascii=False))
@@ -289,6 +309,34 @@ REVIEW_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["
                      "properties": {"scene": {"type": "integer"}, "shows_the_subject": {"type": "boolean"},
                                     "misleading": {"type": "boolean"}, "note": {"type": "string"}}}},
                                 "ok": {"type": "boolean"}, "problems": {"type": "array", "items": {"type": "string"}}}}
+
+
+def plan_review(plan: dict, by_id: dict) -> dict:
+    """Cheap pre-render check: each beat's sentence, tags and label next to the library photo (or the diagram)."""
+    import base64
+    content: list = []
+    for k, b in enumerate(plan["beats"]):
+        v = b["visual"]
+        if v.get("type") == "PHYSICS_DIAGRAM":
+            content.append({"type": "text", "text": f"Scene {k + 1}. Narration: {b['narration']} Year tag: {b['year']} Tag: {b['tag']} "
+                            f"Picture: animated diagram '{v['diagram']}' (labels {v.get('params')})"})
+            continue
+        ph = by_id.get(v.get("photo_id"))
+        if not ph:
+            return {"ok": False, "problems": [f"scene {k + 1}: unknown photo"]}
+        content.append({"type": "text", "text": f"Scene {k + 1}. Narration: {b['narration']} Year tag: {b['year']} Tag: {b['tag']} "
+                        f"On-screen label: {ph.get('label', '')}. Photo caption: {ph['caption']}. Source: {ph['credit']}"})
+        content.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                                    "data": base64.standard_b64encode(ph["data"]).decode()}})
+    content.append({"type": "text", "text": (
+        "For each scene: does the photo (or diagram) show the actual thing the narration talks about, in the right place "
+        "and era, clearly enough that a muted viewer sees it? Do the year tag, tag and label agree with the narration and "
+        "the photo's source? ok = every scene passes. List problems plainly, naming the scene.")})
+    try:
+        return llm.ask("You review a documentary Short's picture plan for visual accuracy before it is rendered.", content,
+                       REVIEW_SCHEMA, effort="medium", max_tokens=6000, label="picture plan review")
+    except Exception as e:  # noqa: BLE001
+        return {"ok": False, "problems": [f"review unavailable: {type(e).__name__}"]}
 
 
 def visual_review(state: dict, bdir: Path) -> dict:
