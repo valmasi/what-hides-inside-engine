@@ -131,42 +131,20 @@ def cmd_plan(a) -> None:
                 state.update(route="reshare", item=item, source=src, title=item["topic"][:90])
                 state["log"].append(f"re-share: {src['source']} {src['id']}")
                 return save(state)
-            print(f"write: {item['topic'][:80]}")
-            plan = write.write(item, now)
-            if write.lint(plan):
-                plan = write.revise(plan, "Structural problems: " + "; ".join(write.lint(plan)))
-            if write.lint(plan):
-                state["skipped"].append({"topic": item["topic"], "why": "script structure: " + "; ".join(write.lint(plan))[:200]})
+            print(f"pictures first: {item['topic'][:80]}")
+            lib = assets.build_library(item.get("subjects") or [])
+            if len(lib) < 4:
+                state["skipped"].append({"topic": item["topic"], "why": f"only {len(lib)} verified free photos of its real subjects"})
                 continue
-
-            def pictures(pl: dict, repaired: bool = False):
-                """Real, verified pictures first (cheap). Beats without one are edited once to focus on something that
-                is pictured (or become an exact diagram); then any still missing are dropped; no hook picture = skip."""
-                try:
-                    return pl, assets.fetch(pl)
-                except assets.NoAccuratePicture as e:
-                    if not repaired:
-                        ok = [f"beat {i + 1}: {v['subject']}" for i, v in enumerate(e.visuals) if v and v.get("kind") != "diagram"]
-                        bad = [f"beat {i + 1}: '{pl['beats'][i]['visual']['subject']}'" for i in e.missing]
-                        fix = write.revise(pl, "No free, verifiable real photo exists for these beats' subjects: " + "; ".join(bad)
-                                           + ". Subjects that DO have verified photos: " + ("; ".join(ok) or "none")
-                                           + ". For each listed beat: if its sentence is really about a pictured subject, point the "
-                                           "picture there; or make it a PHYSICS_DIAGRAM if one fits exactly; otherwise DROP the beat. "
-                                           "Never put a picture of one thing under a sentence about another thing. Keep "
-                                           "6-9 beats, the hook first, no new facts. Use short 1-4 word queries. Each subject may illustrate at most "
-                                           "two beats; use at least 3 different pictured subjects or diagrams.")
-                        if not write.lint(fix):
-                            state["log"].append(f"edited {len(e.missing)} beat(s) to subjects with real pictures")
-                            return pictures(fix, repaired=True)
-                    if 0 in e.missing or len(pl["beats"]) - len(e.missing) < 6:
-                        return pl, None
-                    pl2 = write.drop_beats(pl, e.missing)
-                    state["log"].append(f"dropped {len(e.missing)} beat(s) with no verified picture of their subject")
-                    return (pl2, [v for v in e.visuals if v]) if not write.lint(pl2) else (pl2, None)
-
-            plan, visuals = pictures(plan)
-            if visuals is None:
-                state["skipped"].append({"topic": item["topic"], "why": "no verified real pictures of the subject (hook or too many beats)"})
+            ids = {p["id"] for p in lib}
+            plan = write.write(item, now, lib)
+            for _ in range(2):
+                errs = write.lint(plan, ids)
+                if not errs:
+                    break
+                plan = write.revise(plan, "Structural problems: " + "; ".join(errs), lib)
+            if write.lint(plan, ids):
+                state["skipped"].append({"topic": item["topic"], "why": "script structure: " + "; ".join(write.lint(plan, ids))[:200]})
                 continue
             chk = None
             for attempt in range(2):
@@ -181,15 +159,13 @@ def cmd_plan(a) -> None:
                 state["log"].append("fact-check rejected a draft: " + problems[:300])
                 chk = None
                 if attempt == 0:
-                    fixed = write.revise(plan, problems)
-                    if write.lint(fixed):
-                        break
-                    plan, visuals = pictures(fixed)
-                    if visuals is None:
+                    plan = write.revise(plan, problems, lib)
+                    if write.lint(plan, ids):
                         break
             if not chk:
                 state["skipped"].append({"topic": item["topic"], "why": "did not pass the fact-check"})
                 continue
+            visuals = write.visuals_from(plan, lib, assets.OUT)
             (B / "plan.json").write_text(json.dumps(plan, indent=1, ensure_ascii=False))
             (B / "factcheck.json").write_text(json.dumps(chk, indent=1, ensure_ascii=False))
             write.build_episode(plan, chk, item, ep_id, ROOT / folder, visuals, now)

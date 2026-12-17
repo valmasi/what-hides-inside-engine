@@ -151,7 +151,7 @@ const Drawing: React.FC<{ svg: string; at: number; hot: number; label?: string; 
 const DataOverlay: React.FC<{ o: Overlay; dur: number; fo: number }> = ({ o, dur, fo }) => {
   const f = useCurrentFrame() + fo;
   if (o.type === "counter") {
-    const v = Math.round(interpolate(f, [dur * 0.15, dur * 0.7], [0, o.value], { ...clamp, easing: (t) => 1 - Math.pow(1 - t, 3) }));
+    const v = Math.round(interpolate(f, [dur * 0.1, dur * 0.45], [0, o.value], { ...clamp, easing: (t) => 1 - Math.pow(1 - t, 3) }));
     const landed = v === o.value;
     return (
       <div style={{ position: "absolute", left: 90, top: 1030, fontFamily: mono, fontWeight: 600, color: landed ? RED : BONE,

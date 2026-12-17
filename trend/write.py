@@ -41,12 +41,10 @@ PLAN_SCHEMA = {
                 "year": {"type": "string"}, "tag": {"type": "string"}, "label": {"type": "string"},
                 "red": {"type": "array", "items": {"type": "string"}}, "illustrative": {"type": "boolean"},
                 "visual": {"type": "object", "additionalProperties": False,
-                           "required": ["type", "subject", "queries", "kind", "motion", "diagram", "params", "overlay"],
+                           "required": ["type", "photo_id", "motion", "diagram", "params", "overlay"],
                            "properties": {
                                "type": {"type": "string", "enum": ["REAL_PHOTO", "PHYSICS_DIAGRAM"]},
-                               "subject": {"type": "string"},
-                               "queries": {"type": "array", "items": {"type": "string"}},
-                               "kind": {"type": "string", "enum": ["photo", "trace"]},
+                               "photo_id": {"type": "string"},
                                "motion": {"type": "string", "enum": ["push", "pull", "pan-left", "pan-right", "tilt-up", "tilt-down"]},
                                "diagram": {"type": "string", "enum": ["", "energy_track", "force_crest", "eddy_brake", "launch_profile"]},
                                "params": {"type": "object", "additionalProperties": False, "required": ["speed", "height"],
@@ -71,48 +69,28 @@ STYLE = """FORMAT: a 30-45 second vertical Short in a dark documentary 'dossier'
 - Write narration exactly as it is spoken: units in words ('70 miles per hour', '100 degrees Celsius', '5 per cent'),
   no abbreviations or symbols in narration (no mph, km/h, °C, %, ~, &). Digits are fine. Prefer common words over
   rare proper names; use at most two unusual names in the whole script. (Tags and labels may use short forms.)
-- For each beat give: year (a 4-digit year shown on a paper tag, or '' if none), tag (a short number/price tag
-  like '~$400' or '52 hits' that repeats a number SPOKEN in that same beat, with its unit, or ''), label (for a REAL_PHOTO beat: the subject's short name in capitals so muted viewers know what they see, e.g. 'VELOCICOASTER, ORLANDO' or 'CONEY ISLAND, 1884'; for a diagram: 2-4 words like 'ARMOUR THICKNESS'),
-  red (1-2 words from the beat's narration to show in red), illustrative (true if the picture is a simplification),
-  and visual.
+- For each beat give: year (a 4-digit year shown on a paper tag, or '' if none), tag (a short number tag like
+  '52 hits' that repeats exactly a number SPOKEN in that beat, with its unit, or ''), label (REAL_PHOTO beat: what the
+  photo shows, in capitals, taken from its library caption, e.g. 'VELOCICOASTER, ORLANDO'; diagram: 2-4 words),
+  red (1-2 words from the beat's narration to show in red), illustrative (true for diagrams), and visual.
 VISUAL PLANNING RULES (STRICT, owner 2026-12-17):
-1. NO GENERIC ICON SUBSTITUTION: never a generic symbol (rocket, lightbulb, magnet, lightning bolt, arrow) standing in
-   for a real place, historic event, machine or mechanism.
-2. Classify every beat as one of two asset types:
-   - REAL_PHOTO: mandatory for any named event, year, person, place or real-world machine. Give the exact subject,
-     2-3 search queries for a verified public-domain / CC photo (Wikimedia Commons, Library of Congress, NASA, Flickr
-     Commons), and a camera move (motion): push / pull / pan-left / pan-right / tilt-up / tilt-down. Use tilt-up to
-     show height, pan along tracks or rows, push-in for a hook or detail.
-   - PHYSICS_DIAGRAM: for forces, cause and effect, scale or a hidden mechanism, ONLY when one of these animated
-     diagrams fits exactly: energy_track (height turning into speed on a track), force_crest (feeling heavier in a dip,
-     weightless over a crest), eddy_brake (magnets braking a metal fin without contact), launch_profile (a launched
-     train climbing a tall hill; params.speed and params.height like '70 mph', '155 ft'). If none fits, use REAL_PHOTO
-     of the main subject (kind 'trace' shows that real photo as a technical line drawing).
-3. TEXT AND DATA SEPARATION: numbers, labels and units are drawn by code, never in pictures. overlay: 'counter'
-   (counts up to a spoken number, e.g. value 70, unit 'mph', prefix 'up to'), 'height' (a height scale, e.g. 50 'ft'),
-   or 'none'. Every number in params or overlay must be spoken in that beat. Never show the same number twice (a beat
-   with an overlay has no tag). Labels name only what the photo verifiably shows (say 'DOLPHINS' unless the species
-   is certain from the photo's source).
-4. EVERY BEAT MUST BE SHOWABLE: as a free photo of a real thing or as one of the listed diagrams. Do not write beats
-   about software, algorithms, statistics, studies or ideas that cannot be photographed or drawn with those diagrams;
-   say such points over a photo of the real thing they are about, or leave them out.
-5. VISUAL PROOF CHECK: with the sound off, a viewer must still see WHAT real object is being discussed and HOW the fact
-   works. The hook beat is always a REAL_PHOTO of the story's main real subject.
-- PICTURES MUST SHOW THE ACTUAL THING (owner rule): every REAL_PHOTO beat's picture is a real photo or archival image of the
-  exact thing that beat talks about. visual.subject names it precisely (e.g. 'Jurassic World VelociCoaster at
-  Universal Islands of Adventure', 'Mauch Chunk Switchback Railway, Pennsylvania, 1800s', 'de Havilland Comet 1
-  airliner'), never a vague category ('a roller coaster', 'an aircraft') when the beat is about a specific thing. When
-  the beat is about a kind of thing in general (a Rubik's Cube, epoxy resin, a foam pit), the subject is that kind of
-  thing and any real photo of it is correct. visual.queries: 2-3 SHORT search queries of 1-4 words each, the most
-  common name first (e.g. 'VelociCoaster', 'Mauch Chunk', 'Rubik's Cube'); long descriptive queries find nothing.
-- Choose subjects that are likely to have free photos (famous objects, places, machines, everyday things). Avoid
-  beats whose only possible picture is of a little-known prototype, a private event or a document nobody published.
-  kind 'photo' shows it as a photo; kind 'trace' shows the same real photo as a technical line drawing (use 'trace'
-  for beats about a mechanism or a principle, with the story's main real subject as the subject).
-- Abstract beats are about the main subject too: e.g. 'G-forces' -> subject = the coaster itself. Never a generic
-  stand-in. The hook beat's subject must be the story's main real subject.
-- Prefer stories whose subject is a real, photographed object, place or machine; avoid beats about things nobody
-  could have photographed.
+1. NO GENERIC ICON SUBSTITUTION: never a symbol standing in for a real place, event, machine or mechanism.
+2. PICTURE LIBRARY: you are given a library of VERIFIED free photos (id + caption of what each really shows). Every
+   REAL_PHOTO beat uses one photo_id from it whose caption shows exactly what that beat's sentence is about. You may
+   not use any other picture. If a point cannot be shown with a library photo or a diagram below, LEAVE IT OUT.
+   Each photo at most twice; at least 4 different photos; the hook beat (beat 1) is a REAL_PHOTO.
+   Camera move (motion): push / pull / pan-left / pan-right / tilt-up / tilt-down (tilt-up shows height, pans follow
+   tracks or rows, push-in for a hook or a detail).
+3. PHYSICS_DIAGRAM only when one fits exactly: energy_track (height turning into speed on a track), force_crest
+   (heavier in a dip, weightless over a crest), eddy_brake (magnets braking a metal fin without contact),
+   launch_profile (a launched train climbing a tall hill; params.speed / params.height like '70 mph', '155 ft').
+   Diagram beats set photo_id ''.
+4. TEXT AND DATA SEPARATION: numbers are drawn by code. overlay: 'counter' (counts up to a spoken number: value 70,
+   unit 'mph', prefix 'up to'), 'height' (a height scale: 50 'ft') or 'none'. Every number in params, overlay, tag or
+   label must be spoken in that beat; never show a number twice (a beat with an overlay has no tag). Labels claim
+   only what the photo's caption says (e.g. 'DOLPHINS', not a species the caption does not name).
+5. VISUAL PROOF CHECK: with the sound off, a viewer must still see WHAT real thing is discussed and HOW it works.
+   Write the story around the library: if the library is thin on a point, the script is shorter, not vaguer.
 - cover: 2-3 short lines (max 4 words each) restating the hook, one word to show in red, an optional year.
 - title: 35-60 characters, the hook sharpened, honest, no clickbait the video does not pay off, no all-caps.
 - description: 1-2 sentences. tags: 5-8 lowercase tags."""
@@ -158,11 +136,16 @@ def spoken(text: str) -> str:
     return re.sub(r"\s{2,}", " ", text).strip()
 
 
-def write(item: dict, now: dt.datetime, feedback: str = "") -> dict:
+def library_text(lib: list[dict]) -> str:
+    return "\n".join(f"{p['id']}: {p['caption']} (looked for: {p['subject']})" for p in lib)
+
+
+def write(item: dict, now: dt.datetime, lib: list[dict], feedback: str = "") -> dict:
     system = ("You write accurate, gripping animated explainer Shorts for the channel 'What Hides Inside'.\n" + STYLE + "\n" + ACCURACY)
     prompt = (f"Today is {now:%d %B %Y}. Today's most-viewed video is about: {item['topic']}\n"
               f"Why it is trending: {item['why_trending']}\nSuggested angle: {item['angle']}\n"
-              "Research the story and write the Short as JSON.")
+              f"PICTURE LIBRARY (verified real photos you may use):\n{library_text(lib)}\n"
+              "Research the story and write the Short as JSON, built around these pictures.")
     if feedback:
         prompt += "\n\nA fact-checker rejected the previous draft. Fix every point (drop any claim you cannot source):\n" + feedback
     return llm.ask(system, prompt, PLAN_SCHEMA, search=7, fetch=3, effort="high", max_tokens=32000, label="script")
@@ -183,14 +166,15 @@ def factcheck(plan: dict) -> dict:
                    fetch=min(12, len(plan["sources"]) + 3), effort="high", max_tokens=16000, label="fact-check")
 
 
-def revise(plan: dict, feedback: str) -> dict:
+def revise(plan: dict, feedback: str, lib: list[dict]) -> dict:
     """Fix only what the fact-checker flagged (cheaper and safer than a full rewrite): reword a claim to what its
     source says, or drop the claim and its sentence/beat. No new claims, no new sources."""
     system = ("You edit a fact-checked Shorts script. Change ONLY what the fact-checker flagged: reword the flagged claim "
               "to exactly what its source supports, or remove that claim and the narration that states it (drop a whole "
               "beat if needed, keeping 6-9 beats and the hook). Do not add new facts, claims or sources. Keep every other "
               "field identical. Return the full corrected script as JSON.\n" + STYLE)
-    prompt = "Script:\n" + json.dumps(plan, ensure_ascii=False) + "\n\nFact-checker's problems:\n" + feedback
+    prompt = ("PICTURE LIBRARY (the only photos allowed):\n" + library_text(lib) + "\n\nScript:\n"
+              + json.dumps(plan, ensure_ascii=False) + "\n\nProblems to fix:\n" + feedback)
     return llm.ask(system, prompt, PLAN_SCHEMA, effort="medium", max_tokens=32000, label="script fix")
 
 
@@ -200,7 +184,7 @@ def feedback_from(chk: dict) -> str:
     return "\n".join(bad + ([chk["notes"]] if chk.get("notes") else []))
 
 
-def lint(plan: dict) -> list[str]:
+def lint(plan: dict, lib_ids: set | None = None) -> list[str]:
     """Cheap structural checks before spending on a render."""
     errs = []
     words = sum(len(b["narration"].split()) for b in plan["beats"])
@@ -230,19 +214,23 @@ def lint(plan: dict) -> list[str]:
         if lab_nums and not all(n in spoken_nums for n in lab_nums):
             errs.append(f"beat {i + 1}: label '{b['label']}' shows a number not spoken in that beat")
     diagrams = {"energy_track", "force_crest", "eddy_brake", "launch_profile"}
+    uses: dict[str, int] = {}
     for i, b in enumerate(plan["beats"]):
         v = b.get("visual") or {}
         spoken_b = b["narration"].replace(",", "")
         if v.get("type") == "PHYSICS_DIAGRAM":
             if i == 0:
-                errs.append("beat 1 (the hook) must be a REAL_PHOTO of the main subject")
+                errs.append("beat 1 (the hook) must be a REAL_PHOTO")
             if v.get("diagram") not in diagrams:
-                errs.append(f"beat {i + 1}: PHYSICS_DIAGRAM needs one of {sorted(diagrams)} (else use REAL_PHOTO)")
+                errs.append(f"beat {i + 1}: PHYSICS_DIAGRAM needs one of {sorted(diagrams)}")
             for val in (v.get("params") or {}).values():
                 if re.findall(r"\d+", val) and not any(n in spoken_b for n in re.findall(r"\d+", val)):
                     errs.append(f"beat {i + 1}: diagram label '{val}' is not spoken in that beat")
-        elif len((v.get("subject") or "").split()) < 2 or not v.get("queries"):
-            errs.append(f"beat {i + 1}: picture subject must name the exact real thing (with search queries)")
+        else:
+            pid = v.get("photo_id", "")
+            if lib_ids is not None and pid not in lib_ids:
+                errs.append(f"beat {i + 1}: photo_id '{pid}' is not in the picture library")
+            uses[pid] = uses.get(pid, 0) + 1
         ov = v.get("overlay") or {}
         if ov.get("type") in ("counter", "height") and (b.get("tag") or "").strip():
             errs.append(f"beat {i + 1}: use either a tag or an overlay for a number, not both")
@@ -250,9 +238,35 @@ def lint(plan: dict) -> list[str]:
             num = f"{ov.get('value', 0):g}"
             if num not in spoken_b:
                 errs.append(f"beat {i + 1}: overlay number {num} is not spoken in that beat")
+    if any(n > 2 for n in uses.values()):
+        errs.append("a photo is used for more than two beats")
+    distinct = len([k for k in uses if k]) + len({b["visual"].get("diagram") for b in plan["beats"] if b["visual"].get("type") == "PHYSICS_DIAGRAM"})
+    if lib_ids is not None and distinct < 4:
+        errs.append(f"only {distinct} different pictures/diagrams (need at least 4)")
     if not 20 <= len(plan["title"]) <= 70:
         errs.append("title length")
     return errs
+
+
+def visuals_from(plan: dict, lib: list[dict], out: Path) -> list[dict]:
+    """Episode visuals: library photos (written to the runner) or diagrams. Labels come from the plan."""
+    by_id = {p["id"]: p for p in lib}
+    out.mkdir(parents=True, exist_ok=True)
+    vis = []
+    for i, b in enumerate(plan["beats"]):
+        v = b["visual"]
+        ov = v.get("overlay") or {}
+        overlay = {k: ov[k] for k in ("type", "value", "unit", "prefix")} if ov.get("type") in ("counter", "height") else None
+        if v.get("type") == "PHYSICS_DIAGRAM":
+            vis.append({"kind": "diagram", "diagram": v["diagram"], "params": {k: x for k, x in (v.get("params") or {}).items() if x},
+                        "subject": v["diagram"].replace("_", " "), "overlay": overlay})
+            continue
+        p = by_id[v["photo_id"]]
+        name = f"b{i + 1}.jpg"
+        (out / name).write_bytes(p["data"])
+        vis.append({"kind": "photo", "src": f"trend/{name}", "subject": p["caption"], "url": p["url"], "credit": p["credit"],
+                    "motion": v.get("motion", "push"), "overlay": overlay})
+    return vis
 
 
 VOICE = {"engine": "qwen-design",

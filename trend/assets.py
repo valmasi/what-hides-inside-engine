@@ -198,3 +198,66 @@ def fetch(plan: dict) -> list[dict]:
     if missing:
         raise NoAccuratePicture(missing, visuals)
     return visuals
+
+
+LIB_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["photos"],
+              "properties": {"photos": {"type": "array", "items": {"type": "object", "additionalProperties": False,
+                  "required": ["cid", "ok", "shows"],
+                  "properties": {"cid": {"type": "integer"}, "ok": {"type": "boolean"}, "shows": {"type": "string"}}}}}}
+
+
+def build_library(subjects: list[dict]) -> list[dict]:
+    """Photo-first (owner rule 2026-12-16/17): find free photos of the story's real things, verify each one, and caption
+    what it really shows. The script is then written only around these photos."""
+    OUT.mkdir(parents=True, exist_ok=True)
+    cands: list[dict] = []
+    for sub in subjects[:8]:
+        found: list[dict] = []
+        for q in dict.fromkeys([" ".join((sub.get("query") or "").split()[:4]), " ".join(sub["subject"].split()[:3])]):
+            if not q:
+                continue
+            for fn in (commons, openverse):
+                try:
+                    found += fn(q, 3)
+                except Exception as e:  # noqa: BLE001
+                    print(f"  picture search ({fn.__name__}) failed: {type(e).__name__}")
+        n = 0
+        for c in {c["url"]: c for c in found if c.get("url")}.values():
+            if n >= 3:
+                break
+            try:
+                c["data"] = prepare(c["url"], OUT / "_cand" / f"{abs(hash(c['url']))}.jpg")
+            except Exception:  # noqa: BLE001
+                continue
+            c["subject"] = sub["subject"]
+            cands.append(c)
+            n += 1
+    print(f"  picture library: {len(cands)} licensed candidates for {len(subjects[:8])} subjects")
+    if not cands:
+        return []
+    content: list = []
+    for k, c in enumerate(cands):
+        content.append({"type": "text", "text": f"cid {k}. Looked for: {c['subject']}. File title: {c['title']}. Description: {c['desc']}"})
+        content.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                                    "data": base64.standard_b64encode(c["data"]).decode()}})
+    content.append({"type": "text", "text": (
+        "For every cid: ok = true only if it is a real, clear photo of what was looked for (that exact item when it is a "
+        "specific named thing, confirmed by the image and its title/description; any real example when it is a kind of "
+        "thing), with no recognisable face of a non-public person as the subject, no children, no gore, no logo or "
+        "watermark as the subject, and no prominent numbers, scores or text. shows = a plain factual caption of what the "
+        "photo really shows, max 12 words; name a species, model, place or date only if the title/description confirms it.")})
+    try:
+        r = llm.ask("You are a strict picture editor for a factual documentary channel.", content, LIB_SCHEMA,
+                    effort="medium", max_tokens=6000, label="picture library check")
+    except Exception as e:  # noqa: BLE001
+        print(f"  picture library check unavailable ({type(e).__name__})")
+        return []
+    lib = []
+    for ph in r.get("photos", []):
+        k = int(ph.get("cid", -1))
+        if ph.get("ok") and 0 <= k < len(cands) and ph.get("shows"):
+            c = cands[k]
+            lib.append({"id": f"p{len(lib) + 1}", "subject": c["subject"], "caption": ph["shows"].strip(), "url": c["url"],
+                        "data": c["data"], "credit": f"{c['title']}: {c['artist']}, {c['licence']}, via {c['via']} ({c['page']})"})
+    print(f"  picture library: {len(lib)} verified photos")
+    return lib

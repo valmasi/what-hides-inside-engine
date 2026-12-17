@@ -24,13 +24,15 @@ PICK_SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["ranked"],
     "properties": {"ranked": {"type": "array", "items": {
         "type": "object", "additionalProperties": False,
-        "required": ["ref", "views", "topic", "why_trending", "angle", "owner_type", "safe", "skip_reason", "public_domain_query"],
+        "required": ["ref", "views", "topic", "why_trending", "angle", "owner_type", "safe", "skip_reason", "public_domain_query", "subjects"],
         "properties": {
             "ref": {"type": "string"}, "views": {"type": "integer"}, "topic": {"type": "string"},
             "why_trending": {"type": "string"}, "angle": {"type": "string"},
             "owner_type": {"type": "string", "enum": ["creator", "news_outlet", "brand", "public_body", "private_individual", "unknown"]},
             "safe": {"type": "boolean"}, "skip_reason": {"type": "string"},
-            "public_domain_query": {"type": "string"}}}}},
+            "public_domain_query": {"type": "string"},
+            "subjects": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["subject", "query"],
+                                                    "properties": {"subject": {"type": "string"}, "query": {"type": "string"}}}}}}}},
 }
 
 RULES = """Safety rules (any one means safe=false, with skip_reason):
@@ -68,7 +70,10 @@ def choose(scan: dict, covered: list[str], now: dt.datetime) -> list[dict]:
               "of the actual subject are required, so a story about an obscure prototype or private event is a poor pick), "
               "and public_domain_query: a short search query for NASA's video "
               "library or Wikimedia Commons ONLY if the video itself is, or is clearly a re-post of, official NASA or "
-              "other public-domain footage of the event (else an empty string). Return at most 8 items.")
+              "other public-domain footage of the event (else an empty string), and subjects: 5-8 concrete, widely "
+              "photographed real things at the heart of the explainer (objects, machines, animals, places, buildings), each "
+              "with a 1-3 word search query (e.g. subject 'Jurassic World VelociCoaster', query 'VelociCoaster'). "
+              "Return at most 8 items.")
     r = llm.ask(system, prompt, PICK_SCHEMA, effort="low", max_tokens=12000, label="pick")
     ranked = [x for x in r.get("ranked", []) if x.get("safe")]
     ranked.sort(key=lambda x: -int(x.get("views") or 0))
