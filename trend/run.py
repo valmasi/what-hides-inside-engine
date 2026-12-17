@@ -181,6 +181,12 @@ def cmd_plan(a) -> None:
                 continue
             # visual plan review BEFORE rendering: each sentence next to the exact photo it will get; repair once
             by_id = {p["id"]: p for p in lib}
+            # a year tag over a photo only when the photo's own record shows that year (no "1952" over a modern photo)
+            for b_ in plan["beats"]:
+                ph = by_id.get(b_["visual"].get("photo_id"))
+                if ph and b_.get("year") and b_["year"] not in (ph["caption"] + " " + ph["credit"]):
+                    state["log"].append(f"year tag {b_['year']} removed (photo not from that year)")
+                    b_["year"] = ""
             review_ok = False
             for rnd in range(3):
                 pr = plan_review(plan, by_id)
