@@ -57,6 +57,17 @@ page, the Shorts shelf and subscriptions show the cover. Our channel can upload 
     the official statement says them (keep "no immediate threat"-type qualifiers); no hype the sources don't support.
 17. **Shorts only.** No long films (owner decision 2026-12-06).
 
+## Skills and tools (owner 2026-12-17)
+- **antialgorithm** (github.com/mankidev/antialgorithm, MIT; installed as a Claude skill): steers creative choices
+  away from the first, most average pick. Its method is built into the trend writer (`trend/write.py`, CREATIVE
+  CHOICES): name the default title/hook/cover, then move off it using this story's own concrete details; avoid the
+  marks of default AI copy. Accuracy, the hook rules (1-2) and the loop ending (7) always win.
+- **visualize** (github.com/aaryan1524/visualize, MIT; installed as a Claude skill): builds interactive or narrated
+  3D/diagram lessons checked against a running model (Engine A: sculpted machines; Engine C: abstract processes).
+  Use it for visual explanations of how something works, and as the next source of mechanism visuals for Shorts
+  (render its scenes in CI to video for beats no photo or existing diagram can show). Not wired into the daily
+  pipeline yet.
+
 ## Experiments queue (the daily task picks, implements and measures)
 - [x] Cold-open the hook visual at frame 0 (no pop-in delay): done in CueBeats 2026-12-04 (12-frame head start). Measure stayed-to-watch on v3 vs v2.
 - [~] Micro-beats: keyword-timed pops/punch-ins so `max_static_s` ≤ 2.5 s (What Short cues added 2026-12-04; audit must learn to see them).

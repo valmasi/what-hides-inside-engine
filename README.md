@@ -54,6 +54,10 @@ attached to runs here, and run pages show progress lines only. Secrets (names on
 `YT_CLIENT_ID`, `YT_CLIENT_SECRET`, `YT_REFRESH_TOKEN`, `YT_CHANNEL_ID`, `DATA_DEPLOY_KEY`,
 `STUDIO_UPLOAD_TOKEN`, `STUDIO_GATEWAY_URL`.
 
+Claude skills used with this engine (installed separately, MIT): **antialgorithm** (its method is built into the
+script writer for titles, hooks and covers) and **visualize** (3D / diagram explainers; planned source of mechanism
+visuals). See `docs/growth/PLAYBOOK.md` → Skills and tools.
+
 Third-party software and media keep their own licences: Remotion (Remotion licence), Qwen3-TTS (Apache-2.0),
 faster-whisper (MIT), Kokoro (Apache-2.0), Chatterbox (MIT), ACE-Step 1.5 (MIT), Anthropic Python SDK (MIT),
 Pillow (MIT-CMU), Tabler Icons (MIT). Photos are credited per video with their licence (PD / CC0 / CC BY).

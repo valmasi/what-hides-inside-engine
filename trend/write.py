@@ -93,7 +93,18 @@ VISUAL PLANNING RULES (STRICT, owner 2026-12-17):
    Write the story around the library: if the library is thin on a point, the script is shorter, not vaguer.
 - cover: 2-3 short lines (max 4 words each) restating the hook, one word to show in red, an optional year.
 - title: 35-60 characters, the hook sharpened, honest, no clickbait the video does not pay off, no all-caps.
-- description: 1-2 sentences. tags: 5-8 lowercase tags."""
+- description: 1-2 sentences. tags: 5-8 lowercase tags.
+CREATIVE CHOICES (antialgorithm method, owner 2026-12-17; accuracy and the rules above always win):
+- For the title, the hook, the cover lines and the description, first name the default to yourself ("the default
+  here is X": the line any channel would post about this story) and do not use it unless this story truly asks for it.
+- Move away using what is specific to THIS story and its pictures: a concrete detail a person could see, touch or do
+  there, an unexpected but true angle, plain words over impressive ones. A line that could be pasted onto another
+  video is too general: rewrite it until it could not.
+- Do not swap one cliche for its known opposite. Odd is not the goal: every choice needs a reason from this story.
+- Avoid the marks of default AI copy: hype questions, mirrored two-half slogans, things in threes by habit, set
+  phrases that fit any product, big claims with nothing behind them, feelings named outright, exclamation-mark cheers,
+  and a last line that sums up or ties a bow (the loop ending echoes the hook's words; it does not summarise).
+- Never invent a fact to sound concrete: concrete details come only from the sources and the pictures."""
 
 ACCURACY = """ACCURACY (non-negotiable):
 - Research the story now with web search. Use primary or authoritative sources: official statements, government
