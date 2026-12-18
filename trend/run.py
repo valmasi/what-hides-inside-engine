@@ -414,12 +414,21 @@ def visual_review(state: dict, bdir: Path) -> dict:
         content.append({"type": "text", "text": f"Scene {k + 1}. Narration: {sc['narration']} Picture is meant to show: "
                         f"{v.get('subject', '')}. On-screen label: {sc['props'].get('label', '')}. Verified picture source "
                         f"(file title, author, licence): {src}"})
+        th = v.get("then") or {}
+        if th:
+            content.append({"type": "text", "text": f"  In this scene the picture cuts, on the spoken word '{th.get('at_word')}', "
+                            f"to a second photo labelled '{th.get('label', '')}'. Its verified source: {th.get('credit', '')}. "
+                            "The frame below is taken near the end of the scene, so it shows the second photo."})
+        if v.get("callouts") or v.get("focus"):
+            parts = [c["label"] for c in v.get("callouts") or []] + ([v["focus"].get("label", "")] if v.get("focus") else [])
+            content.append({"type": "text", "text": f"  Animated pointers/zoom in this scene name: {', '.join(p for p in parts if p)}."})
         content.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
                                                     "data": base64.standard_b64encode(fr.read_bytes()).decode()}})
     content.append({"type": "text", "text": (
         "For each scene: does the picture show the actual thing the narration talks about (a real photo of that exact "
         "subject, or an animated technical diagram that accurately shows the mechanism being explained), not a generic "
-        "symbol or a different object? Is anything misleading (wrong object, wrong era, numbers on screen that the narration "
+        "symbol or a different object? A scene with a cut passes when each photo shows what the narration names at that "
+        "moment, with its own credit. Is anything misleading (wrong object, wrong era, numbers on screen that the narration "
         "does not say)? A photo counts as showing its subject when its verified source file is that subject and the "
         "on-screen label names it, even if no signage is visible in the frame. An honest stand-in (label 'SIMILAR ... · NOT "
         "THE ORIGINAL') passes when it is a real photo of the same kind of thing and nothing presents it as the original. "
