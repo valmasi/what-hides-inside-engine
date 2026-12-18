@@ -373,7 +373,7 @@ export const Dossier: React.FC<Props> = ({ index, total, year, tag, label, red =
       {visual.overlay ? <DataOverlay o={visual.overlay} dur={dur} fo={off} /> : null}
       <Caption red={red} />
       {src ? <div style={{ position: "absolute", left: 80, right: 180, top: 262, textAlign: "left", fontFamily: mono, fontSize: 22,
-        letterSpacing: "0.12em", color: "rgba(236,230,216,0.45)", textTransform: "uppercase" }}>Source: {src}</div> : null}
+        letterSpacing: "0.12em", color: "rgba(236,230,216,0.45)", textTransform: "uppercase" }}>Facts: {src}</div> : null}
       <AbsoluteFill style={{ background: "#fff", opacity: flash * 0.35, mixBlendMode: "overlay" }} />
     </AbsoluteFill>
   );

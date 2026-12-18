@@ -366,7 +366,8 @@ REVIEW_RULES = (
     "and era, clearly enough that a muted viewer sees it, not a generic symbol or a different object? Every person, event, "
     "place or machine the sentence is about must be what is shown (or a labelled honest stand-in). Do the year tag, tag "
     "and label agree with the narration and the photo's source? Are there numbers on screen that the narration does not "
-    "say? A photo counts as showing its subject when its verified source file is that subject and the on-screen label "
+    "say? The small 'FACTS: ...' line at the top cites where the narration's facts come from; it is not the picture's "
+    "credit, so never compare it with the photo's source. A photo counts as showing its subject when its verified source file is that subject and the on-screen label "
     "names it, even if no signage is visible. An honest stand-in (label 'SIMILAR ... · NOT THE ORIGINAL') passes when it "
     "is a real photo of the same kind of thing and nothing presents it as the original. A scene with a cut passes when "
     "each photo shows what the narration names at that moment, with its own credit. Muted-viewer test: with the sound "
@@ -488,7 +489,7 @@ def cmd_publish(a) -> None:
                 review = {**review, "ok": True, "problems": [], "note": "unchanged scenes kept their first-review pass"}
         state["visual_review"] = review
         if not review.get("ok"):
-            state["log"].append("visual accuracy review failed: " + "; ".join(review.get("problems", []))[:400])
+            state["log"].append("visual accuracy review failed: " + "; ".join(review.get("problems", []))[:2000])
             bad = sorted({int(x["scene"]) for x in review.get("scenes", []) if not x.get("shows_the_subject") or x.get("misleading")})
             n = len(yaml.safe_load((ROOT / state["folder"] / "short-1" / "episode.yml").read_text(encoding="utf-8"))["scenes"])
             if bad and not state.get("repaired") and 1 not in bad and len(bad) <= 3 and n - len(bad) >= 5:
