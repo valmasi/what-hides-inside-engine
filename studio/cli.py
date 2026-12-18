@@ -118,8 +118,17 @@ def cmd_qa(a):
     every = max(2.0, rep["seconds"] / 36)
     qa.contact_sheet(video, b / "contact_sheet.jpg", every)
     tl = json.loads((b / "timeline.json").read_text())
-    # one frame from the middle of every scene, for visual inspection
-    qa.frames_at(video, b / "frames", [(s["from"] + s["frames"] * 0.6) / tl["fps"] for s in tl["scenes"]])
+    # one frame per scene for visual inspection, taken once the scene's animations have landed: animations
+    # (callouts, chart bars, timeline years, zooms) appear on their spoken words, so wait until just after the last
+    # word (but never earlier than 60 % of the scene, and never past its last frames)
+    def _at(s):
+        fps = tl["fps"]
+        t = s["frames"] * 0.6 / fps
+        ws = s.get("words") or []
+        if ws:
+            t = max(t, ws[-1]["s"] + 0.7)
+        return s["from"] / fps + min(t, (s["frames"] - 4) / fps)
+    qa.frames_at(video, b / "frames", [_at(s) for s in tl["scenes"]])
     for g in rep["gates"]:
         print(f'{g["result"]:4} {"!" if g["critical"] else " "} {g["gate"]}: {json.dumps(g["evidence"])[:160]}')
     print("critical failures:", rep["critical_failures"])
