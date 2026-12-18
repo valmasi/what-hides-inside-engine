@@ -277,7 +277,7 @@ def cmd_resume(a) -> None:
         v = sc["props"]["visual"]
         v.pop("clip", None), v.pop("clip_seconds", None)  # AI clips are never kept: a re-render uses the still photo
         sc["illustrative"] = v.get("kind") in ("diagram", "trace")
-        if v.get("kind") == "diagram":
+        if v.get("kind") == "diagram" and not v.get("url"):
             continue
         if not v.get("url"):
             sys.exit(f"{sc['id']}: no recorded source for a real picture of its subject; refusing to render a stand-in")

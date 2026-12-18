@@ -207,10 +207,16 @@ export const TimelineD: React.FC<{ dur: number; fo: number; items?: Item[]; titl
   return (
     <Zone>
       {title ? <Label x={40} y={60} text={title.toUpperCase()} size={34} o={0.8} /> : null}
-      <line x1={190} y1={130} x2={190} y2={interpolate(f, [0, 12], [130, lineTo], clamp)} stroke={DIM} strokeWidth={4} />
+      <line x1={190} y1={130} x2={190} y2={130 + 640 * (n > 1 ? 1 : 0)} stroke={DIM} strokeWidth={2} strokeDasharray="6 10" opacity={0.5} />
+      <line x1={190} y1={130} x2={190} y2={interpolate(f, [0, 12], [130, lineTo], clamp)} stroke={BONE} strokeWidth={4} />
       {its.map((it, k) => {
         const p = spring({ frame: f - at[k], fps, config: { damping: 14, stiffness: 160 } });
-        if (f < at[k]) return null;
+        if (f < at[k]) return (  // waiting: a faint outline, so the whole story is visible from the start
+          <g key={k} opacity={interpolate(f, [0, 10], [0, 0.28], clamp)}>
+            <circle cx={190} cy={y(k)} r={12} fill="none" stroke={BONE} strokeWidth={3} />
+            <text x={160} y={y(k) + 16} textAnchor="end" fill={BONE} fontFamily={serifD} fontWeight={700} fontSize={46}>{it.value || ""}</text>
+          </g>
+        );
         const hot = k === shown - 1;
         return (
           <g key={k} opacity={Math.min(1, p * 1.5)} transform={`translate(${(1 - p) * -30} 0)`}>
@@ -237,9 +243,14 @@ export const StepsD: React.FC<{ dur: number; fo: number; items?: Item[]; title?:
     <Zone>
       {title ? <Label x={40} y={60} text={title.toUpperCase()} size={34} o={0.8} /> : null}
       {its.map((it, k) => {
-        if (f < at[k]) return null;
-        const p = spring({ frame: f - at[k], fps, config: { damping: 14, stiffness: 170 } });
         const top = 110 + k * gap, hot = k === shown - 1;
+        if (f < at[k]) return (
+          <g key={k} opacity={interpolate(f, [0, 10], [0, 0.25], clamp)}>
+            <rect x={120} y={top} width={720} height={bh} rx={10} fill="none" stroke={BONE} strokeWidth={2} strokeDasharray="10 8" />
+            <text x={160} y={top + bh / 2 + 14} fill={BONE} fontFamily={serifD} fontWeight={700} fontSize={40}>{k + 1}</text>
+          </g>
+        );
+        const p = spring({ frame: f - at[k], fps, config: { damping: 14, stiffness: 170 } });
         return (
           <g key={k} opacity={Math.min(1, p * 1.5)} transform={`translate(0 ${(1 - p) * 24})`}>
             {k > 0 ? <path d={`M 480 ${top - 44} L 480 ${top - 8} M 464 ${top - 22} L 480 ${top - 6} L 496 ${top - 22}`} stroke={hot ? RED : DIM} strokeWidth={5} fill="none" /> : null}
@@ -267,9 +278,15 @@ export const CompareD: React.FC<{ dur: number; fo: number; items?: Item[]; title
     <Zone>
       {title ? <Label x={40} y={60} text={title.toUpperCase()} size={34} o={0.8} /> : null}
       {its.map((it, k) => {
-        if (f < at[k]) return null;
+        const top = 140 + k * gap, wmax = 640;
+        if (f < at[k]) return (
+          <g key={k} opacity={interpolate(f, [0, 10], [0, 0.35], clamp)}>
+            <text x={60} y={top} fill={BONE} fontFamily={mono} fontWeight={600} fontSize={32} letterSpacing="0.05em">{it.label.toUpperCase().slice(0, 28)}</text>
+            <rect x={60} y={top + 18} width={wmax} height={64} fill="none" stroke={BONE} strokeWidth={2} strokeDasharray="10 8" />
+          </g>
+        );
         const p = spring({ frame: f - at[k], fps, config: { damping: 18, stiffness: 90 } });
-        const top = 140 + k * gap, wmax = 640, w = Math.max(8, (vals[k] / max) * wmax * p);
+        const w = Math.max(8, (vals[k] / max) * wmax * p);
         const big = vals[k] === max;
         return (
           <g key={k}>

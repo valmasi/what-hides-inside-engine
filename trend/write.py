@@ -118,7 +118,8 @@ VISUAL PLANNING RULES (STRICT, owner 2026-12-17):
      timeline: params.items = 2-5 {value: a spoken year, label: 2-4 words, word: the year as spoken} for a history beat;
      steps: params.items = 2-5 {label: 2-4 words, value: '', word: the word that names that step} for how it works;
      compare: params.items = 2-4 {label, value: a spoken number with its unit, word: that number} for sizes/amounts.
-     params.title: 2-4 words. Every year and number in items must be spoken in that beat.
+     params.title: 2-4 words. Every year and number in items must be spoken in that beat. A diagram beat may set
+     photo_id to a library photo of the real thing it explains: it is shown dimmed behind the animation.
 3. PHYSICS_DIAGRAM only when one fits exactly: energy_track (height turning into speed on a track), force_crest
    (heavier in a dip, weightless over a crest), eddy_brake (magnets braking a metal fin without contact),
    launch_profile (a launched train climbing a tall hill; params.speed / params.height like '70 mph', '155 ft').
@@ -357,8 +358,13 @@ def visuals_from(plan: dict, lib: list[dict], out: Path, boxes: dict | None = No
         ov = v.get("overlay") or {}
         overlay = {k: ov[k] for k in ("type", "value", "unit", "prefix")} if ov.get("type") in ("counter", "height") else None
         if v.get("type") == "PHYSICS_DIAGRAM":
-            vis.append({"kind": "diagram", "diagram": v["diagram"], "params": {k: x for k, x in (v.get("params") or {}).items() if x},
-                        "subject": v["diagram"].replace("_", " "), "overlay": overlay})
+            d = {"kind": "diagram", "diagram": v["diagram"], "params": {k: x for k, x in (v.get("params") or {}).items() if x},
+                 "subject": v["diagram"].replace("_", " "), "overlay": overlay}
+            if v.get("photo_id") in by_id:  # the real thing, dimmed behind the diagram
+                bg = by_id[v["photo_id"]]
+                (out / f"b{i + 1}.jpg").write_bytes(bg["data"])
+                d.update(src=f"trend/b{i + 1}.jpg", credit=bg["credit"], url=bg["url"])
+            vis.append(d)
             continue
         p = by_id[v["photo_id"]]
         name = f"b{i + 1}.jpg"

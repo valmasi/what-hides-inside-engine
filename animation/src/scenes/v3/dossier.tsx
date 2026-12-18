@@ -329,7 +329,13 @@ export const Dossier: React.FC<Props> = ({ index, total, year, tag, label, red =
       <Ground seed={seed} />
       <AbsoluteFill>
         {visual.kind === "diagram" && visual.diagram && DIAGRAMS[visual.diagram] ? (
-          React.createElement(DIAGRAMS[visual.diagram], { dur, fo: off, ...(visual.params || {}) })
+          <>
+            {/* the real photo of what the diagram explains, dimmed behind it (true photo + animation) */}
+            {visual.src ? <div style={{ position: "absolute", inset: 0, opacity: 0.32 }}>
+              <Photo src={visual.src} seed={seed} dur={dur} flash={0} fo={off} hot={0} motion="push" />
+            </div> : null}
+            {React.createElement(DIAGRAMS[visual.diagram], { dur, fo: off, ...(visual.params || {}) })}
+          </>
         ) : (visual.kind === "photo" || visual.kind === "trace") && visual.src ? (
           <>
             {cutAt >= 0 && raw >= cutAt && visual.then ? (
