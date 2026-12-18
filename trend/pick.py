@@ -106,8 +106,9 @@ def choose(scan: dict, covered: list[str], now: dt.datetime) -> list[dict]:
 def photo_score(item: dict) -> int:
     """How many of the story's real subjects have at least 2 free, licensed photos (search only, no downloads)."""
     from .assets import commons, openverse
-    score = 0
-    for sub in (item.get("subjects") or [])[:6]:
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(sub):
         q = " ".join((sub.get("query") or sub.get("subject") or "").split()[:4])
         n = 0
         for fn in (commons, openverse):
@@ -117,8 +118,10 @@ def photo_score(item: dict) -> int:
                 pass
             if n >= 2:
                 break
-        score += n >= 2
-    return score
+        return n >= 2
+    subs = (item.get("subjects") or [])[:6]
+    with ThreadPoolExecutor(max_workers=3) as ex:  # a few at a time: Commons refuses floods
+        return sum(ex.map(one, subs))
 
 
 def _nasa(q: str, now: dt.datetime) -> list[dict]:

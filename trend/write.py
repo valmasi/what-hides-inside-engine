@@ -71,7 +71,7 @@ PLAN_SCHEMA = {
 }
 
 STYLE = """FORMAT: a 30-45 second vertical Short in a dark documentary 'dossier' style, told by a calm, measured narrator.
-- 6 to 9 beats. Each beat = 1 or 2 short sentences, about 4-6 seconds spoken (8-16 words). 85-120 words in total.
+- 6 to 9 beats. Each beat = 1 or 2 short sentences, about 3-6 seconds spoken (8-16 words, never over 20). 80-110 words in total (30-42 seconds: longer Shorts lose viewers). The hook sentence: at most 10 words, ending with ? or !. The last sentence repeats the hook's key words so the Short loops.
 - Beat 1 is the hook and must work at frame 0: its FIRST sentence is a surprising question or exclamation about the
   topic, at most 10 words, ending in '?' or '!'. No 'In this video', no greetings, no channel name.
 - Then a timeline: how this came to be or how it works, using concrete years, numbers and named objects.
@@ -119,7 +119,9 @@ VISUAL PLANNING RULES (STRICT, owner 2026-12-17):
      steps: params.items = 2-5 {label: 2-4 words, value: '', word: the word that names that step} for how it works;
      compare: params.items = 2-4 {label, value: a spoken number with its unit, word: that number} for sizes/amounts.
      params.title: 2-4 words. Every year and number in items must be spoken in that beat. A diagram beat may set
-     photo_id to a library photo of the real thing it explains: it is shown dimmed behind the animation.
+     photo_id to a library photo of the real thing it explains (REQUIRED for timeline / steps / compare): it is shown
+     dimmed behind the animation. Never write a beat about something (an event, a person, a machine) that no library
+     photo shows and no diagram can draw: cut it instead.
 3. PHYSICS_DIAGRAM only when one fits exactly: energy_track (height turning into speed on a track), force_crest
    (heavier in a dip, weightless over a crest), eddy_brake (magnets braking a metal fin without contact),
    launch_profile (a launched train climbing a tall hill; params.speed / params.height like '70 mph', '155 ft').
@@ -251,8 +253,24 @@ def lint(plan: dict, lib_ids: set | None = None) -> list[str]:
     words = sum(len(b["narration"].split()) for b in plan["beats"])
     if not 5 <= len(plan["beats"]) <= 10:
         errs.append(f"{len(plan['beats'])} beats (want 6-9)")
-    if not 55 <= words <= 135:
-        errs.append(f"{words} words (want 85-120)")
+    if not 70 <= words <= 115:
+        errs.append(f"{words} words (want 80-110: the Short must land at 30-42 seconds; longer Shorts lose viewers)")
+    if plan["beats"]:
+        hook = plan["beats"][0]["narration"].strip()
+        first = re.split(r"(?<=[.?!])\s+", hook)[0]
+        if len(first.split()) > 10:
+            errs.append(f"hook sentence has {len(first.split())} words (max 10: it must be said within 3 seconds)")
+        if not first.endswith(("?", "!")):
+            errs.append("the hook sentence must end with ? or ! (a question or a surprise)")
+        stop = {"the", "a", "an", "and", "or", "of", "to", "in", "on", "it", "is", "was", "that", "this", "you", "your",
+                "for", "with", "at", "by", "as", "are", "be", "its", "it's", "from", "but", "so", "how", "why", "what"}
+        cw = lambda t: {w for w in re.findall(r"[a-z0-9']+", t.lower()) if w not in stop and len(w) > 2}
+        last = re.split(r"(?<=[.?!])\s+", plan["beats"][-1]["narration"].strip())[-1]
+        if cw(first) and len(cw(first) & cw(last)) / len(cw(first)) < 0.15:
+            errs.append("the last sentence must echo the hook's key words so the Short loops back to its start")
+    for i, b in enumerate(plan["beats"]):
+        if len(b["narration"].split()) > 20:
+            errs.append(f"beat {i + 1}: {len(b['narration'].split())} words (max 20: a picture change at least every ~6 s)")
     ids = {c["id"] for c in plan["claims"]}
     srcs = {s["id"] for s in plan["sources"]}
     for b in plan["beats"]:
@@ -294,6 +312,9 @@ def lint(plan: dict, lib_ids: set | None = None) -> list[str]:
                     errs.append(f"beat {i + 1}: diagram label '{val}' is not spoken in that beat")
             items = prm.get("items") or []
             if v.get("diagram") in ("timeline", "steps", "compare"):
+                if lib_ids and v.get("photo_id") not in lib_ids:
+                    errs.append(f"beat {i + 1}: a {v.get('diagram')} needs photo_id = the library photo of the real thing "
+                                "it is about (shown dimmed behind the animation)")
                 if not 2 <= len(items) <= 5:
                     errs.append(f"beat {i + 1}: {v.get('diagram')} needs 2-5 items")
                 for it in items:
@@ -404,7 +425,7 @@ def _size(data: bytes) -> tuple[int, int]:
 VOICE = {"engine": "gemini", "model": "gemini-3.8-flash-tts", "voice": "Charon",
          "style": ("A natural, warm British documentary narrator telling a friend something fascinating. Conversational and "
                    "curious, never announcer-like or robotic: real breaths, natural rises and falls, small emphasis on the key "
-                   "word of each sentence, a lively but unhurried pace, sentences flowing into each other without long gaps."),
+                   "word of each sentence, a brisk, energetic pace (about 3 words a second, like a great Shorts narrator), sentences flowing straight into each other with no long gaps."),
          # used automatically if the Gemini voice is unavailable
          "fallback_design": ("A calm, measured British man in his late thirties, documentary narrator. Low, warm, clear voice, "
                              "steady and confident, brisk energetic pace with no long pauses, serious but intriguing.")}

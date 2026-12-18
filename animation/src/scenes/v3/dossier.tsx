@@ -57,13 +57,10 @@ export const Ground: React.FC<{ seed?: number }> = ({ seed = 0 }) => {
       <AbsoluteFill style={{ backgroundImage: "linear-gradient(rgba(236,230,216,0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(236,230,216,0.035) 1px, transparent 1px)",
         backgroundSize: "72px 72px", backgroundPosition: `${(g * 3) % 72}px 0` }} />
       <AbsoluteFill style={{ background: "radial-gradient(ellipse at 50% 42%, rgba(70,62,50,0.35) 0%, rgba(15,14,12,0) 55%, rgba(0,0,0,0.75) 100%)" }} />
-      <svg width="100%" height="100%" style={{ position: "absolute", inset: 0, opacity: 0.13, mixBlendMode: "screen" }}>
-        <filter id={`grain${g}`}>
-          <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed={g % 97} stitchTiles="stitch" />
-          <feColorMatrix type="saturate" values="0" />
-        </filter>
-        <rect width="100%" height="100%" filter={`url(#grain${g})`} />
-      </svg>
+      {/* film grain: one noise tile made before the render (scripts/prep_frames.py), jumped to a new spot every 2
+          frames; drawing fresh SVG noise on every frame was the slowest part of the render */}
+      <AbsoluteFill style={{ opacity: 0.13, mixBlendMode: "screen", backgroundImage: `url(${staticFile("grain.png")})`,
+        backgroundSize: "512px 512px", backgroundPosition: `${Math.floor(random(`gx${g}`) * 512)}px ${Math.floor(random(`gy${g}`) * 512)}px` }} />
       {/* a few vertical film scratches that flicker */}
       {[0, 1, 2].map((k) => {
         const on = random(`s${g}-${k}`) > 0.72;
@@ -139,8 +136,14 @@ const Photo: React.FC<{ src: string; seed: number; dur: number; flash: number; f
       WebkitMaskImage: "radial-gradient(ellipse 75% 70% at 50% 50%, #000 55%, transparent 100%)" }}>
       {trace ? <TraceFilter /> : null}
       {/* the whole photo is always visible (contain); a blurred copy fills the edges, so no crop can hide the subject */}
-      <Img src={staticFile(src)} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover",
-        filter: "grayscale(1) sepia(0.28) blur(28px) brightness(0.32)", transform: "scale(1.15)" }} />
+      {/* the dark blurred backdrop is made once before the render (<name>-bg.jpg); a live 28 px blur cost every frame */}
+      {/\.jpg$/.test(src) ? (
+        <Img src={staticFile(src.replace(/\.jpg$/, "-bg.jpg"))} style={{ position: "absolute", inset: 0, width: "100%", height: "100%",
+          objectFit: "cover", transform: "scale(1.15)" }} />
+      ) : (
+        <Img src={staticFile(src)} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover",
+          filter: "grayscale(1) sepia(0.28) blur(28px) brightness(0.32)", transform: "scale(1.15)" }} />
+      )}
       <Img src={staticFile(src)} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain",
         filter: trace ? `url(#dossier-trace) brightness(${1 + flash * 0.5})` : `grayscale(1) sepia(0.22) contrast(1.1) brightness(${0.98 + flash * 0.4})`,
         transform: imgTransform }} />

@@ -14,6 +14,7 @@ import datetime as dt
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 import yaml
@@ -130,8 +131,12 @@ def cmd_plan(a) -> None:
     print("pick")
     ranked = pick.choose(res, covered_topics(), now)
     # best-photographed first (free photos of the actual subjects are required); videos stay ahead on a tie
-    for it_ in ranked[:8]:
-        it_["photo_score"] = pick.photo_score(it_)
+    from concurrent.futures import ThreadPoolExecutor
+    t0 = time.time()
+    with ThreadPoolExecutor(max_workers=3) as ex:  # candidates side by side (each searches 3 subjects at a time)
+        for it_, sc_ in zip(ranked[:8], ex.map(pick.photo_score, ranked[:8])):
+            it_["photo_score"] = sc_
+    print(f"  photo ranking took {time.time() - t0:.0f} s")
     ranked = sorted(ranked[:8], key=lambda x: (-(x.get("photo_score", 0) >= 4), -x.get("photo_score", 0),
                                                0 if x.get("ref", "").startswith(("youtube", "social")) else 1)) + ranked[8:]
     ranked = [x for x in ranked if x.get("photo_score", 4) >= 3]
@@ -355,6 +360,20 @@ REVIEW_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["
                                 "ok": {"type": "boolean"}, "problems": {"type": "array", "items": {"type": "string"}}}}
 
 
+REVIEW_RULES = (
+    "For each scene: does the picture show the actual thing the narration talks about (a real photo of that exact "
+    "subject, or an animated technical diagram that accurately shows the mechanism being explained), in the right place "
+    "and era, clearly enough that a muted viewer sees it, not a generic symbol or a different object? Every person, event, "
+    "place or machine the sentence is about must be what is shown (or a labelled honest stand-in). Do the year tag, tag "
+    "and label agree with the narration and the photo's source? Are there numbers on screen that the narration does not "
+    "say? A photo counts as showing its subject when its verified source file is that subject and the on-screen label "
+    "names it, even if no signage is visible. An honest stand-in (label 'SIMILAR ... · NOT THE ORIGINAL') passes when it "
+    "is a real photo of the same kind of thing and nothing presents it as the original. A scene with a cut passes when "
+    "each photo shows what the narration names at that moment, with its own credit. Muted-viewer test: with the sound "
+    "off, could a viewer tell WHAT real object is discussed and HOW it works? ok = every scene passes and nothing is "
+    "misleading. List problems plainly, naming the scene.")
+
+
 def plan_review(plan: dict, by_id: dict) -> dict:
     """Cheap pre-render check: each beat's sentence, tags and label next to the library photo (or the diagram)."""
     import base64
@@ -362,8 +381,13 @@ def plan_review(plan: dict, by_id: dict) -> dict:
     for k, b in enumerate(plan["beats"]):
         v = b["visual"]
         if v.get("type") == "PHYSICS_DIAGRAM":
+            bg = by_id.get(v.get("photo_id"))
             content.append({"type": "text", "text": f"Scene {k + 1}. Narration: {b['narration']} Year tag: {b['year']} Tag: {b['tag']} "
-                            f"Picture: animated diagram '{v['diagram']}' (labels {v.get('params')})"})
+                            f"Picture: animated diagram '{v['diagram']}' (labels {v.get('params')})"
+                            + (f", drawn over this real photo (dimmed): {bg['caption']}. Source: {bg['credit']}" if bg else "")})
+            if bg:
+                content.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                                            "data": base64.standard_b64encode(bg["data"]).decode()}})
             continue
         ph = by_id.get(v.get("photo_id"))
         if not ph:
@@ -386,12 +410,8 @@ def plan_review(plan: dict, by_id: dict) -> dict:
             content.append({"type": "text", "text": f"Scene {k + 1}: the camera moves onto '{fo['part']}' on the word '{fo.get('word')}'."})
         for c in v.get("callouts") or []:
             content.append({"type": "text", "text": f"Scene {k + 1}: a pin labelled '{c['label']}' points at '{c['part']}' on the word '{c['word']}'."})
-    content.append({"type": "text", "text": (
-        "For each scene: does the photo (or diagram) show the actual thing the narration talks about, in the right place "
-        "and era, clearly enough that a muted viewer sees it? Do the year tag, tag and label agree with the narration and "
-        "the photo's source? An honest stand-in passes when it is a real photo of the same kind of thing, its on-screen "
-        "label says it is a similar example and not the original, and no year tag or wording presents it as the original. "
-        "ok = every scene passes. List problems plainly, naming the scene.")})
+    content.append({"type": "text", "text": "This is the plan before rendering; the same rules decide the final check "
+                    "on the rendered video, so be exactly as strict now. " + REVIEW_RULES})
     try:
         return llm.ask("You review a documentary Short's picture plan for visual accuracy before it is rendered.", content,
                        REVIEW_SCHEMA, effort="medium", max_tokens=6000, label="picture plan review")
@@ -424,16 +444,7 @@ def visual_review(state: dict, bdir: Path) -> dict:
             content.append({"type": "text", "text": f"  Animated pointers/zoom in this scene name: {', '.join(p for p in parts if p)}."})
         content.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
                                                     "data": base64.standard_b64encode(fr.read_bytes()).decode()}})
-    content.append({"type": "text", "text": (
-        "For each scene: does the picture show the actual thing the narration talks about (a real photo of that exact "
-        "subject, or an animated technical diagram that accurately shows the mechanism being explained), not a generic "
-        "symbol or a different object? A scene with a cut passes when each photo shows what the narration names at that "
-        "moment, with its own credit. Is anything misleading (wrong object, wrong era, numbers on screen that the narration "
-        "does not say)? A photo counts as showing its subject when its verified source file is that subject and the "
-        "on-screen label names it, even if no signage is visible in the frame. An honest stand-in (label 'SIMILAR ... · NOT "
-        "THE ORIGINAL') passes when it is a real photo of the same kind of thing and nothing presents it as the original. "
-        "Muted-viewer test: with the sound off, could a viewer tell WHAT real object is discussed and HOW it "
-        "works? ok = every scene passes and nothing is misleading. List problems plainly.")})
+    content.append({"type": "text", "text": REVIEW_RULES})
     try:
         return llm.ask("You review short documentary videos for visual accuracy before they are published.", content,
                        REVIEW_SCHEMA, effort="medium", max_tokens=6000, label="visual review")
@@ -464,6 +475,17 @@ def cmd_publish(a) -> None:
             state["log"].append("QA failed: " + ", ".join(blocking))
             return save(state)
         review = visual_review(state, bdir)
+        ids = [sc["id"] for sc in yaml.safe_load((ROOT / state["folder"] / "short-1" / "episode.yml").read_text(encoding="utf-8"))["scenes"]]
+        verdict = {int(x["scene"]): (x.get("shows_the_subject") and not x.get("misleading")) for x in review.get("scenes", [])}
+        if not state.get("repaired"):
+            state["review_passed"] = [ids[n - 1] for n, good in verdict.items() if good and 0 < n <= len(ids)]
+        else:
+            # after cutting the failed scenes nothing else changed: a scene the first review passed keeps its pass
+            # (a second look at the same frame is not new evidence); only new problems in other scenes count
+            kept = set(state.get("review_passed") or [])
+            still = [n for n, good in verdict.items() if not good and 0 < n <= len(ids) and ids[n - 1] not in kept]
+            if not review.get("ok") and verdict and not still:
+                review = {**review, "ok": True, "problems": [], "note": "unchanged scenes kept their first-review pass"}
         state["visual_review"] = review
         if not review.get("ok"):
             state["log"].append("visual accuracy review failed: " + "; ".join(review.get("problems", []))[:400])

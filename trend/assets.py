@@ -37,6 +37,21 @@ class NoAccuratePicture(RuntimeError):
         self.missing, self.visuals = missing, visuals
 
 
+_SEARCHES: dict = {}  # (site, query, n) -> results: ranking and the library ask the same questions; ask once
+
+
+def _memo(site):
+    def wrap(fn):
+        def inner(query: str, n: int = 4) -> list[dict]:
+            k = (site, query.strip().lower(), n)
+            if k not in _SEARCHES:
+                _SEARCHES[k] = fn(query, n)
+            return [dict(x) for x in _SEARCHES[k]]
+        return inner
+    return wrap
+
+
+@_memo("commons")
 def commons(query: str, n: int = 4) -> list[dict]:
     p = {"action": "query", "format": "json", "generator": "search", "gsrsearch": f"{query} filetype:bitmap",
          "gsrnamespace": 6, "gsrlimit": 20, "prop": "imageinfo", "iiprop": "url|extmetadata|size|mime", "iiurlwidth": 1280}
@@ -63,6 +78,7 @@ def commons(query: str, n: int = 4) -> list[dict]:
 _OPENVERSE = {"off": False}
 
 
+@_memo("openverse")
 def openverse(query: str, n: int = 4) -> list[dict]:
     """Openverse limits anonymous searches; after its first refusal the run uses Wikimedia Commons only."""
     if _OPENVERSE["off"]:

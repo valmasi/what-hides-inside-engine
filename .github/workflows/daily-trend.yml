@@ -71,6 +71,7 @@ jobs:
           bash scripts/setup_render.sh > /dev/null
           (cd animation && npm ci --no-audit --no-fund > /dev/null && npx remotion browser ensure > /dev/null && npx tsc --noEmit)
           set -o pipefail
+          python scripts/prep_frames.py
           bash scripts/render_episode.sh "${{ steps.plan.outputs.episode }}" > build/render.log 2>&1 || { tail -5 build/render.log | grep -iE "error|fail" || true; exit 1; }
           grep -E "^(narrate_s|sound_s|remotion_render_s)=" build/render.log || true
           (cd animation && npx remotion still src/index.ts DossierCover ../build/trend/cover.png --props=../build/trend/cover_props.json --log=error)
