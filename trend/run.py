@@ -275,6 +275,7 @@ def cmd_resume(a) -> None:
         sc["narration"] = write.spoken(sc["narration"])
         sc["props"].update(index=k, total=n)
         v = sc["props"]["visual"]
+        v.pop("clip", None), v.pop("clip_seconds", None)  # AI clips are never kept: a re-render uses the still photo
         sc["illustrative"] = v.get("kind") in ("diagram", "trace")
         if v.get("kind") == "diagram":
             continue
