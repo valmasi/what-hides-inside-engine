@@ -5,8 +5,12 @@ import React, { useMemo } from "react";
 import { interpolate, useCurrentFrame } from "remotion";
 import { getLength, getPointAtLength as rawPoint, getTangentAtLength as rawTangent } from "@remotion/paths";
 import { loadFont as loadMono } from "@remotion/google-fonts/IBMPlexMono";
+import { loadFont as loadSerif } from "@remotion/google-fonts/LibreBaskerville";
+import { spring, useVideoConfig } from "remotion";
+import { useScene } from "../../lib/timeline";
 
 const mono = loadMono("normal", { weights: ["400", "600"], subsets: ["latin"] }).fontFamily;
+const serifD = loadSerif("normal", { weights: ["700"], subsets: ["latin"] }).fontFamily;
 const BONE = "#ece6d8";
 const RED = "#e2453a";
 const DIM = "rgba(236,230,216,0.35)";
@@ -176,7 +180,113 @@ export const LaunchProfile: React.FC<{ dur: number; fo: number; speed?: string; 
   );
 };
 
+// ---- general-purpose explainers (owner 2026-12-18: "true photos + animations" in every video) --------------------
+type Item = { label: string; value?: string; word?: string };
+const nrm = (w: string) => w.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** The frame (in the diagram's own clock) at which each item appears: when its word is spoken, else evenly spread. */
+function useItemTimes(items: Item[], dur: number, fo: number) {
+  const sc = useScene();
+  const { fps } = useVideoConfig();
+  return items.map((it, k) => {
+    const w = it.word ? sc.words.find((x) => nrm(x.w) === nrm(it.word!)) : undefined;
+    return w ? Math.round(w.s * fps) + fo : Math.round(8 + (k * (dur * 0.75)) / Math.max(1, items.length));
+  });
+}
+
+/** Timeline: a line draws down; each year lands with its event as it is spoken; the newest one is red. */
+export const TimelineD: React.FC<{ dur: number; fo: number; items?: Item[]; title?: string }> = ({ dur, fo, items = [], title }) => {
+  const f = useCurrentFrame() + fo;
+  const { fps } = useVideoConfig();
+  const its = items.slice(0, 5);
+  const at = useItemTimes(its, dur, fo);
+  const n = Math.max(1, its.length);
+  const y = (k: number) => 130 + (k * 640) / Math.max(1, n - 1 || 1);
+  const shown = at.filter((t) => f >= t).length;
+  const lineTo = shown ? y(Math.min(n - 1, shown - 1)) : 130;
+  return (
+    <Zone>
+      {title ? <Label x={40} y={60} text={title.toUpperCase()} size={34} o={0.8} /> : null}
+      <line x1={190} y1={130} x2={190} y2={interpolate(f, [0, 12], [130, lineTo], clamp)} stroke={DIM} strokeWidth={4} />
+      {its.map((it, k) => {
+        const p = spring({ frame: f - at[k], fps, config: { damping: 14, stiffness: 160 } });
+        if (f < at[k]) return null;
+        const hot = k === shown - 1;
+        return (
+          <g key={k} opacity={Math.min(1, p * 1.5)} transform={`translate(${(1 - p) * -30} 0)`}>
+            <circle cx={190} cy={y(k)} r={hot ? 18 : 12} fill={hot ? RED : BONE} />
+            <text x={160} y={y(k) + 16} textAnchor="end" fill={hot ? RED : BONE} fontFamily={serifD} fontWeight={700} fontSize={46}>{it.value || ""}</text>
+            <text x={230} y={y(k) + 14} fill={BONE} fontFamily={mono} fontWeight={600} fontSize={34} letterSpacing="0.06em">{it.label.toUpperCase().slice(0, 30)}</text>
+          </g>
+        );
+      })}
+    </Zone>
+  );
+};
+
+/** Steps: how it works, one box per step, each with an arrow, appearing as its word is spoken; the current step is red. */
+export const StepsD: React.FC<{ dur: number; fo: number; items?: Item[]; title?: string }> = ({ dur, fo, items = [], title }) => {
+  const f = useCurrentFrame() + fo;
+  const { fps } = useVideoConfig();
+  const its = items.slice(0, 5);
+  const at = useItemTimes(its, dur, fo);
+  const n = Math.max(1, its.length);
+  const gap = 680 / n, bh = Math.min(120, gap - 46);
+  const shown = at.filter((t) => f >= t).length;
+  return (
+    <Zone>
+      {title ? <Label x={40} y={60} text={title.toUpperCase()} size={34} o={0.8} /> : null}
+      {its.map((it, k) => {
+        if (f < at[k]) return null;
+        const p = spring({ frame: f - at[k], fps, config: { damping: 14, stiffness: 170 } });
+        const top = 110 + k * gap, hot = k === shown - 1;
+        return (
+          <g key={k} opacity={Math.min(1, p * 1.5)} transform={`translate(0 ${(1 - p) * 24})`}>
+            {k > 0 ? <path d={`M 480 ${top - 44} L 480 ${top - 8} M 464 ${top - 22} L 480 ${top - 6} L 496 ${top - 22}`} stroke={hot ? RED : DIM} strokeWidth={5} fill="none" /> : null}
+            <rect x={120} y={top} width={720} height={bh} rx={10} fill="rgba(236,230,216,0.06)" stroke={hot ? RED : BONE} strokeWidth={hot ? 5 : 3} />
+            <text x={160} y={top + bh / 2 + 14} fill={hot ? RED : BONE} fontFamily={serifD} fontWeight={700} fontSize={40}>{k + 1}</text>
+            <text x={220} y={top + bh / 2 + 12} fill={BONE} fontFamily={mono} fontWeight={600} fontSize={32} letterSpacing="0.04em">{it.label.toUpperCase().slice(0, 30)}</text>
+          </g>
+        );
+      })}
+    </Zone>
+  );
+};
+
+/** Comparison: bars grow to spoken numbers (same unit), each as its word is spoken; the largest is red. */
+export const CompareD: React.FC<{ dur: number; fo: number; items?: Item[]; title?: string }> = ({ dur, fo, items = [], title }) => {
+  const f = useCurrentFrame() + fo;
+  const { fps } = useVideoConfig();
+  const its = items.slice(0, 4);
+  const at = useItemTimes(its, dur, fo);
+  const vals = its.map((it) => parseFloat((it.value || "0").replace(/[^0-9.]/g, "")) || 0);
+  const max = Math.max(...vals, 1);
+  const n = Math.max(1, its.length);
+  const gap = 640 / n;
+  return (
+    <Zone>
+      {title ? <Label x={40} y={60} text={title.toUpperCase()} size={34} o={0.8} /> : null}
+      {its.map((it, k) => {
+        if (f < at[k]) return null;
+        const p = spring({ frame: f - at[k], fps, config: { damping: 18, stiffness: 90 } });
+        const top = 140 + k * gap, wmax = 640, w = Math.max(8, (vals[k] / max) * wmax * p);
+        const big = vals[k] === max;
+        return (
+          <g key={k}>
+            <text x={60} y={top} fill={BONE} fontFamily={mono} fontWeight={600} fontSize={32} letterSpacing="0.05em">{it.label.toUpperCase().slice(0, 28)}</text>
+            <rect x={60} y={top + 18} width={w} height={64} fill={big ? RED : BONE} opacity={big ? 0.95 : 0.8} />
+            <text x={60 + w + 18} y={top + 64} fill={big ? RED : BONE} fontFamily={serifD} fontWeight={700} fontSize={44} opacity={p}>{it.value}</text>
+          </g>
+        );
+      })}
+    </Zone>
+  );
+};
+
 export const DIAGRAMS: Record<string, React.FC<any>> = {
+  timeline: TimelineD,
+  steps: StepsD,
+  compare: CompareD,
   energy_track: EnergyTrack,
   force_crest: ForceCrest,
   eddy_brake: EddyBrake,

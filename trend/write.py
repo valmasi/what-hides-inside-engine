@@ -41,14 +41,21 @@ PLAN_SCHEMA = {
                 "year": {"type": "string"}, "tag": {"type": "string"}, "label": {"type": "string"},
                 "red": {"type": "array", "items": {"type": "string"}}, "illustrative": {"type": "boolean"},
                 "visual": {"type": "object", "additionalProperties": False,
-                           "required": ["type", "photo_id", "motion", "diagram", "params", "overlay", "focus", "switch"],
+                           "required": ["type", "photo_id", "motion", "diagram", "params", "overlay", "focus", "switch", "callouts"],
                            "properties": {
                                "type": {"type": "string", "enum": ["REAL_PHOTO", "PHYSICS_DIAGRAM"]},
                                "photo_id": {"type": "string"},
                                "motion": {"type": "string", "enum": ["push", "pull", "pan-left", "pan-right", "tilt-up", "tilt-down"]},
-                               "diagram": {"type": "string", "enum": ["", "energy_track", "force_crest", "eddy_brake", "launch_profile"]},
-                               "params": {"type": "object", "additionalProperties": False, "required": ["speed", "height"],
-                                          "properties": {"speed": {"type": "string"}, "height": {"type": "string"}}},
+                               "diagram": {"type": "string", "enum": ["", "timeline", "steps", "compare", "energy_track", "force_crest", "eddy_brake", "launch_profile"]},
+                               "params": {"type": "object", "additionalProperties": False, "required": ["speed", "height", "title", "items"],
+                                          "properties": {"speed": {"type": "string"}, "height": {"type": "string"}, "title": {"type": "string"},
+                                                         "items": {"type": "array", "items": {"type": "object", "additionalProperties": False,
+                                                                   "required": ["label", "value", "word"],
+                                                                   "properties": {"label": {"type": "string"}, "value": {"type": "string"},
+                                                                                  "word": {"type": "string"}}}}}},
+                               "callouts": {"type": "array", "items": {"type": "object", "additionalProperties": False,
+                                            "required": ["part", "label", "word"],
+                                            "properties": {"part": {"type": "string"}, "label": {"type": "string"}, "word": {"type": "string"}}}},
                                "overlay": {"type": "object", "additionalProperties": False, "required": ["type", "value", "unit", "prefix"],
                                            "properties": {"type": {"type": "string", "enum": ["none", "counter", "height"]},
                                                           "value": {"type": "number"}, "unit": {"type": "string"},
@@ -102,6 +109,16 @@ VISUAL PLANNING RULES (STRICT, owner 2026-12-17):
      the wing flap), set focus.word = the word that names it and focus.part = a short plain description of that part
      as it appears in the photo; the camera moves onto it as it is spoken. Else both "". Only parts you can be sure
      are visible in that photo (its caption says so).
+2c. ANIMATION IN EVERY SHORT (owner 2026-12-18: "true photos + animations" to explain better): at least 2 beats must
+   animate the explanation, using any of:
+   - callouts on a REAL_PHOTO: up to 3 {part, label, word}: a red pin + leader line + 1-3 word label appears on that
+     visible part of the photo exactly when its word is spoken (e.g. part 'the strainer lever on the side', label
+     'STRAINER', word 'lever'). Only parts the photo's caption shows.
+   - focus (above), or one of these animated diagrams (PHYSICS_DIAGRAM, photo_id ''):
+     timeline: params.items = 2-5 {value: a spoken year, label: 2-4 words, word: the year as spoken} for a history beat;
+     steps: params.items = 2-5 {label: 2-4 words, value: '', word: the word that names that step} for how it works;
+     compare: params.items = 2-4 {label, value: a spoken number with its unit, word: that number} for sizes/amounts.
+     params.title: 2-4 words. Every year and number in items must be spoken in that beat.
 3. PHYSICS_DIAGRAM only when one fits exactly: energy_track (height turning into speed on a track), force_crest
    (heavier in a dip, weightless over a crest), eddy_brake (magnets braking a metal fin without contact),
    launch_profile (a launched train climbing a tall hill; params.speed / params.height like '70 mph', '155 ft').
@@ -256,7 +273,8 @@ def lint(plan: dict, lib_ids: set | None = None) -> list[str]:
         lab_nums = re.findall(r"\d+(?:\.\d+)?", (b.get("label") or "").replace(",", ""))
         if lab_nums and not all(n in spoken_nums for n in lab_nums):
             errs.append(f"beat {i + 1}: label '{b['label']}' shows a number not spoken in that beat")
-    diagrams = {"energy_track", "force_crest", "eddy_brake", "launch_profile"}
+    diagrams = {"timeline", "steps", "compare", "energy_track", "force_crest", "eddy_brake", "launch_profile"}
+    animated = 0
     uses: dict[str, int] = {}
     standins = 0
     for i, b in enumerate(plan["beats"]):
@@ -267,9 +285,20 @@ def lint(plan: dict, lib_ids: set | None = None) -> list[str]:
                 errs.append("beat 1 (the hook) must be a REAL_PHOTO")
             if v.get("diagram") not in diagrams:
                 errs.append(f"beat {i + 1}: PHYSICS_DIAGRAM needs one of {sorted(diagrams)}")
-            for val in (v.get("params") or {}).values():
+            animated += 1
+            prm = v.get("params") or {}
+            for key in ("speed", "height"):
+                val = prm.get(key) or ""
                 if re.findall(r"\d+", val) and not any(n in spoken_b for n in re.findall(r"\d+", val)):
                     errs.append(f"beat {i + 1}: diagram label '{val}' is not spoken in that beat")
+            items = prm.get("items") or []
+            if v.get("diagram") in ("timeline", "steps", "compare"):
+                if not 2 <= len(items) <= 5:
+                    errs.append(f"beat {i + 1}: {v.get('diagram')} needs 2-5 items")
+                for it in items:
+                    for n in re.findall(r"\d+(?:\.\d+)?", (it.get("value") or "").replace(",", "")):
+                        if n not in spoken_b:
+                            errs.append(f"beat {i + 1}: '{it.get('value')}' is not spoken in that beat")
         else:
             pid = v.get("photo_id", "")
             if lib_ids is not None and pid not in lib_ids:
@@ -285,6 +314,14 @@ def lint(plan: dict, lib_ids: set | None = None) -> list[str]:
                 if re.sub(r"[^a-z0-9']", "", (sw.get("at_word") or "").lower()) not in spoken_words:
                     errs.append(f"beat {i + 1}: switch.at_word '{sw.get('at_word')}' must be one word spoken in that beat")
                 uses[sw["photo_id"]] = uses.get(sw["photo_id"], 0) + 1
+            cos = v.get("callouts") or []
+            if len(cos) > 3:
+                errs.append(f"beat {i + 1}: at most 3 callouts")
+            for c in cos:
+                if re.sub(r"[^a-z0-9']", "", (c.get("word") or "").lower()) not in spoken_words:
+                    errs.append(f"beat {i + 1}: callout word '{c.get('word')}' must be spoken in that beat")
+            if cos or (fo.get("part")):
+                animated += 1
             if lib_ids is not None and pid in SIMILAR:
                 standins += 1
                 if b.get("year"):
@@ -296,6 +333,8 @@ def lint(plan: dict, lib_ids: set | None = None) -> list[str]:
             num = f"{ov.get('value', 0):g}"
             if num not in spoken_b:
                 errs.append(f"beat {i + 1}: overlay number {num} is not spoken in that beat")
+    if lib_ids is not None and animated < 2:
+        errs.append(f"only {animated} animated beat(s): at least 2 beats need callouts, a focus or an animated diagram")
     if standins > 3:
         errs.append(f"{standins} similar-example photos (at most 3)")
     if any(n > 2 for n in uses.values()):
@@ -329,6 +368,10 @@ def visuals_from(plan: dict, lib: list[dict], out: Path, boxes: dict | None = No
         item = {"kind": "photo", "src": f"trend/{name}", "subject": p["caption"], "url": p["url"], "credit": p["credit"],
                 "label": standin_label(p) if standin else p.get("label", ""), "standin": standin,
                 "motion": v.get("motion", "push"), "overlay": overlay, "w": w, "h": h}
+        cos = [{"box": (boxes or {}).get((i, k)), "word": c["word"], "label": c["label"]} for k, c in enumerate(v.get("callouts") or [])]
+        cos = [c for c in cos if c["box"]]
+        if cos:
+            item["callouts"] = cos
         fo = v.get("focus") or {}
         box = (boxes or {}).get(i)
         if fo.get("part") and box:

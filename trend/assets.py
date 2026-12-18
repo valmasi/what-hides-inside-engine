@@ -297,15 +297,23 @@ def frame_parts(plan: dict, lib: list[dict]) -> dict:
     """Where in each photo is the part the narrator names (focus.part)? -> {beat index: [x0, y0, x1, y1] fractions}.
     Parts that are not clearly visible are left out, so the camera only moves onto something that is really there."""
     by_id = {p["id"]: p for p in lib}
-    asks = [(i, b) for i, b in enumerate(plan["beats"])
-            if b["visual"].get("type") == "REAL_PHOTO" and (b["visual"].get("focus") or {}).get("part") and b["visual"].get("photo_id") in by_id]
+    # one request per thing to find: the focus part (key = beat index) and each callout (key = (beat, n))
+    asks = []
+    for i, b in enumerate(plan["beats"]):
+        v = b["visual"]
+        if v.get("type") != "REAL_PHOTO" or v.get("photo_id") not in by_id:
+            continue
+        if (v.get("focus") or {}).get("part"):
+            asks.append((i, v["photo_id"], v["focus"]["part"]))
+        for k, c in enumerate(v.get("callouts") or []):
+            asks.append(((i, k), v["photo_id"], c["part"]))
     if not asks:
         return {}
     content: list = []
-    for i, b in asks:
-        content.append({"type": "text", "text": f"beat_id {i}: find '{b['visual']['focus']['part']}' in this photo."})
+    for n, (key, pid, part) in enumerate(asks):
+        content.append({"type": "text", "text": f"beat_id {n}: find '{part}' in this photo."})
         content.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
-                                                    "data": base64.standard_b64encode(by_id[b['visual']['photo_id']]['data']).decode()}})
+                                                    "data": base64.standard_b64encode(by_id[pid]['data']).decode()}})
     content.append({"type": "text", "text": "For each beat_id: found = true only if that part is clearly visible; then give its "
                     "bounding box as fractions of the image width/height (0-1, x0<x1, y0<y1), snug around the part."})
     try:
@@ -316,7 +324,9 @@ def frame_parts(plan: dict, lib: list[dict]) -> dict:
     out = {}
     for bx in r.get("boxes", []):
         x0, y0, x1, y1 = (max(0.0, min(1.0, float(bx[k]))) for k in ("x0", "y0", "x1", "y1"))
-        if bx.get("found") and x1 - x0 > 0.03 and y1 - y0 > 0.03 and (x1 - x0) * (y1 - y0) < 0.8:
-            out[int(bx["beat_id"])] = [round(x0, 3), round(y0, 3), round(x1, 3), round(y1, 3)]
+        if bx.get("found") and x1 - x0 > 0.02 and y1 - y0 > 0.02 and (x1 - x0) * (y1 - y0) < 0.8:
+            n = int(bx["beat_id"])
+            if 0 <= n < len(asks):
+                out[asks[n][0]] = [round(x0, 3), round(y0, 3), round(x1, 3), round(y1, 3)]
     print(f"  part framing: {len(out)} of {len(asks)} named parts located")
     return out

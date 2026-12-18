@@ -25,7 +25,8 @@ type Visual = { kind: "photo" | "trace" | "icon" | "diagram"; src?: string; clip
   subject?: string; motion?: Motion; diagram?: string; params?: Record<string, string>; overlay?: Overlay;
   then?: { src: string; kind?: "photo" | "trace"; motion?: Motion; at_word?: string; label?: string; w?: number; h?: number;
     focus?: { box: number[]; word: string } };
-  w?: number; h?: number; focus?: { box: number[]; word: string; label?: string } };
+  w?: number; h?: number; focus?: { box: number[]; word: string; label?: string };
+  callouts?: { box: number[]; word: string; label: string }[] };
 type Motion = "push" | "pull" | "pan-left" | "pan-right" | "tilt-up" | "tilt-down";
 
 /** Edge-detect filter: turns a real photo of the subject into a technical line drawing (bone lines on dark). */
@@ -93,6 +94,7 @@ const Paper: React.FC<{ text: string; at: number; size: number; rotate: number; 
 
 /** Archival photo: silver tone, slow push-in, soft edges, corner registration marks. */
 type Focus = { box: number[]; at: number; w: number; h: number };
+type Callout = { box: number[]; at: number; label: string };
 const ZW = 960, ZH = 860; // picture zone
 
 /** Zoom/translate that brings a box (fractions of the photo) to the zone centre, for an object-fit: contain photo. */
@@ -107,7 +109,7 @@ function focusXform(fc: Focus) {
 }
 
 const Photo: React.FC<{ src: string; seed: number; dur: number; flash: number; fo: number; hot: number; trace?: boolean; motion?: Motion;
-  clip?: string; clipSeconds?: number; focus?: Focus }> = ({ src, seed, dur, flash, fo, hot, trace, motion = "push", clip, clipSeconds = 0, focus }) => {
+  clip?: string; clipSeconds?: number; focus?: Focus; callouts?: Callout[]; w?: number; h?: number }> = ({ src, seed, dur, flash, fo, hot, trace, motion = "push", clip, clipSeconds = 0, focus, callouts = [], w: iw, h: ih }) => {
   const f = useCurrentFrame() + fo;
   const { fps } = useVideoConfig();
   const punch = hot > 0 ? spring({ frame: f - hot, fps, config: { damping: 12, stiffness: 180 } }) : 0;
@@ -116,10 +118,11 @@ const Photo: React.FC<{ src: string; seed: number; dur: number; flash: number; f
   const zoomed = motion === "push" || motion === "pull" ? false : true;
   // gentle moves on a whole (contained) photo, so the subject stays in frame
   // an AI-animated clip already moves: no extra camera move on top of it
-  const z = clip ? 1 + punch * 0.03 : (motion === "pull" ? 1.1 - 0.1 * k : zoomed ? 1.1 : 1.0 + 0.08 * k) + punch * 0.05;
-  const panX = clip ? 0 : motion === "pan-right" ? 4 - 8 * k : motion === "pan-left" ? -4 + 8 * k : 0;
-  const panY = clip ? 0 : motion === "tilt-up" ? -4 + 8 * k : motion === "tilt-down" ? 4 - 8 * k : 0;
-  const dx = zoomed ? 0 : (random(`dx${seed}`) - 0.5) * 60;
+  const still = clip || callouts.length > 0; // callouts need a steady picture (gentle push only)
+  const z = clip ? 1 + punch * 0.03 : callouts.length ? 1 + 0.05 * k : (motion === "pull" ? 1.1 - 0.1 * k : zoomed ? 1.1 : 1.0 + 0.08 * k) + punch * 0.05;
+  const panX = still ? 0 : motion === "pan-right" ? 4 - 8 * k : motion === "pan-left" ? -4 + 8 * k : 0;
+  const panY = still ? 0 : motion === "tilt-up" ? -4 + 8 * k : motion === "tilt-down" ? 4 - 8 * k : 0;
+  const dx = zoomed || callouts.length ? 0 : (random(`dx${seed}`) - 0.5) * 60;
   const o = interpolate(f, [0, 8], [0, 1], clamp);
   // the camera moves onto the part the narrator names, as it is named (owner 2026-12-18: photos in step with the voice)
   const fx = focus && !clip ? focusXform(focus) : null;
@@ -154,6 +157,26 @@ const Photo: React.FC<{ src: string; seed: number; dur: number; flash: number; f
           <div style={{ ...st, left: x + w - L, top: y + h - L, borderWidth: "0 4px 4px 0" }} />
         </>);
       })() : null}
+      {callouts.length && iw && ih ? callouts.map((c, i) => {
+        // a red pin on the real part, a leader line and its label, appearing as the narrator names it
+        if (f < c.at) return null;
+        const p = spring({ frame: f - c.at, fps, config: { damping: 16, stiffness: 150 } });
+        const s0 = Math.min(ZW / iw, ZH / ih), dw = iw * s0, dh = ih * s0, ox = (ZW - dw) / 2, oy = (ZH - dh) / 2;
+        const px0 = ox + ((c.box[0] + c.box[2]) / 2) * dw, py0 = oy + ((c.box[1] + c.box[3]) / 2) * dh;
+        const Zc = fx ? fz : z, tx = fx ? ftx : 0, ty = fx ? fty : 0;
+        const px = ZW / 2 + (px0 - ZW / 2) * Zc + tx, py = ZH / 2 + (py0 - ZH / 2) * Zc + ty;
+        const right = px < ZW / 2, lx = right ? Math.min(ZW - 40, px + 150) : Math.max(40, px - 150);
+        const ly = Math.max(60, Math.min(ZH - 60, py - 90 + i * 8));
+        return (
+          <svg key={i} width={ZW} height={ZH} style={{ position: "absolute", inset: 0, overflow: "visible", opacity: Math.min(1, p * 1.4) }}>
+            <circle cx={px} cy={py} r={10 + 14 * (1 - Math.min(1, p))} fill="none" stroke={RED} strokeWidth={4} />
+            <circle cx={px} cy={py} r={6} fill={RED} />
+            <polyline points={`${px},${py} ${px + (lx - px) * 0.35 * p},${ly + (py - ly) * (1 - p)} ${px + (lx - px) * p},${ly}`} fill="none" stroke={RED} strokeWidth={3} />
+            <text x={lx} y={ly - 12} textAnchor={right ? "start" : "end"} fill={BONE} fontFamily={mono} fontWeight={600} fontSize={30}
+              letterSpacing="0.06em" style={{ paintOrder: "stroke", stroke: "rgba(0,0,0,0.85)", strokeWidth: 8 }}>{c.label.toUpperCase().slice(0, 24)}</text>
+          </svg>
+        );
+      }) : null}
       {clip ? (
         <Sequence from={-fo} durationInFrames={Math.max(1, Math.round(clipSeconds * fps) - 2)} layout="none">
           <OffthreadVideo src={staticFile(clip)} muted style={{ position: "absolute", inset: 0, width: "100%", height: "100%",
@@ -294,6 +317,10 @@ export const Dossier: React.FC<Props> = ({ index, total, year, tag, label, red =
   const focus2 = visual.then?.focus && fw2 && visual.then.w && visual.then.h && cutAt >= 0
     ? { box: visual.then.focus.box, at: Math.round(fw2.s * fps) - cutAt, w: visual.then.w, h: visual.then.h } : undefined;
   const afterCut = cutAt >= 0 && raw >= cutAt && !!visual.then;
+  const callouts = (visual.callouts || []).map((c) => {
+    const cw = sc.words.find((w) => norm(w.w) === norm(c.word));
+    return { box: c.box, label: c.label, at: cw ? Math.round(cw.s * fps) + off : Math.round(dur * 0.4) };
+  });
   const shownLabel = afterCut ? (visual.then!.label || label) : focus1 && f >= focus1.at && visual.focus?.label ? visual.focus.label : label;
   const firstClaim = sc.claims[0];
   const src = firstClaim && tl.sources ? tl.sources[firstClaim] : undefined;
@@ -310,7 +337,7 @@ export const Dossier: React.FC<Props> = ({ index, total, year, tag, label, red =
                 hot={0} trace={visual.then.kind === "trace"} motion={visual.then.motion} focus={focus2} />
             ) : (
               <Photo src={visual.src} seed={seed} dur={dur} flash={flash} fo={off} hot={hot} trace={visual.kind === "trace"} motion={visual.motion}
-                clip={visual.clip} clipSeconds={visual.clip_seconds} focus={focus1} />
+                clip={visual.clip} clipSeconds={visual.clip_seconds} focus={focus1} callouts={callouts} w={visual.w} h={visual.h} />
             )}
             {/* the label names what is on screen right now, from the start of each picture */}
             {shownLabel ? <div style={{ position: "absolute", top: 1120, width: "100%", textAlign: "center", fontFamily: mono, fontWeight: 600,

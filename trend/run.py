@@ -384,6 +384,8 @@ def plan_review(plan: dict, by_id: dict) -> dict:
         fo = v.get("focus") or {}
         if fo.get("part"):
             content.append({"type": "text", "text": f"Scene {k + 1}: the camera moves onto '{fo['part']}' on the word '{fo.get('word')}'."})
+        for c in v.get("callouts") or []:
+            content.append({"type": "text", "text": f"Scene {k + 1}: a pin labelled '{c['label']}' points at '{c['part']}' on the word '{c['word']}'."})
     content.append({"type": "text", "text": (
         "For each scene: does the photo (or diagram) show the actual thing the narration talks about, in the right place "
         "and era, clearly enough that a muted viewer sees it? Do the year tag, tag and label agree with the narration and "
