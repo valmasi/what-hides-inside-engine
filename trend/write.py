@@ -41,7 +41,7 @@ PLAN_SCHEMA = {
                 "year": {"type": "string"}, "tag": {"type": "string"}, "label": {"type": "string"},
                 "red": {"type": "array", "items": {"type": "string"}}, "illustrative": {"type": "boolean"},
                 "visual": {"type": "object", "additionalProperties": False,
-                           "required": ["type", "photo_id", "motion", "diagram", "params", "overlay"],
+                           "required": ["type", "photo_id", "motion", "diagram", "params", "overlay", "focus", "switch"],
                            "properties": {
                                "type": {"type": "string", "enum": ["REAL_PHOTO", "PHYSICS_DIAGRAM"]},
                                "photo_id": {"type": "string"},
@@ -52,7 +52,11 @@ PLAN_SCHEMA = {
                                "overlay": {"type": "object", "additionalProperties": False, "required": ["type", "value", "unit", "prefix"],
                                            "properties": {"type": {"type": "string", "enum": ["none", "counter", "height"]},
                                                           "value": {"type": "number"}, "unit": {"type": "string"},
-                                                          "prefix": {"type": "string"}}}}}}}},
+                                                          "prefix": {"type": "string"}}},
+                               "focus": {"type": "object", "additionalProperties": False, "required": ["word", "part"],
+                                         "properties": {"word": {"type": "string"}, "part": {"type": "string"}}},
+                               "switch": {"type": "object", "additionalProperties": False, "required": ["photo_id", "at_word"],
+                                          "properties": {"photo_id": {"type": "string"}, "at_word": {"type": "string"}}}}}}}},
         "cover": {"type": "object", "additionalProperties": False, "required": ["lines", "red", "year"],
                   "properties": {"lines": {"type": "array", "items": {"type": "string"}},
                                  "red": {"type": "string"}, "year": {"type": "string"}}},
@@ -90,6 +94,14 @@ VISUAL PLANNING RULES (STRICT, owner 2026-12-17):
    picture were the original ("this is the 1936 lift").
    Camera move (motion): push / pull / pan-left / pan-right / tilt-up / tilt-down (tilt-up shows height, pans follow
    tracks or rows, push-in for a hook or a detail).
+2b. PICTURES IN STEP WITH THE VOICE (owner 2026-12-18): the viewer must see each thing at the moment it is named.
+   - Each beat's first photo shows what the beat's first sentence is about.
+   - switch: if the beat names a second thing that has its own library photo, cut to it ON the word that names it
+     (switch.photo_id + switch.at_word = that exact word from the narration, e.g. 'lever'); else both "".
+   - focus: if the sentence names a visible PART of the pictured thing (the screws round the rim, the strainer lever,
+     the wing flap), set focus.word = the word that names it and focus.part = a short plain description of that part
+     as it appears in the photo; the camera moves onto it as it is spoken. Else both "". Only parts you can be sure
+     are visible in that photo (its caption says so).
 3. PHYSICS_DIAGRAM only when one fits exactly: energy_track (height turning into speed on a track), force_crest
    (heavier in a dip, weightless over a crest), eddy_brake (magnets braking a metal fin without contact),
    launch_profile (a launched train climbing a tall hill; params.speed / params.height like '70 mph', '155 ft').
@@ -263,6 +275,16 @@ def lint(plan: dict, lib_ids: set | None = None) -> list[str]:
             if lib_ids is not None and pid not in lib_ids:
                 errs.append(f"beat {i + 1}: photo_id '{pid}' is not in the picture library")
             uses[pid] = uses.get(pid, 0) + 1
+            spoken_words = {re.sub(r"[^a-z0-9']", "", w.lower()) for w in b["narration"].split()}
+            fo, sw = v.get("focus") or {}, v.get("switch") or {}
+            if fo.get("part") and re.sub(r"[^a-z0-9']", "", (fo.get("word") or "").lower()) not in spoken_words:
+                errs.append(f"beat {i + 1}: focus.word '{fo.get('word')}' must be one word spoken in that beat")
+            if sw.get("photo_id"):
+                if lib_ids is not None and sw["photo_id"] not in lib_ids:
+                    errs.append(f"beat {i + 1}: switch photo '{sw['photo_id']}' is not in the picture library")
+                if re.sub(r"[^a-z0-9']", "", (sw.get("at_word") or "").lower()) not in spoken_words:
+                    errs.append(f"beat {i + 1}: switch.at_word '{sw.get('at_word')}' must be one word spoken in that beat")
+                uses[sw["photo_id"]] = uses.get(sw["photo_id"], 0) + 1
             if lib_ids is not None and pid in SIMILAR:
                 standins += 1
                 if b.get("year"):
@@ -286,7 +308,7 @@ def lint(plan: dict, lib_ids: set | None = None) -> list[str]:
     return errs
 
 
-def visuals_from(plan: dict, lib: list[dict], out: Path) -> list[dict]:
+def visuals_from(plan: dict, lib: list[dict], out: Path, boxes: dict | None = None) -> list[dict]:
     """Episode visuals: library photos (written to the runner) or diagrams. Labels come from the plan."""
     by_id = {p["id"]: p for p in lib}
     out.mkdir(parents=True, exist_ok=True)
@@ -303,15 +325,40 @@ def visuals_from(plan: dict, lib: list[dict], out: Path) -> list[dict]:
         name = f"b{i + 1}.jpg"
         (out / name).write_bytes(p["data"])
         standin = not p.get("exact", True)
-        vis.append({"kind": "photo", "src": f"trend/{name}", "subject": p["caption"], "url": p["url"], "credit": p["credit"],
-                    "label": standin_label(p) if standin else p.get("label", ""), "standin": standin,
-                    "motion": v.get("motion", "push"), "overlay": overlay})
+        w, h = _size(p["data"])
+        item = {"kind": "photo", "src": f"trend/{name}", "subject": p["caption"], "url": p["url"], "credit": p["credit"],
+                "label": standin_label(p) if standin else p.get("label", ""), "standin": standin,
+                "motion": v.get("motion", "push"), "overlay": overlay, "w": w, "h": h}
+        fo = v.get("focus") or {}
+        box = (boxes or {}).get(i)
+        if fo.get("part") and box:
+            item["focus"] = {"box": box, "word": fo["word"], "label": fo["part"].upper()[:34]}
+        sw = v.get("switch") or {}
+        if sw.get("photo_id") in by_id and sw.get("at_word"):
+            p2 = by_id[sw["photo_id"]]
+            n2 = f"b{i + 1}-then.jpg"
+            (out / n2).write_bytes(p2["data"])
+            w2, h2 = _size(p2["data"])
+            st2 = not p2.get("exact", True)
+            item["then"] = {"src": f"trend/{n2}", "kind": "photo", "motion": "push", "at_word": sw["at_word"], "w": w2, "h": h2,
+                            "label": standin_label(p2) if st2 else p2.get("label", ""), "credit": p2["credit"]}
+        vis.append(item)
     return vis
 
 
-VOICE = {"engine": "qwen-design",
-         "design": ("A calm, measured British man in his late thirties, documentary narrator. Low, warm, clear voice, "
-                    "steady and confident, brisk energetic pace with no long pauses, serious but intriguing, like a premium history documentary.")}
+def _size(data: bytes) -> tuple[int, int]:
+    from PIL import Image
+    import io
+    return Image.open(io.BytesIO(data)).size
+
+
+VOICE = {"engine": "gemini", "model": "gemini-3.8-flash-tts", "voice": "Charon",
+         "style": ("A natural, warm British documentary narrator telling a friend something fascinating. Conversational and "
+                   "curious, never announcer-like or robotic: real breaths, natural rises and falls, small emphasis on the key "
+                   "word of each sentence, a lively but unhurried pace, sentences flowing into each other without long gaps."),
+         # used automatically if the Gemini voice is unavailable
+         "fallback_design": ("A calm, measured British man in his late thirties, documentary narrator. Low, warm, clear voice, "
+                             "steady and confident, brisk energetic pace with no long pauses, serious but intriguing.")}
 
 
 def drop_beats(plan: dict, missing: list[int]) -> dict:
@@ -355,5 +402,6 @@ def build_episode(plan: dict, chk: dict, item: dict, ep_id: str, folder: Path, v
     (folder / "short-1" / "episode.yml").write_text(yaml.safe_dump(ep, sort_keys=False, allow_unicode=True, width=120), encoding="utf-8")
     meta = {"title": plan["title"], "description": plan["description"], "tags": plan["tags"], "topic": plan["topic"],
             "trend_source": {k: item.get(k) for k in ("ref", "topic", "why_trending", "views", "owner_type")},
-            "cover": plan["cover"], "image_credits": [v["credit"] for v in visuals if v.get("credit")]}
+            "cover": plan["cover"], "image_credits": list(dict.fromkeys([v["credit"] for v in visuals if v.get("credit")]
+                                                   + [v["then"]["credit"] for v in visuals if v.get("then", {}).get("credit")]))}
     (folder / "metadata.yml").write_text(yaml.safe_dump(meta, sort_keys=False, allow_unicode=True, width=120), encoding="utf-8")

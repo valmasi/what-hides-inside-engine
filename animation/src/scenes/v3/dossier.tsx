@@ -23,7 +23,9 @@ const HEAD = 12; // cold open: beat 1 is already landed at frame 0
 type Overlay = { type: "counter" | "height"; value: number; unit: string; prefix?: string };
 type Visual = { kind: "photo" | "trace" | "icon" | "diagram"; src?: string; clip?: string; clip_seconds?: number; standin?: boolean; icon?: string; icon_name?: string; credit?: string;
   subject?: string; motion?: Motion; diagram?: string; params?: Record<string, string>; overlay?: Overlay;
-  then?: { src: string; kind?: "photo" | "trace"; motion?: Motion; at_word?: string } };
+  then?: { src: string; kind?: "photo" | "trace"; motion?: Motion; at_word?: string; label?: string; w?: number; h?: number;
+    focus?: { box: number[]; word: string } };
+  w?: number; h?: number; focus?: { box: number[]; word: string; label?: string } };
 type Motion = "push" | "pull" | "pan-left" | "pan-right" | "tilt-up" | "tilt-down";
 
 /** Edge-detect filter: turns a real photo of the subject into a technical line drawing (bone lines on dark). */
@@ -90,8 +92,22 @@ const Paper: React.FC<{ text: string; at: number; size: number; rotate: number; 
 };
 
 /** Archival photo: silver tone, slow push-in, soft edges, corner registration marks. */
+type Focus = { box: number[]; at: number; w: number; h: number };
+const ZW = 960, ZH = 860; // picture zone
+
+/** Zoom/translate that brings a box (fractions of the photo) to the zone centre, for an object-fit: contain photo. */
+function focusXform(fc: Focus) {
+  const s0 = Math.min(ZW / fc.w, ZH / fc.h);
+  const dw = fc.w * s0, dh = fc.h * s0, ox = (ZW - dw) / 2, oy = (ZH - dh) / 2;
+  const [x0, y0, x1, y1] = fc.box;
+  const cx = ox + ((x0 + x1) / 2) * dw, cy = oy + ((y0 + y1) / 2) * dh;
+  const bw = Math.max(20, (x1 - x0) * dw), bh = Math.max(20, (y1 - y0) * dh);
+  const Z = Math.max(1.25, Math.min(2.6, 0.62 * Math.min(ZW / bw, ZH / bh)));
+  return { Z, tx: -(cx - ZW / 2) * Z, ty: -(cy - ZH / 2) * Z, cx, cy, bw, bh };
+}
+
 const Photo: React.FC<{ src: string; seed: number; dur: number; flash: number; fo: number; hot: number; trace?: boolean; motion?: Motion;
-  clip?: string; clipSeconds?: number }> = ({ src, seed, dur, flash, fo, hot, trace, motion = "push", clip, clipSeconds = 0 }) => {
+  clip?: string; clipSeconds?: number; focus?: Focus }> = ({ src, seed, dur, flash, fo, hot, trace, motion = "push", clip, clipSeconds = 0, focus }) => {
   const f = useCurrentFrame() + fo;
   const { fps } = useVideoConfig();
   const punch = hot > 0 ? spring({ frame: f - hot, fps, config: { damping: 12, stiffness: 180 } }) : 0;
@@ -105,6 +121,16 @@ const Photo: React.FC<{ src: string; seed: number; dur: number; flash: number; f
   const panY = clip ? 0 : motion === "tilt-up" ? -4 + 8 * k : motion === "tilt-down" ? 4 - 8 * k : 0;
   const dx = zoomed ? 0 : (random(`dx${seed}`) - 0.5) * 60;
   const o = interpolate(f, [0, 8], [0, 1], clamp);
+  // the camera moves onto the part the narrator names, as it is named (owner 2026-12-18: photos in step with the voice)
+  const fx = focus && !clip ? focusXform(focus) : null;
+  const q = fx ? spring({ frame: f - focus!.at, fps, config: { damping: 18, stiffness: 90 } }) : 0;
+  const baseZ = fx ? 1 + 0.04 * k : z;
+  const fz = fx ? baseZ + (fx.Z - baseZ) * q : z;
+  const ftx = fx ? fx.tx * q : 0, fty = fx ? fx.ty * q : 0;
+  const imgTransform = fx
+    ? `translate(${ftx}px, ${fty}px) scale(${fz})`
+    : `scale(${z}) translate(${panX}%, ${panY}%) translateX(${interpolate(f, [0, dur], [0, clip ? 0 : dx], clamp)}px)`;
+  const bracketO = fx ? interpolate(q, [0.55, 0.9], [0, 1], clamp) : 0;
   return (
     <div style={{ position: "absolute", left: 60, right: 60, top: 300, height: 860, overflow: "hidden", opacity: o,
       WebkitMaskImage: "radial-gradient(ellipse 75% 70% at 50% 50%, #000 55%, transparent 100%)" }}>
@@ -114,7 +140,20 @@ const Photo: React.FC<{ src: string; seed: number; dur: number; flash: number; f
         filter: "grayscale(1) sepia(0.28) blur(28px) brightness(0.32)", transform: "scale(1.15)" }} />
       <Img src={staticFile(src)} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain",
         filter: trace ? `url(#dossier-trace) brightness(${1 + flash * 0.5})` : `grayscale(1) sepia(0.22) contrast(1.1) brightness(${0.98 + flash * 0.4})`,
-        transform: `scale(${z}) translate(${panX}%, ${panY}%) translateX(${interpolate(f, [0, dur], [0, clip ? 0 : dx], clamp)}px)` }} />
+        transform: imgTransform }} />
+      {fx && bracketO > 0 ? (() => {
+        // red corner marks around the named part, drawn where the zoom puts it
+        const w = fx.bw * fz, h = fx.bh * fz;
+        const cx = ZW / 2 + (fx.cx - ZW / 2) * fz + ftx, cy = ZH / 2 + (fx.cy - ZH / 2) * fz + fty;
+        const L = Math.min(48, w / 3, h / 3), x = cx - w / 2, y = cy - h / 2;
+        const st = { position: "absolute" as const, width: L, height: L, borderColor: RED, borderStyle: "solid", opacity: bracketO };
+        return (<>
+          <div style={{ ...st, left: x, top: y, borderWidth: "4px 0 0 4px" }} />
+          <div style={{ ...st, left: x + w - L, top: y, borderWidth: "4px 4px 0 0" }} />
+          <div style={{ ...st, left: x, top: y + h - L, borderWidth: "0 0 4px 4px" }} />
+          <div style={{ ...st, left: x + w - L, top: y + h - L, borderWidth: "0 4px 4px 0" }} />
+        </>);
+      })() : null}
       {clip ? (
         <Sequence from={-fo} durationInFrames={Math.max(1, Math.round(clipSeconds * fps) - 2)} layout="none">
           <OffthreadVideo src={staticFile(clip)} muted style={{ position: "absolute", inset: 0, width: "100%", height: "100%",
@@ -248,6 +287,14 @@ export const Dossier: React.FC<Props> = ({ index, total, year, tag, label, red =
   const jolt = index > 0 ? interpolate(raw, [0, 7], [1.05, 1], clamp) : 1;
   const cutW = visual.then?.at_word ? sc.words.find((w) => norm(w.w) === norm(visual.then!.at_word!)) : undefined;
   const cutAt = cutW ? Math.round(cutW.s * fps) : -1;
+  // focus moments: the frame the named part is spoken (local to the photo being shown)
+  const fw = visual.focus?.word ? sc.words.find((w) => norm(w.w) === norm(visual.focus!.word)) : undefined;
+  const focus1 = visual.focus && fw && visual.w && visual.h ? { box: visual.focus.box, at: Math.round(fw.s * fps) + off, w: visual.w, h: visual.h } : undefined;
+  const fw2 = visual.then?.focus?.word ? sc.words.find((w) => norm(w.w) === norm(visual.then!.focus!.word)) : undefined;
+  const focus2 = visual.then?.focus && fw2 && visual.then.w && visual.then.h && cutAt >= 0
+    ? { box: visual.then.focus.box, at: Math.round(fw2.s * fps) - cutAt, w: visual.then.w, h: visual.then.h } : undefined;
+  const afterCut = cutAt >= 0 && raw >= cutAt && !!visual.then;
+  const shownLabel = afterCut ? (visual.then!.label || label) : focus1 && f >= focus1.at && visual.focus?.label ? visual.focus.label : label;
   const firstClaim = sc.claims[0];
   const src = firstClaim && tl.sources ? tl.sources[firstClaim] : undefined;
   return (
@@ -260,14 +307,15 @@ export const Dossier: React.FC<Props> = ({ index, total, year, tag, label, red =
           <>
             {cutAt >= 0 && raw >= cutAt && visual.then ? (
               <Photo src={visual.then.src} seed={seed + 1} dur={dur - cutAt} flash={interpolate(raw - cutAt, [0, 5], [1, 0], clamp)} fo={-cutAt}
-                hot={0} trace={visual.then.kind === "trace"} motion={visual.then.motion} />
+                hot={0} trace={visual.then.kind === "trace"} motion={visual.then.motion} focus={focus2} />
             ) : (
               <Photo src={visual.src} seed={seed} dur={dur} flash={flash} fo={off} hot={hot} trace={visual.kind === "trace"} motion={visual.motion}
-                clip={visual.clip} clipSeconds={visual.clip_seconds} />
+                clip={visual.clip} clipSeconds={visual.clip_seconds} focus={focus1} />
             )}
-            {label ? <div style={{ position: "absolute", top: 1120, width: "100%", textAlign: "center", fontFamily: mono, fontWeight: 600,
-              fontSize: 32, letterSpacing: "0.18em", color: "rgba(236,230,216,0.75)",
-              opacity: visual.standin ? 1 : interpolate(f, [dur * 0.45, dur * 0.45 + 10], [0, 1], clamp) }}>— {label} —</div> : null}
+            {/* the label names what is on screen right now, from the start of each picture */}
+            {shownLabel ? <div style={{ position: "absolute", top: 1120, width: "100%", textAlign: "center", fontFamily: mono, fontWeight: 600,
+              fontSize: 32, letterSpacing: "0.18em", color: "rgba(236,230,216,0.8)",
+              opacity: interpolate(f, [4, 12], [0, 1], clamp) }}>— {shownLabel} —</div> : null}
           </>
         ) : (
           <Drawing svg={visual.icon || ""} at={4} hot={hot} label={label} dur={dur} fo={off} />

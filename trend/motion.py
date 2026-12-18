@@ -120,7 +120,8 @@ def animate(plan: dict, lib: list[dict], visuals: list[dict], out: Path, month_s
     if not os.environ.get("RUNWAYML_API_SECRET"):
         return 0.0
     by_id = {p["id"]: p for p in lib}
-    photo_beats = [i for i, v in enumerate(visuals) if v.get("kind") == "photo"]
+    # beats that cut or zoom on a named word keep the still photo (the camera move IS the timing)
+    photo_beats = [i for i, v in enumerate(visuals) if v.get("kind") == "photo" and not v.get("focus") and not v.get("then")]
     animatable = [i for i in photo_beats if by_id.get(plan["beats"][i]["visual"].get("photo_id"), {}).get("animatable")]
     chosen: list[int] = []
     if 0 in animatable:

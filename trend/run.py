@@ -220,7 +220,7 @@ def cmd_plan(a) -> None:
             if not review_ok:
                 state["skipped"].append({"topic": item["topic"], "why": "pictures did not match the script (plan review)"})
                 continue
-            visuals = write.visuals_from(plan, lib, assets.OUT)
+            visuals = write.visuals_from(plan, lib, assets.OUT, assets.frame_parts(plan, lib))
             month = now.strftime("%Y-%m")
             mf = REC / "motion_spend.json"
             mspent = json.loads(mf.read_text()) if mf.exists() else {}
@@ -373,6 +373,16 @@ def plan_review(plan: dict, by_id: dict) -> dict:
                         + (" (an honest stand-in: a similar example, labelled as not the original)" if not ph.get("exact", True) else "")})
         content.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
                                                     "data": base64.standard_b64encode(ph["data"]).decode()}})
+        sw = v.get("switch") or {}
+        ph2 = by_id.get(sw.get("photo_id"))
+        if ph2:
+            content.append({"type": "text", "text": f"Scene {k + 1}, second picture: cuts in on the word '{sw.get('at_word')}'. "
+                            f"Photo caption: {ph2['caption']}. Source: {ph2['credit']}"})
+            content.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                                        "data": base64.standard_b64encode(ph2["data"]).decode()}})
+        fo = v.get("focus") or {}
+        if fo.get("part"):
+            content.append({"type": "text", "text": f"Scene {k + 1}: the camera moves onto '{fo['part']}' on the word '{fo.get('word')}'."})
     content.append({"type": "text", "text": (
         "For each scene: does the photo (or diagram) show the actual thing the narration talks about, in the right place "
         "and era, clearly enough that a muted viewer sees it? Do the year tag, tag and label agree with the narration and "
