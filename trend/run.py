@@ -281,10 +281,10 @@ def cmd_resume(a) -> None:
         if not v.get("url"):
             sys.exit(f"{sc['id']}: no recorded source for a real picture of its subject; refusing to render a stand-in")
         name = f"{sc['id']}.jpg"
-        assets.prepare(v["url"], assets.OUT / name, v.get("crop"))
+        v["w"], v["h"] = write._size(assets.prepare(v["url"], assets.OUT / name, v.get("crop")))
         v["src"] = f"trend/{name}"
         if v.get("then", {}).get("url"):
-            assets.prepare(v["then"]["url"], assets.OUT / f"{sc['id']}-then.jpg", v["then"].get("crop"))
+            v["then"]["w"], v["then"]["h"] = write._size(assets.prepare(v["then"]["url"], assets.OUT / f"{sc['id']}-then.jpg", v["then"].get("crop")))
             v["then"]["src"] = f"trend/{sc['id']}-then.jpg"
             if v["then"].get("credit") and v["then"]["credit"] not in credits:
                 credits.append(v["then"]["credit"])
