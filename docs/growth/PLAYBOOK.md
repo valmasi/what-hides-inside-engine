@@ -64,6 +64,15 @@ page, the Shorts shelf and subscriptions show the cover. Our channel can upload 
   the description, never carries a year tag, and the sentence never presents it as the original. At most 3 per Short.
 - Year tags appear only over photos whose own record shows that year.
 
+## Pictures in step with the voice + animation in every Short (owner 2026-12-18)
+- A picture changes on the word that names its subject; a named part gets a zoom with red corner marks; the label
+  always names what is on screen at that moment.
+- True photos + animations: at least 2 beats per Short animate the explanation (callouts pinned to real parts,
+  a focus zoom, or an animated timeline / steps / compare / physics diagram, timed to the spoken words). Every
+  number or year an animation shows is spoken in that beat. The writer's lint rejects a plan with fewer than 2.
+- Diagrams never open on an empty frame: every item shows faintly from the first frame and lights up when spoken.
+- Voice: natural documentary narration (Gemini TTS, one take per line), not sentence-by-sentence stitching.
+
 ## Skills and tools (owner 2026-12-17)
 - **antialgorithm** (github.com/mankidev/antialgorithm, MIT; installed as a Claude skill): steers creative choices
   away from the first, most average pick. Its method is built into the trend writer (`trend/write.py`, CREATIVE

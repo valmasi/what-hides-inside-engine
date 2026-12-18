@@ -28,6 +28,15 @@ UTC) the engine:
    a camera move), within a monthly cap; disclosed in the description.
 7. **Renders** in the dossier format (`animation/src/scenes/v3/`): dark documentary look, archival-toned photos
    with camera moves, technical diagrams that move with real physics, numbers drawn in code only when they are spoken.
+   Pictures move with the voice: a cut to the next photo on the word that names it, a zoom with red corner marks
+   onto a named part, labels that follow what is on screen.
+   **True photos + animation in every Short** (owner 2026-12-18): at least 2 beats animate the explanation:
+   callouts (a red pin, leader line and label landing on the real part of the photo as it is named), a focus zoom,
+   or an animated diagram: `timeline` (years appear as spoken), `steps` (how it works, step by step), `compare`
+   (bars grow to spoken numbers), or the physics set (`energy_track`, `force_crest`, `eddy_brake`,
+   `launch_profile`). A diagram can show the real photo of its subject dimmed behind it.
+   Voice: Google Gemini TTS (voice "Charon", natural documentary read, one take per line; falls back to the open
+   Qwen voice if Gemini is unavailable).
 8. **Checks before posting**: automated QA gates (format, loudness, captions vs. speech, timing, claims reviewed),
    then a final visual-accuracy review of one frame per scene ("would a viewer with the sound off know what real
    thing is shown and how it works?"). Any failure means no post; the next hourly run tries another story.
