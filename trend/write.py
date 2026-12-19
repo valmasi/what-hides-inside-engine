@@ -124,6 +124,10 @@ VISUAL PLANNING RULES (STRICT, owner 2026-12-17):
    contact'}}. photo_id = a library photo of the real thing (shown as a small inset: true photo + animation).
    The narration of a MECHANISM beat walks through cause -> effect in order, in concrete words (press, slides,
    pushes, closes, flows...). Only mechanisms the sources describe; no invented parts.
+   ALL of the how-it-works-inside explanation goes in the MECHANISM beat(s) (two consecutive MECHANISM beats if it
+   needs two steps). A photo cannot show hidden internal motion, so REAL_PHOTO beats never explain internal workings:
+   they show and name the real thing, its history, its scale, where it is used, what goes wrong - things a photo
+   shows.
 2c. ANIMATION IN EVERY SHORT (owner 2026-12-18: "true photos + animations" to explain better): at least 2 beats must
    animate the explanation, using any of:
    - callouts on a REAL_PHOTO: up to 3 {part, label, word}: a red pin + leader line + 1-3 word label appears on that
