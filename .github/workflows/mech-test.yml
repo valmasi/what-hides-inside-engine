@@ -1,0 +1,34 @@
+name: Mechanism cutaway test
+# Builds one cutaway from a private spec (no Short, no upload); results go to the private studio repo.
+on:
+  workflow_dispatch:
+    inputs:
+      spec: {description: "Spec path in the private repo (records/mechtests/<name>.json)", required: true}
+permissions: {contents: read}
+jobs:
+  mech:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: publish
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      TREND_RUN_CAP_USD: "4"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/private-data
+        with: {deploy_key: "${{ secrets.DATA_DEPLOY_KEY }}"}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -q -r requirements.txt -r requirements-trend.txt && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - uses: actions/setup-node@v4
+        with: {node-version: "22", cache: npm, cache-dependency-path: animation/package-lock.json}
+      - run: (cd animation && npm ci --no-audit --no-fund > /dev/null && npx remotion browser ensure > /dev/null) && python scripts/prep_frames.py
+      - name: Build the cutaway
+        run: python -m trend.mechtest "private/${{ inputs.spec }}" | grep -E "^result"
+      - name: Results to the private repo
+        if: always()
+        run: |
+          D="private/records/mechtests/run-${{ github.run_id }}"; mkdir -p "$D"
+          cp build/trend/mech/*.jpg build/trend/mech/*.mp4 build/trend/mech/*.txt "$D"/ 2>/dev/null || true
+          cp animation/src/gen/*.ts* "$D"/ 2>/dev/null || true
+          cd private && git add records && (git diff --cached --quiet || (git commit -qm "Mechanism test ${{ github.run_id }}" && for i in 1 2 3 4; do git pull -q --rebase && git push -q && break; sleep $((i * 7)); done))
