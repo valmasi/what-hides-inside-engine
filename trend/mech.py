@@ -64,7 +64,7 @@ Short. It must be physically accurate: a viewer with the sound off must see WHAT
 works, in the right order, at the moment the narrator says it.
 
 Method (follow in order):
-1. architecture: write the VERIFIED_ARCHITECTURE first: the real object's layout seen in the chosen view (side section,
+1. architecture: (plain text, no comment markers; it is added to the model file for you) the VERIFIED_ARCHITECTURE: the real object's layout seen in the chosen view (side section,
    top view...), each moving part and how it is constrained (pivot, slide, spring, gear mesh), the load / flow / signal
    path, the true relative proportions, and 3-5 canonical facts, each with its source (the story's sources, or primary
    sources you look up: manufacturer datasheets, patents, standards, textbooks). If unsure of a detail, choose the
@@ -81,7 +81,9 @@ Method (follow in order):
 4. component_tsx: the React component, `export default function Mech()`, drawn ONLY with the mechanism kit (imports
    allowed: "react", "../scenes/v3/mechkit", and "./ID.model" where ID is given). Use useMech() for t and cue(word,
    fallback); pass cue times into model(). Plate is 960 x 860 px (y down). Keep the top-right 270 x 210 px corner free
-   (the real photo of the thing is shown there). Keep 30 px margins and the bottom 60 px for <Steps>. Draw the real
+   (the real photo of the thing is shown there). Keep 30 px margins and the bottom 60 px for <Steps>. USE THE PLATE:
+   the mechanism itself should span about 700-800 px wide or 550-650 px tall (scale your drawing up; a small drawing
+   in a big empty plate is a failure). <Steps> labels: 2-4 stages, at most 12 characters each. Draw the real
    object's actual shape and proportions (from the architecture), section-cut solids hatched (cut), parts that are
    acting now `hot`, forces as <Arrow>, current/air/liquid/light as <Flow>, contacts/lamps/heat as <Glow>, at most 2
    <Callout>s visible at once, <Steps> with 2-4 stage labels. Text must be large (>= 24 px) and short. Numbers drawn
@@ -263,15 +265,18 @@ def build(mid: str, plan: dict, beat: dict, photo: dict | None, log: list[str], 
                             + prev["component_tsx"] + "\n\nFix exactly these problems (keep everything that was right):\n" + feedback})
         try:
             g = llm.ask("You are a precise technical animator and mechanical engineer.", content, GEN_SCHEMA,
-                        search=0 if prev else 3, fetch=0 if prev else 3, effort="high", max_tokens=32000,
-                        label=f"mechanism {mid} round {rnd + 1}")
-        except llm.BudgetExceeded:
-            raise
+                        search=0 if prev else 2, fetch=0 if prev else 2, effort="medium" if prev else "high",
+                        max_tokens=24000, label=f"mechanism {mid} round {rnd + 1}")
+        except llm.BudgetExceeded as e:
+            log.append(f"mechanism {mid}: stopped, {e}")
+            break
         except Exception as e:  # noqa: BLE001
             log.append(f"mechanism {mid}: generator failed ({type(e).__name__})")
             return False
         prev = g
-        model_ts = "// VERIFIED_ARCHITECTURE\n" + "\n".join("// " + l for l in g["architecture"].splitlines()) + "\n" + g["model_ts"]
+        arch = re.sub(r"^\s*(//\s*)?", "", g["architecture"], flags=re.M)
+        model_ts = "// VERIFIED_ARCHITECTURE\n" + "\n".join("// " + l for l in arch.splitlines() if l.strip()) + "\n" + \
+            re.sub(r"^(\s*//[^\n]*\n)+", "", g["model_ts"])
         GEN.mkdir(parents=True, exist_ok=True)
         (GEN / f"{mid}.model.ts").write_text(model_ts, encoding="utf-8")
         (GEN / f"{mid}.tsx").write_text(g["component_tsx"], encoding="utf-8")
@@ -292,7 +297,9 @@ def build(mid: str, plan: dict, beat: dict, photo: dict | None, log: list[str], 
                 (OUT / f"{mid}.architecture.txt").write_text(g["architecture"], encoding="utf-8")
                 return True
         feedback = "\n".join(f"- {e}" for e in errs[:12])
-        log.append(f"mechanism {mid} round {rnd + 1}: " + "; ".join(errs)[:500])
+        log.append(f"mechanism {mid} round {rnd + 1}: " + "; ".join(errs)[:1500])
+        OUT.mkdir(parents=True, exist_ok=True)
+        (OUT / "log.txt").write_text("\n".join(log), encoding="utf-8")
     for f in (GEN / f"{mid}.model.ts", GEN / f"{mid}.tsx"):
         f.unlink(missing_ok=True)
     write_index(others)
