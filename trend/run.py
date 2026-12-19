@@ -22,7 +22,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from studio.policy import load_policy, require_not_paused  # noqa: E402
-from trend import assets, llm, motion, pick, scan, write  # noqa: E402
+from trend import assets, llm, mech, motion, pick, scan, write  # noqa: E402
 
 B = ROOT / "build" / "trend"
 STATE = B / "state.json"
@@ -225,6 +225,9 @@ def cmd_plan(a) -> None:
             if not review_ok:
                 state["skipped"].append({"topic": item["topic"], "why": "pictures did not match the script (plan review)"})
                 continue
+            by_id = {p["id"]: p for p in lib}
+            plan, mech_ids = mech.build_all(plan, by_id, ep_id, state["log"])
+            state["mechanisms"] = mech_ids
             visuals = write.visuals_from(plan, lib, assets.OUT, assets.frame_parts(plan, lib))
             month = now.strftime("%Y-%m")
             mf = REC / "motion_spend.json"
@@ -237,6 +240,7 @@ def cmd_plan(a) -> None:
             (B / "plan.json").write_text(json.dumps(plan, indent=1, ensure_ascii=False))
             (B / "factcheck.json").write_text(json.dumps(chk, indent=1, ensure_ascii=False))
             write.build_episode(plan, chk, item, ep_id, ROOT / folder, visuals, now)
+            mech.save_to(ROOT / folder, mech_ids)
             state.update(route="animate", item=item, folder=str(folder).replace("\\", "/"), title=plan["title"],
                          cover=plan["cover"], hero=next((v for v in visuals if v["kind"] == "photo"), visuals[0]))  # verified real picture
             return save(state)
@@ -276,13 +280,16 @@ def cmd_resume(a) -> None:
     ep = yaml.safe_load(epf.read_text(encoding="utf-8"))
     n = len(ep["scenes"])
     credits = []
+    mech_ids = mech.restore_from(ROOT / folder)
     for k, sc in enumerate(ep["scenes"]):
         sc["narration"] = write.spoken(sc["narration"])
         sc["props"].update(index=k, total=n)
         v = sc["props"]["visual"]
         v.pop("clip", None), v.pop("clip_seconds", None)  # AI clips are never kept: a re-render uses the still photo
-        sc["illustrative"] = v.get("kind") in ("diagram", "trace")
-        if v.get("kind") == "diagram" and not v.get("url"):
+        sc["illustrative"] = v.get("kind") in ("diagram", "trace", "mech")
+        if v.get("kind") == "mech" and v.get("mech") not in mech_ids:
+            sys.exit(f"{sc['id']}: its mechanism cutaway {v.get('mech')} is missing")
+        if v.get("kind") in ("diagram", "mech") and not v.get("url"):
             continue
         if not v.get("url"):
             sys.exit(f"{sc['id']}: no recorded source for a real picture of its subject; refusing to render a stand-in")
@@ -345,6 +352,8 @@ def _description(state: dict) -> tuple[str, list[str]]:
             ("\n\nPICTURES\n" + "\n".join(f"- {c}" for c in credits) if credits else "") +
             ("\nSome photos are animated with AI (Runway); the motion is synthetic." if any("animated with AI" in c for c in credits) else "") +
             ("\nPhotos labelled SIMILAR are examples of the same kind of thing, not the exact one in the story." if standins else "") +
+            ("\nThe moving cutaways are technical illustrations drawn by the studio from the sources above." if any(
+                (sc["props"].get("visual") or {}).get("kind") == "mech" for sc in ep_["scenes"]) else "") +
             "\n\nPhotos are colour-graded. Narration voice is AI-generated. Animation is simplified where marked "
             "\"Illustrative\". Music generated in code.\nAn independent explainer on a story trending today; it does not "
             "reuse anyone's video.\n\n" + " ".join("#" + t.replace(" ", "") for t in tags[:4]) +
@@ -381,6 +390,19 @@ def plan_review(plan: dict, by_id: dict) -> dict:
     content: list = []
     for k, b in enumerate(plan["beats"]):
         v = b["visual"]
+        if v.get("type") == "MECHANISM":
+            m = v.get("mechanism") or {}
+            ph = by_id.get(v.get("photo_id"))
+            content.append({"type": "text", "text": f"Scene {k + 1}. Narration: {b['narration']} Picture: a precise moving cutaway "
+                            f"of {m.get('subject')} (parts: {', '.join(m.get('parts') or [])}; sequence: "
+                            + "; ".join(f"on '{x['word']}': {x['happens']}" for x in m.get("sequence") or [])
+                            + "), built and physics-checked separately, with this real photo as an inset"
+                            + (f": {ph['caption']}. Source: {ph['credit']}" if ph else " (none)")
+                            + ". Judge here only whether the planned cutaway and inset fit the narration."})
+            if ph:
+                content.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                                            "data": base64.standard_b64encode(ph["data"]).decode()}})
+            continue
         if v.get("type") == "PHYSICS_DIAGRAM":
             bg = by_id.get(v.get("photo_id"))
             content.append({"type": "text", "text": f"Scene {k + 1}. Narration: {b['narration']} Year tag: {b['year']} Tag: {b['tag']} "
@@ -432,6 +454,9 @@ def visual_review(state: dict, bdir: Path) -> dict:
     for k, (sc, fr) in enumerate(zip(ep["scenes"], frames)):
         v = sc["props"].get("visual") or {}
         src = v.get("credit") or ("animated technical diagram drawn by the studio" if v.get("kind") == "diagram" else "")
+        if v.get("kind") == "mech":
+            src = ("a precise moving cutaway of " + v.get("subject", "the mechanism") + ", drawn by the studio from the sources and "
+                   "physics-checked (marked ILLUSTRATIVE); the small inset top-right is the real photo: " + (v.get("credit") or "none"))
         content.append({"type": "text", "text": f"Scene {k + 1}. Narration: {sc['narration']} Picture is meant to show: "
                         f"{v.get('subject', '')}. On-screen label: {sc['props'].get('label', '')}. Verified picture source "
                         f"(file title, author, licence): {src}"})
