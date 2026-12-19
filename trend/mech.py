@@ -66,8 +66,9 @@ works, in the right order, at the moment the narrator says it.
 Method (follow in order):
 1. architecture: (plain text, no comment markers; it is added to the model file for you) the VERIFIED_ARCHITECTURE: the real object's layout seen in the chosen view (side section,
    top view...), each moving part and how it is constrained (pivot, slide, spring, gear mesh), the load / flow / signal
-   path, the true relative proportions, and 3-5 canonical facts, each with its source (the story's sources, or primary
-   sources you look up: manufacturer datasheets, patents, standards, textbooks). If unsure of a detail, choose the
+   path, the true relative proportions, and 3-5 canonical facts, each with its source (the story's checked facts and
+   sources given below, the real photo, and well-established engineering knowledge you can name a source for:
+   manufacturer datasheets, patents, standards, textbooks). If unsure of a detail, choose the
    simplest arrangement the sources support and say so. Never invent parts, numbers or behaviour.
 2. model_ts: a pure TypeScript module `export function model(t: number, cues: Record<string, number>): Record<string, number>`
    (no imports, no side effects). Every moving quantity in the picture (angles, positions in plate px, 0..1 states such
@@ -265,8 +266,8 @@ def build(mid: str, plan: dict, beat: dict, photo: dict | None, log: list[str], 
                             + prev["component_tsx"] + "\n\nFix exactly these problems (keep everything that was right):\n" + feedback})
         try:
             g = llm.ask("You are a precise technical animator and mechanical engineer.", content, GEN_SCHEMA,
-                        search=0 if prev else 2, fetch=0 if prev else 2, effort="medium" if prev else "high",
-                        max_tokens=24000, label=f"mechanism {mid} round {rnd + 1}")
+                        search=0, fetch=0, effort="medium" if prev else "high",
+                        max_tokens=64000, label=f"mechanism {mid} round {rnd + 1}")
         except llm.BudgetExceeded as e:
             log.append(f"mechanism {mid}: stopped, {e}")
             break
