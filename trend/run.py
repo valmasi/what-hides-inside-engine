@@ -158,6 +158,8 @@ def cmd_plan(a) -> None:
             ids = {p["id"] for p in lib}
             write.SIMILAR.clear()
             write.SIMILAR.update(p["id"] for p in lib if not p.get("exact", True))
+            write.RECORDS.clear()
+            write.RECORDS.update({p["id"]: " ".join([p.get("caption", ""), p.get("label", ""), p.get("credit", "")]).lower() for p in lib})
             plan = write.write(item, now, lib)
             for _ in range(2):
                 errs = write.lint(plan, ids)

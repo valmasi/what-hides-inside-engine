@@ -124,6 +124,10 @@ VISUAL PLANNING RULES (STRICT, owner 2026-12-17):
    contact'}}. photo_id = a library photo of the real thing (shown as a small inset: true photo + animation).
    The narration of a MECHANISM beat walks through cause -> effect in order, in concrete words (press, slides,
    pushes, closes, flows...). Only mechanisms the sources describe; no invented parts.
+   NAMES AND DATES NEED THEIR OWN PICTURE: a beat may name a person, an event or a year only when its photo shows
+   exactly that (the person's portrait, the patent drawing, the event itself, per the photo's caption). Otherwise
+   describe without the name/date, or leave it out. A timeline's background photo must be the very thing the
+   timeline is about (not an older or different object).
    ALL of the how-it-works-inside explanation goes in the MECHANISM beat(s) (two consecutive MECHANISM beats if it
    needs two steps). A photo cannot show hidden internal motion, so REAL_PHOTO beats never explain internal workings:
    they show and name the real thing, its history, its scale, where it is used, what goes wrong - things a photo
@@ -264,6 +268,7 @@ def feedback_from(chk: dict) -> str:
 
 
 SIMILAR: set[str] = set()  # photo ids that are honest stand-ins (set by the run from the picture library)
+RECORDS: dict[str, str] = {}  # photo id -> its caption + label + credit, lower case (set by the run)
 
 
 def lint(plan: dict, lib_ids: set | None = None) -> list[str]:
@@ -394,6 +399,20 @@ def lint(plan: dict, lib_ids: set | None = None) -> list[str]:
         if lib_ids and b["visual"].get("photo_id") not in lib_ids:
             errs.append(f"beat {i + 1}: a MECHANISM needs photo_id = the library photo of the real thing (inset)")
     animated += len(mechs)
+    # a year said over a photo must be in that photo's own record (the strict picture review fails it otherwise,
+    # after the expensive steps): use a photo of that moment, or say it without the year
+    if RECORDS:
+        for i, b in enumerate(plan["beats"]):
+            v = b["visual"]
+            if v.get("type") == "MECHANISM":
+                continue
+            rec = RECORDS.get(v.get("photo_id") or "", "")
+            for yr in re.findall(r"\b(1[0-9]{3}|20[0-9]{2})\b", b["narration"]):
+                if v.get("type") == "PHYSICS_DIAGRAM" and v.get("diagram") == "timeline":
+                    continue
+                if yr not in rec:
+                    errs.append(f"beat {i + 1} says {yr}, but its photo's record does not show {yr}: pick a photo of that "
+                                "moment or drop the year from this beat")
     if lib_ids is not None and animated < 2:
         errs.append(f"only {animated} animated beat(s): at least 2 beats need callouts, a focus or an animated diagram")
     if standins > 3:
