@@ -4,61 +4,33 @@ on:
     branches: [main]
     paths: ['prism/episodes/*.py', '.github/workflows/prism.yml']
   workflow_dispatch:
-    inputs:
-      publish:
-        description: Publish the approved episode for today
-        type: boolean
-        default: false
-  schedule:
-    - cron: '47 20,22 * * *'
 permissions:
   contents: read
 concurrency:
   group: prism-daily
   cancel-in-progress: false
 jobs:
-  short:
+  render:
     if: github.repository == 'valmasi/what-hides-inside-engine' && github.event.repository.private == false && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    environment: publish
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Select today's original
-        id: select
-        run: |
-          day=$(TZ=Europe/London date +%F)
-          echo "day=$day" >> "$GITHUB_OUTPUT"
-          if test -f "prism/episodes/$day.py" && ! test -f prism/PAUSE && ! test -f PAUSE; then echo 'ready=yes' >> "$GITHUB_OUTPUT"; fi
-      - name: Verify channel credentials are configured
-        env:
-          CLIENT: ${{ secrets.YT_CLIENT_ID }}
-          SECRET: ${{ secrets.YT_CLIENT_SECRET }}
-          TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-          CHANNEL: ${{ secrets.YT_CHANNEL_ID }}
-        run: test -n "$CLIENT" && test -n "$SECRET" && test -n "$TOKEN" && test -n "$CHANNEL"
       - uses: actions/setup-python@v5
-        if: steps.select.outputs.ready == 'yes'
         with:
           python-version: '3.12'
       - name: Prepare offline studio
-        if: steps.select.outputs.ready == 'yes'
-        run: bash prism/setup.sh
-      - name: Verify, render and check
-        if: steps.select.outputs.ready == 'yes'
-        run: python prism/render.py "${{ steps.select.outputs.day }}"
-      - uses: ./.github/actions/private-data
-        if: steps.select.outputs.ready == 'yes'
-        with:
-          deploy_key: ${{ secrets.DATA_DEPLOY_KEY }}
-      - name: Confirm destination and publish once
-        if: steps.select.outputs.ready == 'yes'
-        env:
-          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
-          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
-          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-          YT_CHANNEL_ID: ${{ secrets.YT_CHANNEL_ID }}
-          LIVE: ${{ github.event_name != 'workflow_dispatch' || inputs.publish }}
-        run: python -m prism.publish "${{ steps.select.outputs.day }}"
+        run: |
+          bash prism/setup.sh
+          python - <<'PY'
+          from kokoro_onnx import Kokoro
+          tts=Kokoro('kokoro-v1.0.onnx','voices-v1.0.bin')
+          x,sr=tts.create('Can you see the circle?',voice='bm_george',speed=1.04,lang='en-gb')
+          assert len(x)>12000 and sr==24000
+          PY
+      - name: Render today's Short when available
+        run: |
+          day=$(TZ=Europe/London date +%F)
+          if test -f "prism/episodes/$day.py" && ! test -f prism/PAUSE && ! test -f PAUSE; then python prism/render.py "$day"; fi
