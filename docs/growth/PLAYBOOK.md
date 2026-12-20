@@ -71,6 +71,9 @@ page, the Shorts shelf and subscriptions show the cover. Our channel can upload 
   a focus zoom, or an animated timeline / steps / compare / physics diagram, timed to the spoken words). Every
   number or year an animation shows is spoken in that beat. The writer's lint rejects a plan with fewer than 2.
 - Diagrams never open on an empty frame: every item shows faintly from the first frame and lights up when spoken.
+- Every Short shows HOW the thing works as a precise moving cutaway (1-2 MECHANISM beats): real parts in the real
+  arrangement, motion with the right direction, order and coupling, each step landing on its spoken word; physics
+  model unit-tested and the stills checked by an independent reviewer before the Short is made (visualize method).
 - Voice: natural documentary narration (Gemini TTS, one take per line), not sentence-by-sentence stitching.
 
 ## Skills and tools (owner 2026-12-17)

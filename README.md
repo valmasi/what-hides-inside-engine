@@ -35,6 +35,14 @@ UTC) the engine:
    or an animated diagram: `timeline` (years appear as spoken), `steps` (how it works, step by step), `compare`
    (bars grow to spoken numbers), or the physics set (`energy_track`, `force_crest`, `eddy_brake`,
    `launch_profile`). A diagram can show the real photo of its subject dimmed behind it.
+   **A precise moving cutaway of the mechanism in every Short** (owner 2026-12-18, the visualize skill's method,
+   `trend/mech.py`): 1-2 MECHANISM beats per Short. For each, Claude writes the verified architecture (real layout,
+   parts, proportions, sources), a pure model of time with unit tests (reference cases and nearby wrong answers),
+   and a component drawn only with the mechanism kit (`animation/src/scenes/v3/mechkit.tsx`: section-cut parts,
+   springs, gears, forces, flow, contacts, callouts), timed to the spoken words. It is compiled, tested, rendered on
+   its own, and checked still by still by an independent reviewer that never sees the code (max 2 fix rounds). A
+   cutaway that does not pass falls back to the real photo. The real photo of the thing is shown as an inset.
+   Test one on its own: `gh workflow run mech-test.yml -f spec=records/mechtests/<name>.json`.
    Voice: Google Gemini TTS (voice "Charon", natural documentary read, one take per line; falls back to the open
    Qwen voice if Gemini is unavailable).
 8. **Checks before posting**: automated QA gates (format, loudness, captions vs. speech, timing, claims reviewed),

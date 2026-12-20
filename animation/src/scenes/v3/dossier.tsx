@@ -8,6 +8,7 @@ import { loadFont as loadType } from "@remotion/google-fonts/SpecialElite";
 import { loadFont as loadMono } from "@remotion/google-fonts/IBMPlexMono";
 import { useScene, useTimeline } from "../../lib/timeline";
 import { DIAGRAMS } from "./diagrams";
+import { GEN } from "../../gen";
 
 const serif = loadSerif("normal", { weights: ["400", "700"], subsets: ["latin"] }).fontFamily;
 const type = loadType("normal", { weights: ["400"], subsets: ["latin"] }).fontFamily;
@@ -21,7 +22,7 @@ const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const HEAD = 12; // cold open: beat 1 is already landed at frame 0
 
 type Overlay = { type: "counter" | "height"; value: number; unit: string; prefix?: string };
-type Visual = { kind: "photo" | "trace" | "icon" | "diagram"; src?: string; clip?: string; clip_seconds?: number; standin?: boolean; icon?: string; icon_name?: string; credit?: string;
+type Visual = { kind: "photo" | "trace" | "icon" | "diagram" | "mech"; mech?: string; src?: string; clip?: string; clip_seconds?: number; standin?: boolean; icon?: string; icon_name?: string; credit?: string;
   subject?: string; motion?: Motion; diagram?: string; params?: Record<string, string>; overlay?: Overlay;
   then?: { src: string; kind?: "photo" | "trace"; motion?: Motion; at_word?: string; label?: string; w?: number; h?: number;
     focus?: { box: number[]; word: string } };
@@ -49,6 +50,20 @@ type Props = { index: number; total: number; year?: string; tag?: string; label?
 const norm = (w: string) => w.toLowerCase().replace(/[^a-z0-9$%~.]/g, "").replace(/\.$/, "");
 
 /** Film grain + vignette + faint blueprint grid: the dossier ground. */
+/** The real photo of what a mechanism cutaway explains, small in the top-right corner of the plate. */
+const RealInset: React.FC<{ src: string }> = ({ src }) => {
+  const f = useCurrentFrame();
+  const o = interpolate(f, [4, 14], [0, 1], clamp);
+  return (
+    <div style={{ position: "absolute", left: 60 + 960 - 250 - 18, top: 300 + 18, width: 250, height: 190, opacity: o,
+      border: "2px solid rgba(236,230,216,0.6)", background: "#0e0d0b", overflow: "hidden" }}>
+      <Img src={staticFile(src)} style={{ width: "100%", height: "100%", objectFit: "cover", filter: "grayscale(1) sepia(0.22) contrast(1.1)" }} />
+      <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: "3px 8px", background: "rgba(14,13,11,0.8)", color: "#ece6d8",
+        fontFamily: mono, fontSize: 18, letterSpacing: "0.1em" }}>THE REAL THING</div>
+    </div>
+  );
+};
+
 export const Ground: React.FC<{ seed?: number }> = ({ seed = 0 }) => {
   const f = useCurrentFrame();
   const g = Math.floor(f / 2) + seed * 31;
@@ -331,7 +346,13 @@ export const Dossier: React.FC<Props> = ({ index, total, year, tag, label, red =
     <AbsoluteFill style={{ transform: `scale(${jolt})` }}>
       <Ground seed={seed} />
       <AbsoluteFill>
-        {visual.kind === "diagram" && visual.diagram && DIAGRAMS[visual.diagram] ? (
+        {visual.kind === "mech" && visual.mech && GEN[visual.mech] ? (
+          <>
+            {/* the precise moving cutaway written for this story (gen/), with the real thing it explains as an inset */}
+            {React.createElement(GEN[visual.mech])}
+            {visual.src ? <RealInset src={visual.src} /> : null}
+          </>
+        ) : visual.kind === "diagram" && visual.diagram && DIAGRAMS[visual.diagram] ? (
           <>
             {/* the real photo of what the diagram explains, dimmed behind it (true photo + animation) */}
             {visual.src ? <div style={{ position: "absolute", inset: 0, opacity: 0.32 }}>

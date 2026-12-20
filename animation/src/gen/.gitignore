@@ -1,0 +1,4 @@
+# per-Short generated mechanism files live only on the runner (copies go to the private studio repo)
+*
+!.gitignore
+!index.ts

@@ -41,9 +41,15 @@ PLAN_SCHEMA = {
                 "year": {"type": "string"}, "tag": {"type": "string"}, "label": {"type": "string"},
                 "red": {"type": "array", "items": {"type": "string"}}, "illustrative": {"type": "boolean"},
                 "visual": {"type": "object", "additionalProperties": False,
-                           "required": ["type", "photo_id", "motion", "diagram", "params", "overlay", "focus", "switch", "callouts"],
+                           "required": ["type", "photo_id", "motion", "diagram", "params", "overlay", "focus", "switch", "callouts", "mechanism"],
                            "properties": {
-                               "type": {"type": "string", "enum": ["REAL_PHOTO", "PHYSICS_DIAGRAM"]},
+                               "type": {"type": "string", "enum": ["REAL_PHOTO", "PHYSICS_DIAGRAM", "MECHANISM"]},
+                               "mechanism": {"type": "object", "additionalProperties": False, "required": ["subject", "parts", "sequence"],
+                                             "properties": {"subject": {"type": "string"},
+                                                            "parts": {"type": "array", "items": {"type": "string"}},
+                                                            "sequence": {"type": "array", "items": {"type": "object", "additionalProperties": False,
+                                                                         "required": ["word", "happens"],
+                                                                         "properties": {"word": {"type": "string"}, "happens": {"type": "string"}}}}}},
                                "photo_id": {"type": "string"},
                                "motion": {"type": "string", "enum": ["push", "pull", "pan-left", "pan-right", "tilt-up", "tilt-down"]},
                                "diagram": {"type": "string", "enum": ["", "timeline", "steps", "compare", "energy_track", "force_crest", "eddy_brake", "launch_profile"]},
@@ -109,6 +115,23 @@ VISUAL PLANNING RULES (STRICT, owner 2026-12-17):
      the wing flap), set focus.word = the word that names it and focus.part = a short plain description of that part
      as it appears in the photo; the camera moves onto it as it is spoken. Else both "". Only parts you can be sure
      are visible in that photo (its caption says so).
+2b2. THE MECHANISM, MOVING (owner 2026-12-18: "real moving animation with accuracy and precision to explain
+   something"): every Short has 1 or 2 MECHANISM beats (never beat 1): the moment the Short explains HOW the thing
+   works inside. That beat is drawn as a precise moving cutaway of the real mechanism (built and physics-checked
+   separately), so write it for that: visual.type MECHANISM, visual.mechanism = {subject: what the cutaway shows,
+   e.g. 'side section of a mechanical keyboard switch', parts: 3-6 real parts by their proper names, sequence: 2-4
+   {word: a word spoken in THIS beat, happens: what moves at that word, e.g. 'stem pushes the metal leaf onto the
+   contact'}}. photo_id = a library photo of the real thing (shown as a small inset: true photo + animation).
+   The narration of a MECHANISM beat walks through cause -> effect in order, in concrete words (press, slides,
+   pushes, closes, flows...). Only mechanisms the sources describe; no invented parts.
+   NAMES AND DATES NEED THEIR OWN PICTURE: a beat may name a person, an event or a year only when its photo shows
+   exactly that (the person's portrait, the patent drawing, the event itself, per the photo's caption). Otherwise
+   describe without the name/date, or leave it out. A timeline's background photo must be the very thing the
+   timeline is about (not an older or different object).
+   ALL of the how-it-works-inside explanation goes in the MECHANISM beat(s) (two consecutive MECHANISM beats if it
+   needs two steps). A photo cannot show hidden internal motion, so REAL_PHOTO beats never explain internal workings:
+   they show and name the real thing, its history, its scale, where it is used, what goes wrong - things a photo
+   shows.
 2c. ANIMATION IN EVERY SHORT (owner 2026-12-18: "true photos + animations" to explain better): at least 2 beats must
    animate the explanation, using any of:
    - callouts on a REAL_PHOTO: up to 3 {part, label, word}: a red pin + leader line + 1-3 word label appears on that
@@ -245,6 +268,7 @@ def feedback_from(chk: dict) -> str:
 
 
 SIMILAR: set[str] = set()  # photo ids that are honest stand-ins (set by the run from the picture library)
+RECORDS: dict[str, str] = {}  # photo id -> its caption + label + credit, lower case (set by the run)
 
 
 def lint(plan: dict, lib_ids: set | None = None) -> list[str]:
@@ -355,6 +379,40 @@ def lint(plan: dict, lib_ids: set | None = None) -> list[str]:
             num = f"{ov.get('value', 0):g}"
             if num not in spoken_b:
                 errs.append(f"beat {i + 1}: overlay number {num} is not spoken in that beat")
+    mechs = [i for i, b in enumerate(plan["beats"]) if b["visual"].get("type") == "MECHANISM"]
+    if lib_ids is not None and not 1 <= len(mechs) <= 2:
+        errs.append(f"{len(mechs)} MECHANISM beats: every Short needs 1-2 (the moving cutaway of how the thing works)")
+    for i in mechs:
+        b = plan["beats"][i]
+        m = b["visual"].get("mechanism") or {}
+        if i == 0:
+            errs.append("beat 1 (the hook) cannot be a MECHANISM")
+        seq = m.get("sequence") or []
+        if not 2 <= len(seq) <= 4:
+            errs.append(f"beat {i + 1}: mechanism.sequence needs 2-4 steps")
+        bw = {re.sub(r"[^a-z0-9']", "", w.lower()) for w in b["narration"].split()}
+        for st in seq:
+            if re.sub(r"[^a-z0-9']", "", (st.get("word") or "").lower()) not in bw:
+                errs.append(f"beat {i + 1}: mechanism word '{st.get('word')}' is not spoken in that beat")
+        if not 3 <= len(m.get("parts") or []) <= 6:
+            errs.append(f"beat {i + 1}: mechanism.parts needs 3-6 real parts")
+        if lib_ids and b["visual"].get("photo_id") not in lib_ids:
+            errs.append(f"beat {i + 1}: a MECHANISM needs photo_id = the library photo of the real thing (inset)")
+    animated += len(mechs)
+    # a year said over a photo must be in that photo's own record (the strict picture review fails it otherwise,
+    # after the expensive steps): use a photo of that moment, or say it without the year
+    if RECORDS:
+        for i, b in enumerate(plan["beats"]):
+            v = b["visual"]
+            if v.get("type") == "MECHANISM":
+                continue
+            rec = RECORDS.get(v.get("photo_id") or "", "")
+            for yr in re.findall(r"\b(1[0-9]{3}|20[0-9]{2})\b", b["narration"]):
+                if v.get("type") == "PHYSICS_DIAGRAM" and v.get("diagram") == "timeline":
+                    continue
+                if yr not in rec:
+                    errs.append(f"beat {i + 1} says {yr}, but its photo's record does not show {yr}: pick a photo of that "
+                                "moment or drop the year from this beat")
     if lib_ids is not None and animated < 2:
         errs.append(f"only {animated} animated beat(s): at least 2 beats need callouts, a focus or an animated diagram")
     if standins > 3:
@@ -385,6 +443,15 @@ def visuals_from(plan: dict, lib: list[dict], out: Path, boxes: dict | None = No
                 bg = by_id[v["photo_id"]]
                 (out / f"b{i + 1}.jpg").write_bytes(bg["data"])
                 d.update(src=f"trend/b{i + 1}.jpg", credit=bg["credit"], url=bg["url"])
+            vis.append(d)
+            continue
+        if v.get("type") == "MECHANISM" and v.get("mech_id"):
+            d = {"kind": "mech", "mech": v["mech_id"], "subject": (v.get("mechanism") or {}).get("subject", "mechanism cutaway"),
+                 "overlay": None}
+            if v.get("photo_id") in by_id:  # the real thing as an inset
+                ph = by_id[v["photo_id"]]
+                (out / f"b{i + 1}.jpg").write_bytes(ph["data"])
+                d.update(src=f"trend/b{i + 1}.jpg", credit=ph["credit"], url=ph["url"])
             vis.append(d)
             continue
         p = by_id[v["photo_id"]]
@@ -458,7 +525,7 @@ def build_episode(plan: dict, chk: dict, item: dict, ep_id: str, folder: Path, v
     for i, (b, vis) in enumerate(zip(plan["beats"], visuals)):
         scenes.append({
             "id": f"b{i + 1}", "component": "Dossier", "narration": spoken(b["narration"]), "claims": b["claims"],
-            "illustrative": (vis or {}).get("kind") in ("diagram", "trace") or bool(b["illustrative"] and (vis or {}).get("kind") != "photo"), "pad_before": 0.0 if i == 0 else 0.12, "pad_after": 0.9 if i == n - 1 else 0.22,
+            "illustrative": (vis or {}).get("kind") in ("diagram", "trace", "mech") or bool(b["illustrative"] and (vis or {}).get("kind") != "photo"), "pad_before": 0.0 if i == 0 else 0.12, "pad_after": 0.9 if i == n - 1 else 0.22,
             "props": {"index": i, "total": n, "year": b["year"], "tag": b["tag"], "red": b["red"],
                       # photo labels come from the verified picture check, never from the script
                       "label": (vis.get("label") if vis.get("kind") == "photo" else b["label"]) or "",

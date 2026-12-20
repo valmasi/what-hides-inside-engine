@@ -43,6 +43,10 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12", cache: pip}
       - run: pip install -q -r requirements.txt -r requirements-trend.txt && sudo apt-get install -y -qq ffmpeg > /dev/null
+      - uses: actions/setup-node@v4
+        with: {node-version: "22", cache: npm, cache-dependency-path: animation/package-lock.json}
+      - name: Animation tools (mechanism cutaways are written, compiled and previewed while planning)
+        run: (cd animation && npm ci --no-audit --no-fund > /dev/null && npx remotion browser ensure > /dev/null) && python scripts/prep_frames.py
       - name: Find today's trend and plan the Short
         id: plan
         run: |
@@ -54,9 +58,6 @@ jobs:
           else
             python -m trend.run plan ${{ inputs.force && '--force' || '' }}
           fi
-      - uses: actions/setup-node@v4
-        if: steps.plan.outputs.route == 'animate'
-        with: {node-version: "22", cache: npm, cache-dependency-path: animation/package-lock.json}
       - uses: actions/cache@v4
         if: steps.plan.outputs.route == 'animate'
         with:
@@ -69,7 +70,7 @@ jobs:
         if: steps.plan.outputs.route == 'animate'
         run: |
           bash scripts/setup_render.sh > /dev/null
-          (cd animation && npm ci --no-audit --no-fund > /dev/null && npx remotion browser ensure > /dev/null && npx tsc --noEmit)
+          (cd animation && npx tsc --noEmit)
           set -o pipefail
           python scripts/prep_frames.py
           bash scripts/render_episode.sh "${{ steps.plan.outputs.episode }}" > build/render.log 2>&1 || { tail -5 build/render.log | grep -iE "error|fail" || true; exit 1; }

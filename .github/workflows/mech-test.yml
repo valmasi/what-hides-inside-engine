@@ -12,7 +12,7 @@ jobs:
     environment: publish
     env:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-      TREND_RUN_CAP_USD: "4"
+      TREND_RUN_CAP_USD: "6"
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/private-data
