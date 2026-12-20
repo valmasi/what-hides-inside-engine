@@ -31,7 +31,9 @@ def run():
     title=meta['title']
     sources=meta['sources']
     check(len({parse.urlsplit(u).hostname for u in sources if u.startswith('https://')})>=2,'Need two sources')
-    stamp='Prism / '+day
+    # The user requested a separate explanatory edition of the pilot alongside the puzzle.
+    explainer=(day=='2026-12-20' and title=='Why does this circle roll if every dot moves in a straight line?')
+    stamp='Prism / '+day+(' / Explained' if explainer else '')
     desc=meta['description']+'\n\nFurther reading\n'+'\n'.join(sources)+'\n\n'+stamp+'   #Shorts'
     check(18<=len(title)<=85 and len(desc.encode())<4900 and not re.search('[<>]',title+desc),'Invalid metadata')
     clip=f.read_bytes()
@@ -80,6 +82,11 @@ def run():
             if state=='processed':
                 check(status['privacyStatus']=='public','Video is not public. Check Studio.')
                 print('Verified public',url)
+                if explainer:
+                    original=get('videos',part='snippet,status',id='ZatDMIgZM6k')
+                    check(vid!='ZatDMIgZM6k' and original and original[0]['snippet']['channelId']==channel['id']
+                          and original[0]['status']['privacyStatus']=='public','Check original visibility in Studio')
+                    print('Original still public https://www.youtube.com/shorts/ZatDMIgZM6k')
                 if os.getenv('GITHUB_STEP_SUMMARY'):
                     with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as report:
                         report.write(f'[View the published Short]({url})\n')
