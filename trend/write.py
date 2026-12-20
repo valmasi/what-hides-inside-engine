@@ -18,9 +18,11 @@ from . import llm
 
 PLAN_SCHEMA = {
     "type": "object", "additionalProperties": False,
-    "required": ["topic", "title", "description", "tags", "sources", "claims", "beats", "cover"],
+    "required": ["topic", "question", "answer", "title", "description", "tags", "sources", "claims", "beats", "cover"],
     "properties": {
         "topic": {"type": "string"},
+        "question": {"type": "string"},
+        "answer": {"type": "string"},
         "title": {"type": "string"},
         "description": {"type": "string"},
         "tags": {"type": "array", "items": {"type": "string"}},
@@ -35,8 +37,10 @@ PLAN_SCHEMA = {
                            "sources": {"type": "array", "items": {"type": "string"}},
                            "support": {"type": "string"}, "limitations": {"type": "string"}}}},
         "beats": {"type": "array", "items": {"type": "object", "additionalProperties": False,
-            "required": ["narration", "claims", "year", "tag", "label", "red", "illustrative", "visual"],
+            "required": ["role", "serves", "narration", "claims", "year", "tag", "label", "red", "illustrative", "full_colour", "visual"],
             "properties": {
+                "role": {"type": "string", "enum": ["hook", "context", "explanation", "evidence", "revelation"]},
+                "serves": {"type": "string"}, "full_colour": {"type": "boolean"},
                 "narration": {"type": "string"}, "claims": {"type": "array", "items": {"type": "string"}},
                 "year": {"type": "string"}, "tag": {"type": "string"}, "label": {"type": "string"},
                 "red": {"type": "array", "items": {"type": "string"}}, "illustrative": {"type": "boolean"},
@@ -116,8 +120,10 @@ VISUAL PLANNING RULES (STRICT, owner 2026-12-17):
      as it appears in the photo; the camera moves onto it as it is spoken. Else both "". Only parts you can be sure
      are visible in that photo (its caption says so).
 2b2. THE MECHANISM, MOVING (owner 2026-12-18: "real moving animation with accuracy and precision to explain
-   something"): every Short has 1 or 2 MECHANISM beats (never beat 1): the moment the Short explains HOW the thing
-   works inside. That beat is drawn as a precise moving cutaway of the real mechanism (built and physics-checked
+   something"), LIMITED by the editorial rules (owner 2026-12-20): use 1 or 2 MECHANISM beats (never beat 1) ONLY when
+   the central question is about how a thing works and the cutaway is part of the answer. A Short whose question is
+   about history, colour, names, origins or why people do something has NO mechanism beat: an unrelated cutaway is
+   exactly the scene rule 6 removes. That beat is drawn as a precise moving cutaway of the real mechanism (built and physics-checked
    separately), so write it for that: visual.type MECHANISM, visual.mechanism = {subject: what the cutaway shows,
    e.g. 'side section of a mechanical keyboard switch', parts: 3-6 real parts by their proper names, sequence: 2-4
    {word: a word spoken in THIS beat, happens: what moves at that word, e.g. 'stem pushes the metal leaf onto the
@@ -132,8 +138,9 @@ VISUAL PLANNING RULES (STRICT, owner 2026-12-17):
    needs two steps). A photo cannot show hidden internal motion, so REAL_PHOTO beats never explain internal workings:
    they show and name the real thing, its history, its scale, where it is used, what goes wrong - things a photo
    shows.
-2c. ANIMATION IN EVERY SHORT (owner 2026-12-18: "true photos + animations" to explain better): at least 2 beats must
-   animate the explanation, using any of:
+2c. ANIMATION THAT DEMONSTRATES (owner 2026-12-18 "true photos + animations", limited 2026-12-20 by editorial rule 6):
+   at least 1 beat animates the explanation, and only where the animation shows the very point being said (never to
+   fill a quota, never decoration), using any of:
    - callouts on a REAL_PHOTO: up to 3 {part, label, word}: a red pin + leader line + 1-3 word label appears on that
      visible part of the photo exactly when its word is spoken (e.g. part 'the strainer lever on the side', label
      'STRAINER', word 'lever'). Only parts the photo's caption shows.
@@ -158,6 +165,31 @@ VISUAL PLANNING RULES (STRICT, owner 2026-12-17):
 - cover: 2-3 short lines (max 4 words each) restating the hook, one word to show in red, an optional year.
 - title: 35-60 characters, the hook sharpened, honest, no clickbait the video does not pay off, no all-caps.
 - description: 1-2 sentences. tags: 5-8 lowercase tags.
+EDITORIAL RULES (owner 2026-12-20, apply BEFORE everything else; a script that breaks one is rejected before render):
+E1. ONE CENTRAL QUESTION: set 'question' = the single question this Short answers (plain words, ending '?'), and
+    'answer' = the answer in one or two sentences, exactly as the video gives it. The hook poses this question (or a
+    surprise that makes the viewer ask it). Title and cover promise this question, nothing else.
+E2. EVERY BEAT SERVES THE QUESTION: for each beat set 'serves' = one sentence on how this beat moves the viewer closer
+    to the answer. If you cannot write that sentence, delete the beat. No side facts, no "fun extras".
+E3. NARRATIVE ARC: each beat has a role, in this order: hook (beat 1 only) -> context (what you need to know first)
+    -> explanation (the reason / cause) -> evidence (the proof: a record, a measurement, a document, a real example)
+    -> revelation (the last beat: states the answer clearly, then echoes the hook so the Short loops). Explanation and
+    evidence beats may alternate; all five roles must appear.
+E4. EXPLAIN WHY, NOT JUST WHAT: give the historical or scientific REASON behind each fact (because ..., so ...,
+    which meant ...). A list of facts with no cause joining them fails.
+E5. HISTORY MUST BE VERIFIED: every date, first, inventor, origin or 'it was named after' claim needs an authoritative
+    source (museum, archive, university, peer-reviewed history, official body, standards body). Popular myths and
+    trivia-site origins are left out unless a source of that kind confirms them.
+E6. NO UNRELATED SCENES: no mechanical explanation, animation or decorative scene that does not help answer the
+    question. A how-it-works cutaway only when the question is about how something works.
+E7. THE PICTURE DEMONSTRATES THE WORDS: each beat's picture shows exactly what that beat says. Photos are normally
+    shown in the channel's sepia grade; set full_colour = true on every beat whose narration or point involves
+    colour (a colour, a dye, paint, a flag, light, ripeness, a warning colour...) or where colour is how the viewer
+    sees the point. Otherwise false.
+E8. NO GAPS: never make the viewer infer a missing step. If B follows from A, say why. Read the script as a viewer who
+    knows nothing: every 'so', 'that is why' and 'which is how' must be earned by what came before.
+E9. The revelation answers the opening question clearly and accurately, in words a muted viewer can read in the
+    captions. A Short that ends without answering its question is not finished.
 CREATIVE CHOICES (antialgorithm method, owner 2026-12-17; accuracy and the rules above always win):
 - For the title, the hook, the cover lines and the description, first name the default to yourself ("the default
   here is X": the line any channel would post about this story) and do not use it unless this story truly asks for it.
@@ -238,13 +270,17 @@ def factcheck(plan: dict) -> dict:
     system = ("You are an independent fact-checker. You did not write this script. Open the cited sources (web_fetch) "
               "and search when needed. A claim is 'supported' only if a cited source says it; 'qualified' if true with "
               "the qualifier the narration already gives; otherwise 'unsupported'. A claim whose only sources are blogs, recipe or "
-              "restaurant sites, shops, content farms, Baidu Baike or social posts is 'unsupported'. Also list any narration sentence that "
+              "restaurant sites, shops, content farms, Baidu Baike or social posts is 'unsupported'. HISTORICAL claims (dates, "
+              "firsts, inventors, origins, how something got its name) need an authoritative source: a museum, archive, "
+              "university, peer-reviewed history, official or standards body, or a major reference work; a claim backed only "
+              "by Wikipedia, trivia or listicle sites is 'unsupported', and so is a well-known myth the better sources "
+              "dispute. Also list any narration sentence that "
               "states a NEW fact not covered by a claim. Rhetorical questions, the hook question, and closing lines that "
               "only restate facts already covered by claims are not unsourced. Judge substance, not wording: a claim "
               "phrased a little differently from the source is fine if the meaning matches. ok = no unsupported claims "
               "and no unsourced sentences.")
     body = {"sources": plan["sources"], "claims": plan["claims"], "narration": [b["narration"] for b in plan["beats"]],
-            "title": plan["title"], "cover": plan["cover"]}
+            "title": plan["title"], "cover": plan["cover"], "question": plan.get("question", ""), "answer": plan.get("answer", "")}
     return llm.ask(system, json.dumps(body, ensure_ascii=False), CHECK_SCHEMA, search=3,
                    fetch=min(12, len(plan["sources"]) + 3), effort="high", max_tokens=16000, label="fact-check")
 
@@ -380,8 +416,8 @@ def lint(plan: dict, lib_ids: set | None = None) -> list[str]:
             if num not in spoken_b:
                 errs.append(f"beat {i + 1}: overlay number {num} is not spoken in that beat")
     mechs = [i for i, b in enumerate(plan["beats"]) if b["visual"].get("type") == "MECHANISM"]
-    if lib_ids is not None and not 1 <= len(mechs) <= 2:
-        errs.append(f"{len(mechs)} MECHANISM beats: every Short needs 1-2 (the moving cutaway of how the thing works)")
+    if len(mechs) > 2:
+        errs.append(f"{len(mechs)} MECHANISM beats (at most 2, and only when the question is how something works)")
     for i in mechs:
         b = plan["beats"][i]
         m = b["visual"].get("mechanism") or {}
@@ -413,8 +449,9 @@ def lint(plan: dict, lib_ids: set | None = None) -> list[str]:
                 if yr not in rec:
                     errs.append(f"beat {i + 1} says {yr}, but its photo's record does not show {yr}: pick a photo of that "
                                 "moment or drop the year from this beat")
-    if lib_ids is not None and animated < 2:
-        errs.append(f"only {animated} animated beat(s): at least 2 beats need callouts, a focus or an animated diagram")
+    if lib_ids is not None and animated < 1:
+        errs.append("no animated beat: at least 1 beat needs callouts, a focus, a diagram or a cutaway that shows the point")
+    errs += editorial_lint(plan)
     if standins > 3:
         errs.append(f"{standins} similar-example photos (at most 3)")
     if any(n > 2 for n in uses.values()):
@@ -425,6 +462,179 @@ def lint(plan: dict, lib_ids: set | None = None) -> list[str]:
     if not 20 <= len(plan["title"]) <= 70:
         errs.append("title length")
     return errs
+
+
+ROLE_ORDER = {"hook": 0, "context": 1, "explanation": 2, "evidence": 2, "revelation": 3}
+_COLOUR = re.compile(r"\b(colou?rs?|colou?red|colou?ring|hues?|pigments?|dyes?|dyed|paints?|painted|tints?|shades? of|"
+                     r"rainbow|red|blue|green|yellow|orange|purple|violet|pink|scarlet|crimson|indigo|turquoise|magenta|"
+                     r"ochre|gold|golden|silver)\b", re.I)
+
+
+def colour_beat(narration: str) -> bool:
+    """A beat whose point involves colour must be shown in full colour (editorial rule 7)."""
+    words = _COLOUR.findall(narration)
+    generic = {w.lower() for w in words} & {"colour", "colours", "color", "colors", "coloured", "colored", "colouring",
+                                             "coloring", "hue", "hues", "pigment", "pigments", "dye", "dyes", "dyed",
+                                             "rainbow", "tint", "tints"}
+    return bool(generic) or len(words) >= 2
+
+
+def auto_colour(plan: dict) -> None:
+    """Beats that talk about colour get full colour without a model round trip (editorial rule 7)."""
+    for b in plan.get("beats") or []:
+        if colour_beat(b.get("narration", "")):
+            b["full_colour"] = True
+
+
+def editorial_lint(plan: dict) -> list[str]:
+    """Owner's editorial rules (2026-12-20), the parts code can check: one central question, every beat says how it
+    serves it, a hook -> context -> explanation/evidence -> revelation arc, full colour where colour is the point."""
+    errs = []
+    q = (plan.get("question") or "").strip()
+    if not q.endswith("?") or len(q.split()) < 3:
+        errs.append("set 'question': the one central question this Short answers, ending with '?'")
+    if len((plan.get("answer") or "").split()) < 5:
+        errs.append("set 'answer': the answer the video gives, in one or two full sentences")
+    beats = plan.get("beats") or []
+    roles = [b.get("role", "") for b in beats]
+    if beats:
+        if roles[0] != "hook" or roles.count("hook") != 1:
+            errs.append("beat 1, and only beat 1, has role 'hook'")
+        if roles[-1] != "revelation":
+            errs.append("the last beat must be the 'revelation' that answers the question")
+        for need in ("context", "explanation", "evidence"):
+            if need not in roles:
+                errs.append(f"no '{need}' beat: the arc is hook -> context -> explanation -> evidence -> revelation")
+        order = [ROLE_ORDER.get(r, -1) for r in roles]
+        if any(b < a for a, b in zip(order, order[1:])):
+            errs.append("beat roles out of order (" + " -> ".join(roles) + "): hook, context, explanation/evidence, revelation")
+    for i, b in enumerate(beats):
+        if len((b.get("serves") or "").split()) < 4:
+            errs.append(f"beat {i + 1}: 'serves' must say how this beat helps answer the question (or drop the beat)")
+        if colour_beat(b.get("narration", "")) and not b.get("full_colour") and (b.get("visual") or {}).get("type") != "MECHANISM":
+            errs.append(f"beat {i + 1} talks about colour: set full_colour true so its picture is shown in colour")
+    return errs
+
+
+EDITORIAL_SCHEMA = {
+    "type": "object", "additionalProperties": False,
+    "required": ["question_clear", "answered", "answer_sentence", "beats", "missing_links", "unexplained_facts", "ok", "problems"],
+    "properties": {
+        "question_clear": {"type": "boolean"}, "answered": {"type": "boolean"}, "answer_sentence": {"type": "string"},
+        "beats": {"type": "array", "items": {"type": "object", "additionalProperties": False,
+                  "required": ["beat", "serves_question", "off_topic_or_decorative", "needs_inference", "picture_demonstrates",
+                               "colour_needed", "note"],
+                  "properties": {"beat": {"type": "integer"}, "serves_question": {"type": "boolean"},
+                                 "off_topic_or_decorative": {"type": "boolean"}, "needs_inference": {"type": "boolean"},
+                                 "picture_demonstrates": {"type": "boolean"}, "colour_needed": {"type": "boolean"},
+                                 "note": {"type": "string"}}}},
+        "missing_links": {"type": "array", "items": {"type": "string"}},
+        "unexplained_facts": {"type": "array", "items": {"type": "string"}},
+        "ok": {"type": "boolean"}, "problems": {"type": "array", "items": {"type": "string"}}},
+}
+
+EDITORIAL_REVIEW = """You are an independent editor for an educational documentary Short. You did not write it. Judge it
+strictly against these rules, as a viewer who knows nothing about the topic:
+1. One central question (given). Is it clear, and does the video answer it clearly and accurately by the end?
+   answer_sentence = quote the narration sentence(s) that answer it ('' if none do).
+2. Every beat must contribute directly to answering that question. A side fact, a fun extra, a mechanism or animation
+   that explains something other than the question, or a decorative scene = off_topic_or_decorative.
+3. The arc must be coherent: hook, context, explanation, evidence, revelation.
+4. Facts must come with their historical or scientific reason. List in unexplained_facts any fact that is stated
+   without the why the question needs (a bare list of facts fails).
+6. Unrelated mechanical explanations, animations and decorative scenes must be removed.
+7. The picture must demonstrate the narration at that moment (picture_demonstrates). If the beat is about colour, the
+   picture must be in full colour (colour_needed = true when colour matters to the point; the plan says whether it is
+   shown in full colour or in the channel's sepia grade).
+9. Reject any script that requires the viewer to infer a missing logical connection: list each gap in missing_links
+   ('says X, then Y, but never says why X leads to Y'), and mark that beat needs_inference.
+10. ok only when the question is clear and answered, every beat serves it, nothing needs inference, nothing is
+   decorative, no fact lacks its reason and every picture demonstrates its words. Be strict but fair: a short
+   video cannot say everything, so judge only what THIS question needs. List problems plainly, naming the beat."""
+
+
+def editorial_review(plan: dict, lib: list[dict]) -> dict:
+    """Independent editorial review before render (owner rules 2026-12-20). Text-only, no tools: the fact-check
+    already verifies the sources; this pass judges question, structure, logic and picture fit."""
+    by_id = {p["id"]: p for p in lib}
+    beats = []
+    for k, b in enumerate(plan["beats"]):
+        v = b["visual"]
+        if v.get("type") == "MECHANISM":
+            m = v.get("mechanism") or {}
+            pic = f"moving technical cutaway of {m.get('subject')} (" + "; ".join(f"on '{x['word']}': {x['happens']}" for x in m.get("sequence") or []) + ")"
+        elif v.get("type") == "PHYSICS_DIAGRAM":
+            bg = by_id.get(v.get("photo_id"))
+            pic = f"animated diagram '{v.get('diagram')}' {v.get('params')}" + (f" over a dimmed photo: {bg['caption']}" if bg else "")
+        else:
+            ph = by_id.get(v.get("photo_id"))
+            pic = "photo: " + (ph["caption"] if ph else "unknown")
+            sw = by_id.get((v.get("switch") or {}).get("photo_id"))
+            if sw:
+                pic += f"; cuts on '{v['switch']['at_word']}' to photo: {sw['caption']}"
+            if v.get("callouts"):
+                pic += "; pins: " + ", ".join(f"{c['label']} on '{c['word']}'" for c in v["callouts"])
+        pic += ". Shown in FULL COLOUR." if b.get("full_colour") else ". Shown in the channel's sepia/grayscale grade."
+        beats.append({"beat": k + 1, "role": b.get("role"), "narration": b["narration"], "writer_says_it_serves": b.get("serves"),
+                      "picture": pic, "claims": b["claims"]})
+    body = {"central_question": plan.get("question"), "intended_answer": plan.get("answer"), "title": plan["title"],
+            "beats": beats, "claims": [{"id": c["id"], "narration": c["narration"], "support": c["support"]} for c in plan["claims"]]}
+    try:
+        r = llm.ask(EDITORIAL_REVIEW, json.dumps(body, ensure_ascii=False), EDITORIAL_SCHEMA, effort="medium",
+                    max_tokens=8000, label="editorial review")
+    except (llm.BudgetExceeded, llm.Refused):
+        raise
+    except Exception as e:  # noqa: BLE001 - no review, no render
+        return {"ok": False, "problems": [f"editorial review unavailable: {type(e).__name__}"], "beats": []}
+    # do not trust the model's own 'ok' alone: every rule must hold
+    bad_beats = [x for x in r.get("beats", []) if not x.get("serves_question") or x.get("off_topic_or_decorative")
+                 or x.get("needs_inference") or not x.get("picture_demonstrates")]
+    r["ok"] = bool(r.get("ok") and r.get("question_clear") and r.get("answered") and not bad_beats
+                   and not r.get("missing_links") and not r.get("unexplained_facts"))
+    return r
+
+
+def apply_colour(plan: dict, review: dict) -> list[int]:
+    """Beats the editor says need colour are switched to full colour (a free, safe fix). Returns their numbers."""
+    fixed = []
+    for x in review.get("beats", []):
+        n = int(x.get("beat", 0))
+        if x.get("colour_needed") and 0 < n <= len(plan["beats"]) and not plan["beats"][n - 1].get("full_colour"):
+            plan["beats"][n - 1]["full_colour"] = True
+            fixed.append(n)
+    return fixed
+
+
+def editorial_feedback(r: dict) -> str:
+    out = list(r.get("problems", []))
+    if not r.get("answered"):
+        out.append("The video does not clearly answer its central question: the revelation beat must state the answer.")
+    out += [f"Missing logical link: {m}" for m in r.get("missing_links", [])]
+    out += [f"Fact without its reason: {m}" for m in r.get("unexplained_facts", [])]
+    for x in r.get("beats", []):
+        why = [w for w, bad in (("does not serve the question", not x.get("serves_question")),
+                                ("off-topic or decorative", x.get("off_topic_or_decorative")),
+                                ("needs the viewer to infer a step", x.get("needs_inference")),
+                                ("picture does not demonstrate the words", not x.get("picture_demonstrates"))) if bad]
+        if why:
+            out.append(f"Beat {x.get('beat')}: " + ", ".join(why) + (f" ({x.get('note')})" if x.get("note") else ""))
+    return "\n".join(dict.fromkeys(out))
+
+
+def edit_for_editorial(plan: dict, feedback: str, lib: list[dict]) -> dict:
+    """Fix what the editor flagged: reword narration to supply the missing 'why' and logical links, reorder beats into
+    the arc, drop beats that do not serve the question, change pictures. Only facts already in the claims; the
+    fact-check runs afterwards on the result."""
+    system = ("You edit an educational Shorts script to pass an editorial review. Fix every problem listed: supply each "
+              "missing logical link and each missing 'why' using ONLY facts already in the script's claims (their 'support' "
+              "text), reorder beats into hook -> context -> explanation/evidence -> revelation, delete beats or scenes that do "
+              "not serve the central question (including unrelated mechanism cutaways and decorative animations), change a "
+              "beat's picture so it demonstrates its words, and make the last beat state the answer clearly. You may sharpen "
+              "'question' and 'answer'. Do not add new facts, claims or sources; drop any claim whose beat you delete. Keep "
+              "every structural rule below. Return the full script as JSON.\n" + STYLE)
+    prompt = ("PICTURE LIBRARY (the only photos allowed):\n" + library_text(lib) + "\n\nScript:\n"
+              + json.dumps(plan, ensure_ascii=False) + "\n\nEditorial problems to fix:\n" + feedback)
+    return llm.ask(system, prompt, PLAN_SCHEMA, effort="medium", max_tokens=32000, label="editorial fix")
 
 
 def visuals_from(plan: dict, lib: list[dict], out: Path, boxes: dict | None = None) -> list[dict]:
@@ -443,6 +653,8 @@ def visuals_from(plan: dict, lib: list[dict], out: Path, boxes: dict | None = No
                 bg = by_id[v["photo_id"]]
                 (out / f"b{i + 1}.jpg").write_bytes(bg["data"])
                 d.update(src=f"trend/b{i + 1}.jpg", credit=bg["credit"], url=bg["url"])
+            if b.get("full_colour"):
+                d["colour"] = True
             vis.append(d)
             continue
         if v.get("type") == "MECHANISM" and v.get("mech_id"):
@@ -452,6 +664,8 @@ def visuals_from(plan: dict, lib: list[dict], out: Path, boxes: dict | None = No
                 ph = by_id[v["photo_id"]]
                 (out / f"b{i + 1}.jpg").write_bytes(ph["data"])
                 d.update(src=f"trend/b{i + 1}.jpg", credit=ph["credit"], url=ph["url"])
+            if b.get("full_colour"):
+                d["colour"] = True
             vis.append(d)
             continue
         p = by_id[v["photo_id"]]
@@ -479,6 +693,8 @@ def visuals_from(plan: dict, lib: list[dict], out: Path, boxes: dict | None = No
             st2 = not p2.get("exact", True)
             item["then"] = {"src": f"trend/{n2}", "kind": "photo", "motion": "push", "at_word": sw["at_word"], "w": w2, "h": h2,
                             "label": standin_label(p2) if st2 else p2.get("label", ""), "credit": p2["credit"]}
+        if b.get("full_colour"):
+            item["colour"] = True
         vis.append(item)
     return vis
 

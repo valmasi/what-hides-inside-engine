@@ -22,7 +22,7 @@ const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const HEAD = 12; // cold open: beat 1 is already landed at frame 0
 
 type Overlay = { type: "counter" | "height"; value: number; unit: string; prefix?: string };
-type Visual = { kind: "photo" | "trace" | "icon" | "diagram" | "mech"; mech?: string; src?: string; clip?: string; clip_seconds?: number; standin?: boolean; icon?: string; icon_name?: string; credit?: string;
+type Visual = { kind: "photo" | "trace" | "icon" | "diagram" | "mech"; colour?: boolean; mech?: string; src?: string; clip?: string; clip_seconds?: number; standin?: boolean; icon?: string; icon_name?: string; credit?: string;
   subject?: string; motion?: Motion; diagram?: string; params?: Record<string, string>; overlay?: Overlay;
   then?: { src: string; kind?: "photo" | "trace"; motion?: Motion; at_word?: string; label?: string; w?: number; h?: number;
     focus?: { box: number[]; word: string } };
@@ -49,15 +49,18 @@ type Props = { index: number; total: number; year?: string; tag?: string; label?
 
 const norm = (w: string) => w.toLowerCase().replace(/[^a-z0-9$%~.]/g, "").replace(/\.$/, "");
 
+/** The channel's sepia grade, or the photo's true colours when colour is the point (owner editorial rule 7, 2026-12-20). */
+const grade = (colour?: boolean, extra = "") => (colour ? `saturate(1.05) contrast(1.04) ${extra}` : `grayscale(1) sepia(0.22) contrast(1.1) ${extra}`).trim();
+
 /** Film grain + vignette + faint blueprint grid: the dossier ground. */
 /** The real photo of what a mechanism cutaway explains, small in the top-right corner of the plate. */
-const RealInset: React.FC<{ src: string }> = ({ src }) => {
+const RealInset: React.FC<{ src: string; colour?: boolean }> = ({ src, colour }) => {
   const f = useCurrentFrame();
   const o = interpolate(f, [4, 14], [0, 1], clamp);
   return (
     <div style={{ position: "absolute", left: 60 + 960 - 250 - 18, top: 300 + 18, width: 250, height: 190, opacity: o,
       border: "2px solid rgba(236,230,216,0.6)", background: "#0e0d0b", overflow: "hidden" }}>
-      <Img src={staticFile(src)} style={{ width: "100%", height: "100%", objectFit: "cover", filter: "grayscale(1) sepia(0.22) contrast(1.1)" }} />
+      <Img src={staticFile(src)} style={{ width: "100%", height: "100%", objectFit: "cover", filter: grade(colour) }} />
       <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: "3px 8px", background: "rgba(14,13,11,0.8)", color: "#ece6d8",
         fontFamily: mono, fontSize: 18, letterSpacing: "0.1em" }}>THE REAL THING</div>
     </div>
@@ -121,7 +124,7 @@ function focusXform(fc: Focus) {
 }
 
 const Photo: React.FC<{ src: string; seed: number; dur: number; flash: number; fo: number; hot: number; trace?: boolean; motion?: Motion;
-  clip?: string; clipSeconds?: number; focus?: Focus; callouts?: Callout[]; w?: number; h?: number }> = ({ src, seed, dur, flash, fo, hot, trace, motion = "push", clip, clipSeconds = 0, focus, callouts = [], w: iw, h: ih }) => {
+  clip?: string; clipSeconds?: number; focus?: Focus; callouts?: Callout[]; w?: number; h?: number; colour?: boolean }> = ({ src, seed, dur, flash, fo, hot, trace, motion = "push", clip, clipSeconds = 0, focus, callouts = [], w: iw, h: ih, colour }) => {
   const f = useCurrentFrame() + fo;
   const { fps } = useVideoConfig();
   const punch = hot > 0 ? spring({ frame: f - hot, fps, config: { damping: 12, stiffness: 180 } }) : 0;
@@ -160,7 +163,7 @@ const Photo: React.FC<{ src: string; seed: number; dur: number; flash: number; f
           filter: "grayscale(1) sepia(0.28) blur(28px) brightness(0.32)", transform: "scale(1.15)" }} />
       )}
       <Img src={staticFile(src)} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain",
-        filter: trace ? `url(#dossier-trace) brightness(${1 + flash * 0.5})` : `grayscale(1) sepia(0.22) contrast(1.1) brightness(${0.98 + flash * 0.4})`,
+        filter: trace ? `url(#dossier-trace) brightness(${1 + flash * 0.5})` : grade(colour, `brightness(${0.98 + flash * 0.4})`),
         transform: imgTransform }} />
       {fx && bracketO > 0 ? (() => {
         // red corner marks around the named part, drawn where the zoom puts it
@@ -198,7 +201,7 @@ const Photo: React.FC<{ src: string; seed: number; dur: number; flash: number; f
       {clip ? (
         <Sequence from={-fo} durationInFrames={Math.max(1, Math.round(clipSeconds * fps) - 2)} layout="none">
           <OffthreadVideo src={staticFile(clip)} muted style={{ position: "absolute", inset: 0, width: "100%", height: "100%",
-            objectFit: "contain", filter: `grayscale(1) sepia(0.22) contrast(1.1) brightness(${0.98 + flash * 0.4})`,
+            objectFit: "contain", filter: grade(colour, `brightness(${0.98 + flash * 0.4})`),
             transform: `scale(${z})` }} />
         </Sequence>
       ) : null}
@@ -350,13 +353,13 @@ export const Dossier: React.FC<Props> = ({ index, total, year, tag, label, red =
           <>
             {/* the precise moving cutaway written for this story (gen/), with the real thing it explains as an inset */}
             {React.createElement(GEN[visual.mech])}
-            {visual.src ? <RealInset src={visual.src} /> : null}
+            {visual.src ? <RealInset src={visual.src} colour={visual.colour} /> : null}
           </>
         ) : visual.kind === "diagram" && visual.diagram && DIAGRAMS[visual.diagram] ? (
           <>
             {/* the real photo of what the diagram explains, dimmed behind it (true photo + animation) */}
             {visual.src ? <div style={{ position: "absolute", inset: 0, opacity: 0.32 }}>
-              <Photo src={visual.src} seed={seed} dur={dur} flash={0} fo={off} hot={0} motion="push" />
+              <Photo src={visual.src} seed={seed} dur={dur} flash={0} fo={off} hot={0} motion="push" colour={visual.colour} />
             </div> : null}
             {React.createElement(DIAGRAMS[visual.diagram], { dur, fo: off, ...(visual.params || {}) })}
           </>
@@ -364,10 +367,10 @@ export const Dossier: React.FC<Props> = ({ index, total, year, tag, label, red =
           <>
             {cutAt >= 0 && raw >= cutAt && visual.then ? (
               <Photo src={visual.then.src} seed={seed + 1} dur={dur - cutAt} flash={interpolate(raw - cutAt, [0, 5], [1, 0], clamp)} fo={-cutAt}
-                hot={0} trace={visual.then.kind === "trace"} motion={visual.then.motion} focus={focus2} />
+                hot={0} trace={visual.then.kind === "trace"} motion={visual.then.motion} focus={focus2} colour={visual.colour} />
             ) : (
               <Photo src={visual.src} seed={seed} dur={dur} flash={flash} fo={off} hot={hot} trace={visual.kind === "trace"} motion={visual.motion}
-                clip={visual.clip} clipSeconds={visual.clip_seconds} focus={focus1} callouts={callouts} w={visual.w} h={visual.h} />
+                clip={visual.clip} clipSeconds={visual.clip_seconds} focus={focus1} callouts={callouts} w={visual.w} h={visual.h} colour={visual.colour} />
             )}
             {/* the label names what is on screen right now, from the start of each picture */}
             {shownLabel ? <div style={{ position: "absolute", top: 1120, width: "100%", textAlign: "center", fontFamily: mono, fontWeight: 600,
@@ -409,7 +412,7 @@ export const DossierCover: React.FC<{ lines: string[]; red?: string; year?: stri
       {visual?.kind === "photo" && visual.src ? (
         <div style={{ position: "absolute", left: 0, right: 0, top: 640, height: 1000, overflow: "hidden",
           WebkitMaskImage: "radial-gradient(ellipse 80% 70% at 50% 50%, #000 50%, transparent 100%)" }}>
-          <Img src={staticFile(visual.src)} style={{ width: "100%", height: "100%", objectFit: "cover", filter: "grayscale(1) sepia(0.3) contrast(1.3) brightness(0.8)" }} />
+          <Img src={staticFile(visual.src)} style={{ width: "100%", height: "100%", objectFit: "cover", filter: visual.colour ? "contrast(1.1) brightness(0.85)" : "grayscale(1) sepia(0.3) contrast(1.3) brightness(0.8)" }} />
         </div>
       ) : visual?.icon ? (
         <svg viewBox="0 0 24 24" width={760} height={760} style={{ position: "absolute", left: 160, top: 760, overflow: "visible", filter: `drop-shadow(0 0 24px ${RED})` }}

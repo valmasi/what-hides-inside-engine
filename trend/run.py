@@ -97,6 +97,34 @@ def day_spend(date: str) -> float:
     return float(json.loads(f.read_text()).get(date, 0.0)) if f.exists() else 0.0
 
 
+def editorial_gate(plan: dict, lib: list, ids: set, log: list, fix: bool) -> tuple[dict, dict | None]:
+    """Owner's editorial rules (2026-12-20): an independent editor checks the central question, that every beat serves
+    it, the arc, the reasons behind facts, no gaps, no decorative scenes and pictures that demonstrate the words.
+    fix=True allows one edit + second look; returns (plan, review) with review None when the script is rejected."""
+    for rnd in range(2 if fix else 1):
+        r = write.editorial_review(plan, lib)
+        coloured = write.apply_colour(plan, r)
+        if coloured:
+            log.append(f"editorial: beat(s) {coloured} switched to full colour")
+        if r.get("ok"):
+            log.append("editorial review passed: " + (plan.get("question") or "")[:120])
+            return plan, r
+        problems = write.editorial_feedback(r)
+        log.append(f"editorial review {rnd + 1} rejected: " + problems[:400])
+        if not fix or rnd == 1:
+            break
+        fixed = write.edit_for_editorial(plan, problems, lib)
+        write.auto_colour(fixed)
+        if write.lint(fixed, ids):
+            fixed = write.revise(fixed, "Structural problems: " + "; ".join(write.lint(fixed, ids)), lib)
+            write.auto_colour(fixed)
+        if write.lint(fixed, ids):
+            log.append("editorial fix broke the structure: " + "; ".join(write.lint(fixed, ids))[:200])
+            break
+        plan = fixed
+    return plan, None
+
+
 def cmd_plan(a) -> None:
     pol = load_policy()
     require_not_paused(pol)
@@ -161,14 +189,22 @@ def cmd_plan(a) -> None:
             write.RECORDS.clear()
             write.RECORDS.update({p["id"]: " ".join([p.get("caption", ""), p.get("label", ""), p.get("credit", "")]).lower() for p in lib})
             plan = write.write(item, now, lib)
+            write.auto_colour(plan)
             for _ in range(2):
                 errs = write.lint(plan, ids)
                 if not errs:
                     break
                 plan = write.revise(plan, "Structural problems: " + "; ".join(errs), lib)
+                write.auto_colour(plan)
             if write.lint(plan, ids):
                 state["skipped"].append({"topic": item["topic"], "why": "script structure: " + "; ".join(write.lint(plan, ids))[:200]})
                 continue
+            # editorial review BEFORE the fact-check: the editor may reword, so the fact-check sees the final words
+            plan, ed = editorial_gate(plan, lib, ids, state["log"], fix=True)
+            if not ed:
+                state["skipped"].append({"topic": item["topic"], "why": "failed the editorial review (question / logic / scenes)"})
+                continue
+            narr_ok = [b["narration"] for b in plan["beats"]]
             chk = None
             for attempt in range(2):
                 chk = write.factcheck(plan)
@@ -183,6 +219,7 @@ def cmd_plan(a) -> None:
                 chk = None
                 if attempt == 0:
                     plan = write.revise(plan, problems, lib)
+                    write.auto_colour(plan)
                     if write.lint(plan, ids):
                         break
             if not chk:
@@ -227,6 +264,14 @@ def cmd_plan(a) -> None:
             if not review_ok:
                 state["skipped"].append({"topic": item["topic"], "why": "pictures did not match the script (plan review)"})
                 continue
+            # the fact-check fix or the picture review changed the script: the editor looks again (no more edits)
+            if [b["narration"] for b in plan["beats"]] != narr_ok or len(plan["beats"]) != len(ed.get("beats") or plan["beats"]):
+                plan, ed = editorial_gate(plan, lib, ids, state["log"], fix=False)
+                if not ed:
+                    state["skipped"].append({"topic": item["topic"], "why": "after fixes the script no longer passed the editorial review"})
+                    continue
+            state["editorial"] = {"ok": True, "question": plan.get("question"), "answer": plan.get("answer"),
+                                  "answer_sentence": ed.get("answer_sentence", "")}
             by_id = {p["id"]: p for p in lib}
             plan, mech_ids = mech.build_all(plan, by_id, ep_id, state["log"])
             state["mechanisms"] = mech_ids
@@ -242,6 +287,7 @@ def cmd_plan(a) -> None:
             (B / "plan.json").write_text(json.dumps(plan, indent=1, ensure_ascii=False))
             (B / "factcheck.json").write_text(json.dumps(chk, indent=1, ensure_ascii=False))
             write.build_episode(plan, chk, item, ep_id, ROOT / folder, visuals, now)
+            (ROOT / folder / "editorial.json").write_text(json.dumps({**state["editorial"], "review": ed}, indent=1, ensure_ascii=False))
             mech.save_to(ROOT / folder, mech_ids)
             state.update(route="animate", item=item, folder=str(folder).replace("\\", "/"), title=plan["title"],
                          cover=plan["cover"], hero=next((v for v in visuals if v["kind"] == "photo"), visuals[0]))  # verified real picture
@@ -310,8 +356,11 @@ def cmd_resume(a) -> None:
     (ROOT / folder / "metadata.yml").write_text(yaml.safe_dump(meta, sort_keys=False, allow_unicode=True, width=120), encoding="utf-8")
     vis = [sc["props"]["visual"] for sc in ep["scenes"]]
     item = dict(meta.get("trend_source") or {})
+    edf = ROOT / folder / "editorial.json"
+    ed = json.loads(edf.read_text(encoding="utf-8")) if edf.exists() else None
     save({"ep_id": ep_id, "route": "animate", "item": item, "folder": str(folder).replace("\\", "/"), "title": meta["title"],
           "cover": meta["cover"], "hero": next((v for v in vis if v.get("kind") == "photo"), vis[0]),
+          "editorial": {k: ed.get(k) for k in ("ok", "question", "answer", "answer_sentence")} if ed else None,
           "skipped": [], "log": [f"resumed {ep_id} (re-render with real pictures of each subject)"], "scan_counts": {"resumed": 1}})
 
 
@@ -369,6 +418,8 @@ REVIEW_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["
                      "properties": {"scene": {"type": "integer"}, "shows_the_subject": {"type": "boolean"},
                                     "misleading": {"type": "boolean"}, "note": {"type": "string"}}}},
                                 "ok": {"type": "boolean"}, "problems": {"type": "array", "items": {"type": "string"}}}}
+FINAL_SCHEMA = {**REVIEW_SCHEMA, "required": REVIEW_SCHEMA["required"] + ["question_answered"],
+                "properties": {**REVIEW_SCHEMA["properties"], "question_answered": {"type": "boolean"}}}
 
 
 REVIEW_RULES = (
@@ -382,7 +433,8 @@ REVIEW_RULES = (
     "names it, even if no signage is visible. An honest stand-in (label 'SIMILAR ... · NOT THE ORIGINAL') passes when it "
     "is a real photo of the same kind of thing and nothing presents it as the original. A scene with a cut passes when "
     "each photo shows what the narration names at that moment, with its own credit. Muted-viewer test: with the sound "
-    "off, could a viewer tell WHAT real object is discussed and HOW it works? ok = every scene passes and nothing is "
+    "off, could a viewer tell WHAT real object is discussed and HOW it works? When a scene's narration is about colour, "
+    "its picture must be shown in full colour (a sepia or grayscale picture fails that scene). ok = every scene passes and nothing is "
     "misleading. List problems plainly, naming the scene.")
 
 
@@ -420,7 +472,8 @@ def plan_review(plan: dict, by_id: dict) -> dict:
         lbl = write.standin_label(ph) if not ph.get("exact", True) else ph.get("label", "")
         content.append({"type": "text", "text": f"Scene {k + 1}. Narration: {b['narration']} Year tag: {b['year']} Tag: {b['tag']} "
                         f"On-screen label: {lbl}. Photo caption: {ph['caption']}. Source: {ph['credit']}"
-                        + (" (an honest stand-in: a similar example, labelled as not the original)" if not ph.get("exact", True) else "")})
+                        + (" (an honest stand-in: a similar example, labelled as not the original)" if not ph.get("exact", True) else "")
+                        + (" Shown in FULL COLOUR." if b.get("full_colour") else " Shown in the channel's sepia/grayscale grade (the photo below is the raw file).")})
         content.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
                                                     "data": base64.standard_b64encode(ph["data"]).decode()}})
         sw = v.get("switch") or {}
@@ -472,10 +525,18 @@ def visual_review(state: dict, bdir: Path) -> dict:
             content.append({"type": "text", "text": f"  Animated pointers/zoom in this scene name: {', '.join(p for p in parts if p)}."})
         content.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
                                                     "data": base64.standard_b64encode(fr.read_bytes()).decode()}})
-    content.append({"type": "text", "text": REVIEW_RULES})
+    ed = state.get("editorial") or {}
+    content.append({"type": "text", "text": REVIEW_RULES + " ALSO (owner's editorial rule 10): the Short's central question is: "
+                    f"\"{ed.get('question', '')}\" and its intended answer: \"{ed.get('answer', '')}\". question_answered = true "
+                    "only if the narration of the scenes above, in this order, answers that question clearly and accurately "
+                    "with no missing step; if it is false, ok is false."})
     try:
-        return llm.ask("You review short documentary videos for visual accuracy before they are published.", content,
-                       REVIEW_SCHEMA, effort="medium", max_tokens=6000, label="visual review")
+        r = llm.ask("You review short documentary videos for visual accuracy before they are published.", content,
+                    FINAL_SCHEMA, effort="medium", max_tokens=6000, label="visual review")
+        if not r.get("question_answered"):
+            r["ok"] = False
+            r.setdefault("problems", []).append("the video does not clearly answer its central question")
+        return r
     except Exception as e:  # noqa: BLE001 - no review, no post
         return {"ok": False, "problems": [f"review unavailable: {type(e).__name__}"]}
 
@@ -488,6 +549,9 @@ def cmd_publish(a) -> None:
         print("nothing to publish")
         return
     if state["route"] == "animate":
+        if not (state.get("editorial") or {}).get("ok") and not state.get("test"):
+            state["log"].append("not published: no editorial approval (central question + independent editorial review)")
+            return save(state)
         bdir = ROOT / "build" / state["ep_id"]
         qa = json.loads((bdir / "qa.json").read_text())
         blocking = [g for g in qa["critical_failures"] if g != "owner_final_review"]  # owner's standing OK, 2026-12-15
@@ -512,7 +576,7 @@ def cmd_publish(a) -> None:
             # (a second look at the same frame is not new evidence); only new problems in other scenes count
             kept = set(state.get("review_passed") or [])
             still = [n for n, good in verdict.items() if not good and 0 < n <= len(ids) and ids[n - 1] not in kept]
-            if not review.get("ok") and verdict and not still:
+            if not review.get("ok") and verdict and not still and review.get("question_answered"):
                 review = {**review, "ok": True, "problems": [], "note": "unchanged scenes kept their first-review pass"}
         state["visual_review"] = review
         if not review.get("ok"):

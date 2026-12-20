@@ -19,7 +19,17 @@ UTC) the engine:
    on the same story, written from independent sources — never the creator's script, footage, characters or likeness.
 4. **Writes and checks the script** (`trend/write.py`): every factual sentence maps to a claim with authoritative
    sources; a separate fact-check pass opens the sources and rejects anything unsupported. Flagged claims are fixed
-   or dropped, never invented.
+   or dropped, never invented. Historical claims (dates, firsts, inventors, origins) need a museum, archive,
+   university, peer-reviewed or official source; Wikipedia or trivia sites alone fail.
+4b. **Editorial gate** (owner rules 2026-12-20, `write.editorial_review`, `run.editorial_gate`): every script states
+   ONE central question and its answer; every beat has a role (hook -> context -> explanation/evidence -> revelation)
+   and says how it serves the question. Code checks the structure; then an independent editor (a separate model pass)
+   rejects any beat that is off-topic or decorative, any fact given without its reason, any gap the viewer must infer,
+   any picture that does not demonstrate its words, and a video that does not answer its question. One edit is
+   allowed, then the fact-check runs on the edited words; any later change (fact fix, scene cut) is re-reviewed
+   without edits. Beats about colour are shown in full colour instead of the sepia grade. Nothing renders without
+   this pass, nothing publishes without it, and the final review on the rendered video also checks that the
+   question is still answered (also after a scene cut).
 5. **Finds real pictures of the actual thing** (`trend/assets.py`): every beat is either a REAL_PHOTO of its exact
    subject (Wikimedia Commons / Openverse, PD / CC0 / CC BY only, identity confirmed from the image and its source
    record) or an animated PHYSICS_DIAGRAM of the mechanism. Generic icons never stand in for a real object.
@@ -30,13 +40,15 @@ UTC) the engine:
    with camera moves, technical diagrams that move with real physics, numbers drawn in code only when they are spoken.
    Pictures move with the voice: a cut to the next photo on the word that names it, a zoom with red corner marks
    onto a named part, labels that follow what is on screen.
-   **True photos + animation in every Short** (owner 2026-12-18): at least 2 beats animate the explanation:
+   **True photos + animation** (owner 2026-12-18; limited by the editorial rules 2026-12-20: only animation that
+   demonstrates the point, never decoration): at least 1 beat animates the explanation:
    callouts (a red pin, leader line and label landing on the real part of the photo as it is named), a focus zoom,
    or an animated diagram: `timeline` (years appear as spoken), `steps` (how it works, step by step), `compare`
    (bars grow to spoken numbers), or the physics set (`energy_track`, `force_crest`, `eddy_brake`,
    `launch_profile`). A diagram can show the real photo of its subject dimmed behind it.
-   **A precise moving cutaway of the mechanism in every Short** (owner 2026-12-18, the visualize skill's method,
-   `trend/mech.py`): 1-2 MECHANISM beats per Short. For each, Claude writes the verified architecture (real layout,
+   **A precise moving cutaway of the mechanism** (owner 2026-12-18, the visualize skill's method,
+   `trend/mech.py`): 1-2 MECHANISM beats, only when the central question is how something works (editorial rule 6,
+   2026-12-20: unrelated cutaways are removed). For each, Claude writes the verified architecture (real layout,
    parts, proportions, sources), a pure model of time with unit tests (reference cases and nearby wrong answers),
    and a component drawn only with the mechanism kit (`animation/src/scenes/v3/mechkit.tsx`: section-cut parts,
    springs, gears, forces, flow, contacts, callouts), timed to the spoken words. It is compiled, tested, rendered on
