@@ -33,7 +33,7 @@ def now_utc() -> dt.datetime:
     return dt.datetime.now(dt.timezone.utc)
 
 
-SLOT_HOURS = (11, 17)  # UTC: post 1 is due from 11:00, post 2 from 17:00 (hourly runs pick up whatever is due)
+SLOT_HOURS = (11,)  # UTC: 1 post a day, due from 11:00 (owner 2026-12-20: accept 1 a day; the 2nd kept hitting the daily spend cap)
 
 
 def practice() -> bool:

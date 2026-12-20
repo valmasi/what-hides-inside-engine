@@ -1,4 +1,4 @@
-"""Public upload of the day's trend Short (owner 2026-12-15: "auto posting ... on its own", 2 a day).
+"""Public upload of the day's trend Short (owner 2026-12-15: "auto posting ... on its own"; 1 a day since 2026-12-20).
 
 Gated by config/studio.yml: switches.trend_daily and approvals.trend_auto_publish must both be true, the studio must not
 be paused, and the signed-in channel must be What Hides Inside. Secrets (engine repo, environment `publish`):

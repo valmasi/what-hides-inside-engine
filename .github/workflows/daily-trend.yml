@@ -6,7 +6,7 @@ run-name: Daily trend Short${{ inputs.test_plan && ' (test)' || '' }}${{ inputs.
 # Public run page: progress lines only. Scripts, review links and the daily report go to the PRIVATE studio repo.
 on:
   schedule:
-    - cron: "23 * * * *"   # hourly check-in: posts when a slot is due (from 11:00 and 17:00 UTC) and not yet made;
+    - cron: "23 * * * *"   # hourly check-in: posts when a slot is due (from 11:00 UTC; 1 a day) and not yet made;
                            # GitHub can start scheduled runs hours late, so fixed times alone were unreliable
   workflow_dispatch:
     inputs:

@@ -5,7 +5,7 @@ narration, captions, music and automated quality checks, all run on GitHub-hoste
 stored on a personal computer.
 
 ## What it makes today: the daily trend Short
-Twice a day (`.github/workflows/daily-trend.yml`, hourly check-ins; post 1 is due from 11:00 UTC, post 2 from 17:00
+Once a day since 2026-12-20 (`.github/workflows/daily-trend.yml`, hourly check-ins; the post is due from 11:00
 UTC) the engine:
 
 1. **Scans** the most-viewed videos of the last 24 hours: YouTube via the official Data API (exact view counts),
