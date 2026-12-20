@@ -1,0 +1,97 @@
+"""Make original, narrated vertical video. Preview mode produces a captions + score edition only."""
+import sys, subprocess as sp, json, runpy, wave, math
+from pathlib import Path
+from datetime import date
+import numpy as np
+from art import W,H,captions,Image, font
+from urllib.parse import urlsplit
+SR=24000
+FPS=30
+def soundtrack(length,starts):
+    rng=np.random.default_rng(832)
+    mix=np.zeros(int(length*SR))
+    def add(at,duration,hz,volume,decay,slide=0,noise=0):
+        pos=round(SR*at)
+        s=mix[pos:pos+round(duration*SR)]
+        x=np.arange(len(s))/SR
+        w=2*np.pi*(hz*x+slide*x*x*.5)
+        env=np.minimum(1,x*120)*np.exp(-x*decay)*np.minimum(1,(duration-x)*16)
+        s+=volume*env*(np.sin(w)+.22*np.sin(2.001*w)+noise*rng.normal(size=len(s)))
+    for j,at in enumerate(np.arange(0,length,.375)):
+        root=[110,82.407,98,73.416][(j//8)%4]
+        if j%4==0:
+            add(at,1.45,root,.041,1.8)
+            add(at,.24,113,.062,19,-315)
+        if j%2:
+            add(at,.042,2100,.0045,71,50,2)
+        if j%8 in [0,3,5,7]:
+            add(at,.79,root*[4,6,8,9][(j//2)%4],.019,5.8)
+    for j,at in enumerate(starts):
+        add(at,.6,[880,659,988,440,659,1174,740,880,659][j%9],.031,7)
+        if j in [2,5,7]:
+            add(at-.33,.34,160,.018,1,1150,.34)
+            add(at,1.1,55,.08,4)
+    mix[-SR//3:]*=np.linspace(1,0,SR//3)
+    return mix
+def render(day,preview):
+    assert date.fromisoformat(day).isoformat()==day
+    ep=runpy.run_path('prism/episodes/'+day+'.py')
+    ep['verify']()
+    beats=ep['beats']
+    assert 6<=len(beats)<=14 and 18<=len(ep['title'])<=85
+    assert len(set(urlsplit(s).netloc for s in ep['sources'] if s.startswith('https://')))>=2
+    assert all(1<=len(lines)<=2 and all(font(49).getlength(line)<860 for line in lines) and 1.6<=floor<=5.4 for text,lines,floor in beats)
+    if not preview:
+        from voice import load
+        voice=load()
+    offsets=[0]
+    takes=[]
+    for text,lines,floor in beats:
+        if preview: x=np.zeros(1)
+        else:
+            x,sr=voice.create(text,voice='bm_george',speed=1.04,lang='en-gb')
+            assert sr==SR and np.isfinite(x).all()
+            active=np.where(np.abs(x)>.009)[0]
+            x=x[max(0,active[0]-700):active[-1]+1200]
+            assert .5<len(x)/SR<6.5 and np.std(x)>.006
+            x=x*min(.79/np.max(abs(x)),.125/np.std(x))
+        takes.append(x)
+        offsets.append(offsets[-1]+math.ceil(max(floor,len(x)/SR+.23)*FPS))
+    length=offsets[-1]/FPS
+    assert 21<=length<=47, length
+    mix=soundtrack(length,[n/FPS for n in offsets[:-1]])*(1.8 if preview else 1)
+    for a,x in zip(offsets,takes):
+        pos=a*SR//FPS+1200
+        mix[pos:pos+len(x)]+=x
+    assert .025<np.max(abs(mix))<1.2
+    with wave.open('score.wav','wb') as out:
+        out.setparams((1,2,SR,0,'NONE','not compressed'))
+        out.writeframes((np.tanh(mix)*31500).astype('<i2').tobytes())
+    output='Rolling-Circle.mp4' if preview else 'short.mp4'
+    cmd=['ffmpeg','-nostdin','-hide_banner','-loglevel','error','-y','-f','rawvideo','-pixel_format','rgb24','-video_size','1080x1920','-framerate',str(FPS),'-i','pipe:0','-i','score.wav','-c:v','libx264','-pix_fmt','yuv420p','-crf','18','-preset','veryfast','-threads','4','-c:a','aac','-b:a','160k','-ar','48000','-af','loudnorm=I=-16:TP=-1.5:LRA=9','-movflags','+faststart',output]
+    proc=sp.Popen(cmd,stdin=sp.PIPE)
+    for i,(_,lines,_) in enumerate(beats):
+        start,end=offsets[i:i+2]
+        samples=[]
+        for n in range(start,end):
+            p=(n-start)/(end-start)
+            im=ep['scene'](n/FPS,i,p,length)
+            assert im.mode=='RGB' and im.size==(W,H)
+            if n%10==0:
+                px=np.asarray(im.resize((90,160)),dtype=float)[25:109,:,:]
+                assert np.std(px)>6 and np.max(px)>105
+                samples.append(px)
+            captions(im,lines,p)
+            proc.stdin.write(im.tobytes())
+        assert max(np.mean(abs(s-samples[0])) for s in samples)>.25,'static shot'
+    proc.stdin.close()
+    assert proc.wait()==0
+    streams=json.loads(sp.check_output(['ffprobe','-v','error','-show_streams','-of','json',output]))['streams']
+    v,a=streams
+    assert (v['width'],v['height'],v['codec_name'],a['codec_name'])==(1080,1920,'h264','aac')
+    assert int(v['nb_frames'])==offsets[-1] and abs(float(a['duration'])-length)<.15
+    sp.run(['ffmpeg','-v','error','-xerror','-i',output,'-f','null','-'],check=True)
+    print('QA passed',len(beats),'shots',length,'seconds',flush=True)
+    if not preview:
+        Path('meta.json').write_text(json.dumps({k:ep[k] for k in ['title','description','sources']}|{'day':day,'duration':length}))
+if __name__=='__main__':render(sys.argv[1],'--preview' in sys.argv)

@@ -15,22 +15,24 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - name: Prepare offline studio
         run: |
           bash prism/setup.sh
-          python - <<'PY'
-          from kokoro_onnx import Kokoro
-          tts=Kokoro('kokoro-v1.0.onnx','voices-v1.0.bin')
-          x,sr=tts.create('Can you see the circle?',voice='bm_george',speed=1.04,lang='en-gb')
-          assert len(x)>12000 and sr==24000
-          PY
       - name: Render today's Short when available
         run: |
           day=$(TZ=Europe/London date +%F)
           if test -f "prism/episodes/$day.py" && ! test -f prism/PAUSE && ! test -f PAUSE; then python prism/render.py "$day"; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prism-master
+          path: |
+            short.mp4
+            meta.json
+          retention-days: 1
+          if-no-files-found: error
