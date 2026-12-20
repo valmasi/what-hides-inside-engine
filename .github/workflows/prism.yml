@@ -11,6 +11,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   render:
+    outputs:
+      ready: ${{ steps.build.outputs.ready }}
     if: github.repository == 'valmasi/what-hides-inside-engine' && github.event.repository.private == false && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -25,10 +27,12 @@ jobs:
         run: |
           bash prism/setup.sh
       - name: Render today's Short when available
+        id: build
         run: |
           day=$(TZ=Europe/London date +%F)
-          if test -f "prism/episodes/$day.py" && ! test -f prism/PAUSE && ! test -f PAUSE; then python prism/render.py "$day"; fi
+          if test -f "prism/episodes/$day.py" && ! test -f prism/PAUSE && ! test -f PAUSE; then python prism/render.py "$day"; echo "ready=yes" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/upload-artifact@v4
+        if: steps.build.outputs.ready == 'yes'
         with:
           name: prism-master
           path: |
@@ -36,3 +40,30 @@ jobs:
             meta.json
           retention-days: 1
           if-no-files-found: error
+  publish:
+    needs: render
+    if: needs.render.outputs.ready == 'yes' && github.repository == 'valmasi/what-hides-inside-engine' && github.event.repository.private == false && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: publish
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /prism/publish.py
+            /PAUSE
+            /prism/PAUSE
+      - uses: actions/download-artifact@v4
+        with:
+          name: prism-master
+          path: release
+      - name: Verify destination and publish once
+        env:
+          YT_CHANNEL_ID: ${{ secrets.YT_CHANNEL_ID }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+        run: |
+          if ! test -f prism/PAUSE && ! test -f PAUSE; then python3 -I prism/publish.py; fi
