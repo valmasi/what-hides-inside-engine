@@ -96,6 +96,13 @@ def scene(t,i,p,length):
             v=y+(dist-offset)*sin(a)
             paste(im,x,v,r)
         paste(im,X,y,c,True)
+    if i==2 and p>.36:
+        q=ease((p-.36)/.64)
+        for sign in (-1,1):
+            x=X+sign*181
+            d.line((x,306,x,306+815*q),ink,5)
+            y=306+815*q
+            d.ellipse((x-7,y-7,x+7,y+7),ink)
     if i in (3,4) or i==5 and p<.22:
         q=ease(p*2.4) if i==3 else 1-ease(p*4.55) if i==5 else 1
         if i==4:q=1
