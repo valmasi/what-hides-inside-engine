@@ -60,7 +60,7 @@ def _traffic(t: str) -> int:
     return int(n * {"K": 1e3, "M": 1e6}.get(m.group(2).upper(), 1))
 
 
-def choose(scan: dict, covered: list[str], now: dt.datetime) -> list[dict]:
+def choose(scan: dict, covered: list[str], now: dt.datetime, extra: str = "") -> list[dict]:
     """Owner 2026-12-17 ("Yes, widen it"): today's most-viewed videos stay the first choice, and today's top Google
     searches (with the news stories behind them) are candidates too. The run then orders the safe ones by how many
     free, verifiable photos exist for their real subjects."""
@@ -100,7 +100,7 @@ def choose(scan: dict, covered: list[str], now: dt.datetime) -> list[dict]:
               "or clearly re-posts, official NASA or other public-domain footage (else an empty string), and subjects: 5-8 "
               "concrete, widely photographed real things at the heart of the explainer, each with a 1-3 word search query "
               "(e.g. subject 'Jurassic World VelociCoaster', query 'VelociCoaster').")
-    r = llm.ask(system, prompt, PICK_SCHEMA, effort="low", max_tokens=14000, label="pick", model=llm.SMALL)
+    r = llm.ask(system, prompt + extra, PICK_SCHEMA, effort="low", max_tokens=14000, label="pick", model=llm.SMALL)
     ranked = [x for x in r.get("ranked", []) if x.get("safe")]
     ranked.sort(key=lambda x: (0 if x.get("ref", "").startswith(("youtube", "social")) else 1, -int(x.get("views") or 0)))
     return ranked

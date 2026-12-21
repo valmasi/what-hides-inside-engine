@@ -14,7 +14,7 @@ from pathlib import Path
 
 import yaml
 
-from . import llm
+from . import blocks, llm
 
 PLAN_SCHEMA = {
     "type": "object", "additionalProperties": False,
@@ -222,8 +222,33 @@ steps / compare / timeline diagram over the photo of the real thing. If a point 
 central question that these pictures can answer instead."""
 
 
+LOOK = "photos"  # "blocks" = the blocky 3D look (trend/blocks.py), set by the run from trend.style
+
+
+def is3d() -> bool:
+    return LOOK == "blocks"
+
+
 def style() -> str:
+    if is3d():
+        return blocks.style(STYLE)
     return STYLE + ("" if CUTAWAYS else NO_CUTAWAYS)
+
+
+def plan_schema() -> dict:
+    return blocks.schema(PLAN_SCHEMA) if is3d() else PLAN_SCHEMA
+
+
+def _lib_block(lib: list[dict]) -> str:
+    return "" if is3d() else "PICTURE LIBRARY (the only photos allowed):\n" + library_text(lib) + "\n\n"
+
+
+def _script(plan: dict) -> str:
+    return json.dumps(blocks.bare(plan) if is3d() else plan, ensure_ascii=False)
+
+
+def _done(plan: dict) -> dict:
+    return blocks.fill(plan) if is3d() else plan
 
 CHECK_SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["claims", "unsourced_sentences", "ok", "notes"],
@@ -270,11 +295,12 @@ def write(item: dict, now: dt.datetime, lib: list[dict], feedback: str = "") -> 
     system = ("You write accurate, gripping animated explainer Shorts for the channel 'What Hides Inside'.\n" + style() + "\n" + ACCURACY)
     prompt = (f"Today is {now:%d %B %Y}. Today's most-viewed video is about: {item['topic']}\n"
               f"Why it is trending: {item['why_trending']}\nSuggested angle: {item['angle']}\n"
-              f"PICTURE LIBRARY (verified real photos you may use):\n{library_text(lib)}\n"
-              "Research the story and write the Short as JSON, built around these pictures.")
+              + ("Research the story and write the Short as JSON, one 3D scene per beat." if is3d() else
+                 f"PICTURE LIBRARY (verified real photos you may use):\n{library_text(lib)}\n"
+                 "Research the story and write the Short as JSON, built around these pictures."))
     if feedback:
         prompt += "\n\nA fact-checker rejected the previous draft. Fix every point (drop any claim you cannot source):\n" + feedback
-    return llm.ask(system, prompt, PLAN_SCHEMA, search=4, fetch=2, effort="medium", max_tokens=32000, label="script")
+    return _done(llm.ask(system, prompt, plan_schema(), search=4, fetch=2, effort="medium", max_tokens=32000, label="script"))
 
 
 def factcheck(plan: dict) -> dict:
@@ -303,9 +329,8 @@ def revise(plan: dict, feedback: str, lib: list[dict]) -> dict:
               "to exactly what its source supports, or remove that claim and the narration that states it (drop a whole "
               "beat if needed, keeping 6-9 beats and the hook). Do not add new facts, claims or sources. Keep every other "
               "field identical. Return the full corrected script as JSON.\n" + style())
-    prompt = ("PICTURE LIBRARY (the only photos allowed):\n" + library_text(lib) + "\n\nScript:\n"
-              + json.dumps(plan, ensure_ascii=False) + "\n\nProblems to fix:\n" + feedback)
-    return llm.ask(system, prompt, PLAN_SCHEMA, effort="medium", max_tokens=32000, label="script fix")
+    prompt = _lib_block(lib) + "Script:\n" + _script(plan) + "\n\nProblems to fix:\n" + feedback
+    return _done(llm.ask(system, prompt, plan_schema(), effort="medium", max_tokens=32000, label="script fix"))
 
 
 def feedback_from(chk: dict) -> str:
@@ -363,6 +388,8 @@ def lint(plan: dict, lib_ids: set | None = None) -> list[str]:
         lab_nums = re.findall(r"\d+(?:\.\d+)?", (b.get("label") or "").replace(",", ""))
         if lab_nums and not all(n in spoken_nums for n in lab_nums):
             errs.append(f"beat {i + 1}: label '{b['label']}' shows a number not spoken in that beat")
+    if is3d():
+        return errs + blocks.lint(plan) + editorial_lint(plan)
     diagrams = {"timeline", "steps", "compare", "energy_track", "force_crest", "eddy_brake", "launch_profile"}
     animated = 0
     uses: dict[str, int] = {}
@@ -573,7 +600,9 @@ def editorial_review(plan: dict, lib: list[dict]) -> dict:
     beats = []
     for k, b in enumerate(plan["beats"]):
         v = b["visual"]
-        if v.get("type") == "MECHANISM":
+        if is3d():
+            pic = blocks.describe(v)
+        elif v.get("type") == "MECHANISM":
             m = v.get("mechanism") or {}
             pic = f"moving technical cutaway of {m.get('subject')} (" + "; ".join(f"on '{x['word']}': {x['happens']}" for x in m.get("sequence") or []) + ")"
         elif v.get("type") == "PHYSICS_DIAGRAM":
@@ -594,7 +623,7 @@ def editorial_review(plan: dict, lib: list[dict]) -> dict:
             "beats": beats, "claims": [{"id": c["id"], "narration": c["narration"], "support": c["support"]} for c in plan["claims"]]}
     for attempt in range(2):
         try:
-            r = llm.ask(EDITORIAL_REVIEW, json.dumps(body, ensure_ascii=False), EDITORIAL_SCHEMA, effort="medium",
+            r = llm.ask(EDITORIAL_REVIEW + (blocks.EDITOR if is3d() else ""), json.dumps(body, ensure_ascii=False), EDITORIAL_SCHEMA, effort="medium",
                         max_tokens=8000, label="editorial review")
             break
         except (llm.BudgetExceeded, llm.Refused):
@@ -651,13 +680,14 @@ def edit_for_editorial(plan: dict, feedback: str, lib: list[dict]) -> dict:
               "beat's picture so it demonstrates its words, and make the last beat state the answer clearly. You may sharpen "
               "'question' and 'answer'. Do not add new facts, claims or sources; drop any claim whose beat you delete. Keep "
               "every structural rule below. Return the full script as JSON.\n" + style())
-    prompt = ("PICTURE LIBRARY (the only photos allowed):\n" + library_text(lib) + "\n\nScript:\n"
-              + json.dumps(plan, ensure_ascii=False) + "\n\nEditorial problems to fix:\n" + feedback)
-    return llm.ask(system, prompt, PLAN_SCHEMA, effort="medium", max_tokens=32000, label="editorial fix")
+    prompt = _lib_block(lib) + "Script:\n" + _script(plan) + "\n\nEditorial problems to fix:\n" + feedback
+    return _done(llm.ask(system, prompt, plan_schema(), effort="medium", max_tokens=32000, label="editorial fix"))
 
 
 def visuals_from(plan: dict, lib: list[dict], out: Path, boxes: dict | None = None) -> list[dict]:
     """Episode visuals: library photos (written to the runner) or diagrams. Labels come from the plan."""
+    if is3d():
+        return blocks.visuals_from(plan)
     by_id = {p["id"]: p for p in lib}
     out.mkdir(parents=True, exist_ok=True)
     vis = []
@@ -759,8 +789,8 @@ def build_episode(plan: dict, chk: dict, item: dict, ep_id: str, folder: Path, v
     n = len(plan["beats"])
     for i, (b, vis) in enumerate(zip(plan["beats"], visuals)):
         scenes.append({
-            "id": f"b{i + 1}", "component": "Dossier", "narration": spoken(b["narration"]), "claims": b["claims"],
-            "illustrative": (vis or {}).get("kind") in ("diagram", "trace", "mech") or bool(b["illustrative"] and (vis or {}).get("kind") != "photo"), "pad_before": 0.0 if i == 0 else 0.12, "pad_after": 0.9 if i == n - 1 else 0.22,
+            "id": f"b{i + 1}", "component": "Blocks3D" if (vis or {}).get("kind") == "blocks" else "Dossier", "narration": spoken(b["narration"]), "claims": b["claims"],
+            "illustrative": (vis or {}).get("kind") in ("diagram", "trace", "mech", "blocks") or bool(b["illustrative"] and (vis or {}).get("kind") != "photo"), "pad_before": 0.0 if i == 0 else 0.12, "pad_after": 0.9 if i == n - 1 else 0.22,
             "props": {"index": i, "total": n, "year": b["year"], "tag": b["tag"], "red": b["red"],
                       # photo labels come from the verified picture check, never from the script
                       "label": (vis.get("label") if vis.get("kind") == "photo" else b["label"]) or "",

@@ -22,7 +22,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from studio.policy import load_policy, require_not_paused  # noqa: E402
-from trend import assets, llm, mech, motion, pick, scan, write  # noqa: E402
+from trend import assets, blocks, llm, mech, motion, pick, scan, write  # noqa: E402
 
 B = ROOT / "build" / "trend"
 STATE = B / "state.json"
@@ -163,6 +163,7 @@ def cmd_plan(a) -> None:
         return save(state)
     llm.set_cap(min(llm.CAP_USD, day_left))  # a run can no longer spend past what the day has left
     write.CUTAWAYS = bool(cfg.get("ai_cutaways", False))
+    write.LOOK = str(cfg.get("style", "photos"))
     folder = Path("episodes") / ep_id
     due, done = due_today(now), posted_today(now)
     if done >= due and not a.force:
@@ -177,12 +178,15 @@ def cmd_plan(a) -> None:
     (B / "scan.json").write_text(json.dumps(res, indent=1, ensure_ascii=False))
     state["scan_counts"] = {k: len(res.get(k, [])) for k in ("youtube", "social", "google_trends")}
     print("pick")
-    ranked = pick.choose(res, covered_topics(), now)
+    ranked = pick.choose(res, covered_topics(), now, blocks.PICK if write.is3d() else "")
+    if write.is3d():
+        for it_ in ranked:
+            it_["photo_score"] = 6  # the 3D look needs no photos: keep the picker's order
     # best-photographed first (free photos of the actual subjects are required); videos stay ahead on a tie
     from concurrent.futures import ThreadPoolExecutor
     t0 = time.time()
     with ThreadPoolExecutor(max_workers=3) as ex:  # candidates side by side (each searches 3 subjects at a time)
-        for it_, sc_ in zip(ranked[:8], ex.map(pick.photo_score, ranked[:8])):
+        for it_, sc_ in [] if write.is3d() else zip(ranked[:8], ex.map(pick.photo_score, ranked[:8])):
             it_["photo_score"] = sc_
     print(f"  photo ranking took {time.time() - t0:.0f} s")
     ranked = sorted(ranked[:8], key=lambda x: (-(x.get("photo_score", 0) >= 4), -x.get("photo_score", 0),
@@ -201,9 +205,9 @@ def cmd_plan(a) -> None:
                 state.update(route="reshare", item=item, source=src, title=item["topic"][:90])
                 state["log"].append(f"re-share: {src['source']} {src['id']}")
                 return save(state)
-            print(f"pictures first: {item['topic'][:80]}")
-            lib = assets.build_library(item.get("subjects") or [])
-            if len(lib) < 4:
+            print(f"{'3D story' if write.is3d() else 'pictures first'}: {item['topic'][:80]}")
+            lib = [] if write.is3d() else assets.build_library(item.get("subjects") or [])
+            if len(lib) < 4 and not write.is3d():
                 state["skipped"].append({"topic": item["topic"], "why": f"only {len(lib)} verified free photos of its real subjects"})
                 continue
             ids = {p["id"] for p in lib}
@@ -259,7 +263,7 @@ def cmd_plan(a) -> None:
                     b_["year"] = ""
             review_ok = False
             for rnd in range(3):
-                pr = plan_review(plan, by_id)
+                pr = {"ok": True} if write.is3d() else plan_review(plan, by_id)  # 3D: the editor already judged each scene
                 if pr.get("ok"):
                     review_ok = True
                     break
@@ -329,12 +333,15 @@ def cmd_build(a) -> None:
     now = now_utc()
     data = json.loads(Path(a.plan).read_text(encoding="utf-8"))
     plan, chk, item = data["plan"], data["factcheck"], data.get("item", {"topic": data["plan"]["topic"]})
+    if any("actors" in b["visual"] for b in plan["beats"]):
+        write.LOOK = "blocks"
+        blocks.fill(plan)
     errs = write.lint(plan)
     if errs:
         sys.exit("plan problems: " + "; ".join(errs))
     ep_id = a.id or slot_id(now)
     folder = Path("episodes") / ep_id
-    visuals = assets.fetch(plan)
+    visuals = blocks.visuals_from(plan) if write.is3d() else assets.fetch(plan)
     write.build_episode(plan, chk, item, ep_id, ROOT / folder, visuals, now)
     save({"ep_id": ep_id, "route": "animate", "item": item, "folder": str(folder).replace("\\", "/"), "title": plan["title"],
           "cover": plan["cover"], "hero": next((v for v in visuals if v["kind"] == "photo"), visuals[0]), "test": True,
@@ -358,7 +365,9 @@ def cmd_resume(a) -> None:
         sc["props"].update(index=k, total=n)
         v = sc["props"]["visual"]
         v.pop("clip", None), v.pop("clip_seconds", None)  # AI clips are never kept: a re-render uses the still photo
-        sc["illustrative"] = v.get("kind") in ("diagram", "trace", "mech")
+        sc["illustrative"] = v.get("kind") in ("diagram", "trace", "mech", "blocks")
+        if v.get("kind") == "blocks":
+            continue
         if v.get("kind") == "mech" and v.get("mech") not in mech_ids:
             sys.exit(f"{sc['id']}: its mechanism cutaway {v.get('mech')} is missing")
         if v.get("kind") in ("diagram", "mech") and not v.get("url"):
@@ -429,8 +438,11 @@ def _description(state: dict) -> tuple[str, list[str]]:
             ("\nPhotos labelled SIMILAR are examples of the same kind of thing, not the exact one in the story." if standins else "") +
             ("\nThe moving cutaways are technical illustrations drawn by the studio from the sources above." if any(
                 (sc["props"].get("visual") or {}).get("kind") == "mech" for sc in ep_["scenes"]) else "") +
-            "\n\nPhotos are colour-graded. Narration voice is AI-generated. Animation is simplified where marked "
-            "\"Illustrative\". Music generated in code.\nAn independent explainer on a story trending today; it does not "
+            ("\n\nThe pictures are simplified 3D illustrations made by the studio, not footage or exact likenesses. Narration "
+             "voice is AI-generated. Music generated in code." if any((sc["props"].get("visual") or {}).get("kind") == "blocks" for sc in ep_["scenes"]) else
+             "\n\nPhotos are colour-graded. Narration voice is AI-generated. Animation is simplified where marked "
+             "\"Illustrative\". Music generated in code.") +
+            "\nAn independent explainer on a story trending today; it does not "
             "reuse anyone's video.\n\n" + " ".join("#" + t.replace(" ", "") for t in tags[:4]) +
             f"\n\n[studio:{state['ep_id']}]")
     return text, tags
@@ -530,6 +542,7 @@ def visual_review(state: dict, bdir: Path) -> dict:
     if len(frames) != len(ep["scenes"]):
         return {"ok": False, "problems": [f"{len(frames)} frames for {len(ep['scenes'])} scenes"]}
     content: list = []
+    is3d = any((sc["props"].get("visual") or {}).get("kind") == "blocks" for sc in ep["scenes"])
     for k, (sc, fr) in enumerate(zip(ep["scenes"], frames)):
         v = sc["props"].get("visual") or {}
         src = v.get("credit") or ("animated technical diagram drawn by the studio" if v.get("kind") == "diagram" else "")
@@ -550,7 +563,7 @@ def visual_review(state: dict, bdir: Path) -> dict:
         content.append({"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
                                                     "data": base64.standard_b64encode(fr.read_bytes()).decode()}})
     ed = state.get("editorial") or {}
-    content.append({"type": "text", "text": REVIEW_RULES + " ALSO (owner's editorial rule 10): the Short's central question is: "
+    content.append({"type": "text", "text": (blocks.FINAL if is3d else REVIEW_RULES) + " ALSO (owner's editorial rule 10): the Short's central question is: "
                     f"\"{ed.get('question', '')}\" and its intended answer: \"{ed.get('answer', '')}\". question_answered = true "
                     "only if the narration of the scenes above, in this order, answers that question clearly and accurately "
                     "with no missing step; if it is false, ok is false."})
