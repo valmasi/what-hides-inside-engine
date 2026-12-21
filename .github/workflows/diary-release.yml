@@ -1,0 +1,56 @@
+name: My Diary reviewed release
+on:
+  push:
+    branches: [main]
+    paths: ['prism/reviewed/*.json']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: diary-reviewed-release
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main' && github.repository == 'valmasi/what-hides-inside-engine' && github.event.repository.private == false
+    environment: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /prism/publish.py
+            /prism/reviewed/
+            /PAUSE
+            /prism/PAUSE
+      - name: Require a reviewed run from main for today
+        id: review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          day=$(TZ=Europe/London date +%F)
+          file="prism/reviewed/$day.json"
+          test -f "$file" && ! test -e PAUSE && ! test -e prism/PAUSE || exit 0
+          jq -e '.channel=="UC0FOZ86bR7OBY23XxuI95ww" and .review=="passed"' "$file" >/dev/null
+          run=$(jq -er '.run_id|numbers' "$file")
+          digest=$(jq -er '.meta_sha256|strings' "$file")
+          [[ "$run" =~ ^[0-9]+$ && "$digest" =~ ^[0-9a-f]{64}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" | jq -e '.head_branch=="main" and .path==".github/workflows/prism.yml" and .conclusion=="success" and .event=="push" and .head_repository.full_name=="valmasi/what-hides-inside-engine"' >/dev/null
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        if: steps.review.outputs.run != ''
+        with:
+          name: prism-review
+          path: release
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.review.outputs.run }}
+      - name: Verify My Diary and publish the approved cut once
+        if: steps.review.outputs.run != ''
+        env:
+          DIARY_OAUTH: ${{ secrets.MYDIARY_OAUTH }}
+          REVIEW_DIGEST: ${{ steps.review.outputs.digest }}
+        run: python3 -I prism/publish.py
