@@ -35,6 +35,9 @@ def now_utc() -> dt.datetime:
 
 SLOT_HOURS = (11,)  # UTC: 1 post a day, due from 11:00 (owner 2026-12-20: accept 1 a day; the 2nd kept hitting the daily spend cap)
 
+MIN_SCRIPT_USD = 0.6     # do not start a script that the budget cannot carry through its checks
+FINISH_GRACE_USD = 0.3   # extra room for the last reviews of a fact-checked script (never for new work)
+
 
 def practice() -> bool:
     return os.environ.get("DRY_RUN") == "true" or bool(os.environ.get("TEST_PLAN"))
@@ -100,8 +103,10 @@ def day_spend(date: str) -> float:
 def editorial_gate(plan: dict, lib: list, ids: set, log: list, fix: bool) -> tuple[dict, dict | None]:
     """Owner's editorial rules (2026-12-20): an independent editor checks the central question, that every beat serves
     it, the arc, the reasons behind facts, no gaps, no decorative scenes and pictures that demonstrate the words.
-    fix=True allows one edit + second look; returns (plan, review) with review None when the script is rejected."""
-    for rnd in range(2 if fix else 1):
+    fix=True allows two edits (an edit costs a fraction of a new script), then one free cut of the beats still flagged,
+    each followed by a full review; returns (plan, review) with review None when the script is rejected."""
+    r: dict = {}
+    for rnd in range(3 if fix else 1):
         r = write.editorial_review(plan, lib)
         coloured = write.apply_colour(plan, r)
         if coloured:
@@ -111,7 +116,7 @@ def editorial_gate(plan: dict, lib: list, ids: set, log: list, fix: bool) -> tup
             return plan, r
         problems = write.editorial_feedback(r)
         log.append(f"editorial review {rnd + 1} rejected: " + problems[:400])
-        if not fix or rnd == 1:
+        if not fix or rnd == 2:
             break
         fixed = write.edit_for_editorial(plan, problems, lib)
         write.auto_colour(fixed)
@@ -122,6 +127,18 @@ def editorial_gate(plan: dict, lib: list, ids: set, log: list, fix: bool) -> tup
             log.append("editorial fix broke the structure: " + "; ".join(write.lint(fixed, ids))[:200])
             break
         plan = fixed
+    # last resort, no writing: cut the beats the editor still flags (never the hook or the answer) and look once more
+    n = len(plan["beats"])
+    bad = sorted({int(x.get("beat", 0)) - 1 for x in r.get("beats", []) if not x.get("serves_question")
+                  or x.get("off_topic_or_decorative") or x.get("needs_inference") or not x.get("picture_demonstrates")})
+    if fix and bad and all(0 < b < n - 1 for b in bad):
+        cut = write.drop_beats(plan, bad)
+        if not write.lint(cut, ids):
+            r = write.editorial_review(cut, lib)
+            log.append(f"cut beat(s) {[b + 1 for b in bad]} the editor flagged: " + ("passed" if r.get("ok") else "still rejected"))
+            if r.get("ok"):
+                write.apply_colour(cut, r)
+                return cut, r
     return plan, None
 
 
@@ -140,9 +157,12 @@ def cmd_plan(a) -> None:
         state["log"].append("waiting for the owner's one-time keys: " + ", ".join(missing))
         print("keys not set yet: nothing to do")
         return save(state)
-    if day_spend(now.strftime("%Y-%m-%d")) >= float(cfg.get("day_cap_usd", 4.5)):
+    day_left = float(cfg.get("day_cap_usd", 2.0)) - day_spend(now.strftime("%Y-%m-%d"))
+    if day_left < MIN_SCRIPT_USD:
         state["log"].append("daily API spending cap reached")
         return save(state)
+    llm.set_cap(min(llm.CAP_USD, day_left))  # a run can no longer spend past what the day has left
+    write.CUTAWAYS = bool(cfg.get("ai_cutaways", False))
     folder = Path("episodes") / ep_id
     due, done = due_today(now), posted_today(now)
     if done >= due and not a.force:
@@ -171,7 +191,10 @@ def cmd_plan(a) -> None:
     print("  candidates by photos: " + ", ".join(f"{x.get('ref')}={x.get('photo_score')}" for x in ranked[:6]))
     state["ranked"] = [{k: r.get(k) for k in ("ref", "views", "topic", "owner_type", "photo_score")} for r in ranked]
     state["log"].append(f"{len(ranked)} safe candidate(s) after the safety rules and today's skips")
-    for item in ranked[: int(cfg.get("max_attempts", 3))]:
+    for item in ranked[: int(cfg.get("max_attempts", 2))]:
+        if llm.left() < MIN_SCRIPT_USD:
+            state["log"].append(f"stopped: ${llm.left():.2f} left is not enough to finish another script")
+            break
         try:
             src = pick.public_domain_source(item, now)
             if src:
@@ -225,6 +248,7 @@ def cmd_plan(a) -> None:
             if not chk:
                 state["skipped"].append({"topic": item["topic"], "why": "did not pass the fact-check"})
                 continue
+            llm.set_cap(llm.CAP_USD + FINISH_GRACE_USD)  # a script that is written and fact-checked gets to finish
             # visual plan review BEFORE rendering: each sentence next to the exact photo it will get; repair once
             by_id = {p["id"]: p for p in lib}
             # a year tag over a photo only when the photo's own record shows that year (no "1952" over a modern photo)
@@ -279,7 +303,7 @@ def cmd_plan(a) -> None:
             month = now.strftime("%Y-%m")
             mf = REC / "motion_spend.json"
             mspent = json.loads(mf.read_text()) if mf.exists() else {}
-            usd = motion.animate(plan, lib, visuals, assets.OUT, float(mspent.get(month, 0)), float(cfg.get("motion_month_cap_usd", 60)))
+            usd = motion.animate(plan, lib, visuals, assets.OUT, float(mspent.get(month, 0)), float(cfg.get("motion_month_cap_usd", 0)))
             if usd:
                 mspent[month] = round(float(mspent.get(month, 0)) + usd, 2)
                 mf.write_text(json.dumps(mspent, indent=1))

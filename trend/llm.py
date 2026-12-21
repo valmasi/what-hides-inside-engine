@@ -11,10 +11,13 @@ import os
 
 import anthropic
 
-MODEL = os.environ.get("TREND_MODEL", "claude-opus-5-5")
-# USD per token (Claude Opus 5.5 list prices) and per web search; used only to enforce the cap.
-P_IN, P_OUT, P_CACHE, P_SEARCH = 4 / 1e6, 20 / 1e6, 0.4 / 1e6, 0.01
-CAP_USD = float(os.environ.get("TREND_RUN_CAP_USD", "7"))  # 2026-12-19: + ~$1-2 per mechanism cutaway
+# Owner 2026-12-21: "make the posts much cheaper". Sonnet writes, checks and reviews; Haiku does the simple sorting jobs.
+MODEL = os.environ.get("TREND_MODEL", "claude-sonnet-5-5")
+SMALL = os.environ.get("TREND_SMALL_MODEL", "claude-haiku-5-5")
+# USD per million tokens (input, output, cache read), list prices Nov 2026; used only to enforce the cap.
+PRICES = {"claude-opus-5-5": (4, 20, 0.2), "claude-sonnet-5-5": (2, 10, 0.1), "claude-haiku-5-5": (0.1, 0.5, 0.01)}
+P_SEARCH = 0.01
+CAP_USD = float(os.environ.get("TREND_RUN_CAP_USD", "1.5"))  # a run may lower it (day cap) or add the finishing grace
 
 _spent = {"usd": 0.0, "calls": 0, "searches": 0}
 _client: anthropic.Anthropic | None = None
@@ -39,12 +42,24 @@ def _cli() -> anthropic.Anthropic:
     return _client
 
 
-def _account(usage) -> None:
+def set_cap(usd: float) -> None:
+    global CAP_USD
+    CAP_USD = usd
+
+
+def left() -> float:
+    return CAP_USD - _spent["usd"]
+
+
+def _account(usage, model: str = "") -> None:
     if usage is None:
         return
-    cost = (getattr(usage, "input_tokens", 0) or 0) * P_IN + (getattr(usage, "output_tokens", 0) or 0) * P_OUT
-    cost += (getattr(usage, "cache_read_input_tokens", 0) or 0) * P_CACHE
-    cost += (getattr(usage, "cache_creation_input_tokens", 0) or 0) * P_IN * 1.25
+    p_in, p_out, p_cache = (p / 1e6 for p in PRICES.get(model, PRICES["claude-opus-5-5"]))  # unknown model: assume dear
+    n_in, n_read, n_write = ((getattr(usage, k, 0) or 0) for k in
+                             ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
+    if "haiku" in model and n_in + n_read + n_write > 100_000:  # Haiku 5.5 costs 5x beyond 100K prompt tokens
+        p_in, p_out, p_cache = p_in * 5, p_out * 5, p_cache * 5
+    cost = n_in * p_in + (getattr(usage, "output_tokens", 0) or 0) * p_out + n_read * p_cache + n_write * p_in * 1.25
     stu = getattr(usage, "server_tool_use", None)
     n = (getattr(stu, "web_search_requests", 0) or 0) if stu else 0
     cost += n * P_SEARCH
@@ -70,16 +85,19 @@ def _json_from(content) -> dict:
     raise ValueError(f"model answer had no JSON object ({why})")
 
 
-_mode = {"tier": 0}  # 0: beta + server-side fallbacks + JSON schema, 1: plain + JSON schema, 2: plain, schema in the prompt
+# Per kind of request, so one refused option (e.g. in the script call) no longer loosens every later review's JSON.
+_mode: dict[str, int] = {}  # 0: beta + server-side fallbacks + JSON schema, 1: plain + JSON schema, 2: plain, schema in the prompt
 
 
-def _send(kw: dict, schema: dict):
+def _send(kw: dict, schema: dict, label: str = ""):
+    key = kw["model"] + "|" + label
     while True:
+        tier = _mode.get(key, 1 if "haiku" in kw["model"] else 0)  # Haiku has no server-side fallbacks
         try:
-            if _mode["tier"] == 0:
+            if tier == 0:
                 with _cli().beta.messages.stream(betas=["server-side-fallback-2026-07-01"], fallbacks="default", **kw) as st:
                     return st.get_final_message()
-            if _mode["tier"] == 1:
+            if tier == 1:
                 with _cli().messages.stream(**kw) as st:
                     return st.get_final_message()
             k2 = dict(kw)
@@ -88,14 +106,14 @@ def _send(kw: dict, schema: dict):
             with _cli().messages.stream(**k2) as st:
                 return st.get_final_message()
         except (TypeError, anthropic.BadRequestError) as e:
-            if _mode["tier"] >= 2:
+            if tier >= 2:
                 raise
             print(f"  request option not accepted ({type(e).__name__}: {str(e)[:300]}); using a simpler request", flush=True)
-            _mode["tier"] += 1
+            _mode[key] = tier + 1
 
 
 def ask(system: str, prompt: str | list, schema: dict, *, search: int = 0, fetch: int = 0, effort: str = "medium",
-        max_tokens: int = 32000, label: str = "") -> dict:
+        max_tokens: int = 32000, label: str = "", model: str = "") -> dict:
     """One structured request. `search`/`fetch` = max uses of the server-side web tools (0 = tool off)."""
     if _spent["usd"] >= CAP_USD:
         raise BudgetExceeded(f"run cap ${CAP_USD:.2f} reached before {label}")
@@ -103,16 +121,18 @@ def ask(system: str, prompt: str | list, schema: dict, *, search: int = 0, fetch
     if search:
         tools.append({"type": "web_search_20260318", "name": "web_search", "max_uses": search})
     if fetch:
-        tools.append({"type": "web_fetch_20260318", "name": "web_fetch", "max_uses": fetch})
+        tools.append({"type": "web_fetch_20260318", "name": "web_fetch", "max_uses": fetch,
+                      "max_content_tokens": 8000})  # a long page is cut: whole pages were most of the bill
     messages = [{"role": "user", "content": prompt}]
-    kw = dict(model=MODEL, max_tokens=max_tokens, system=system, messages=messages,
+    model = model or MODEL
+    kw = dict(model=model, max_tokens=max_tokens, system=system, messages=messages,
               output_config={"effort": effort, "format": {"type": "json_schema", "schema": schema}})
     if tools:
         kw["tools"] = tools
     for _ in range(6):  # pause_turn continuations
-        msg = _send(kw, schema)
+        msg = _send(kw, schema, label)
         _spent["calls"] += 1
-        _account(msg.usage)
+        _account(msg.usage, model)
         if msg.stop_reason == "refusal":
             cat = getattr(getattr(msg, "stop_details", None), "category", None)
             raise Refused(f"{label}: model declined ({cat})")

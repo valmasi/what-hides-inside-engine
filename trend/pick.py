@@ -93,11 +93,14 @@ def choose(scan: dict, covered: list[str], now: dt.datetime) -> list[dict]:
               "for a search/news story), safe true/false with skip_reason (free photos of the actual subject are required, so "
               "prefer stories about famous, widely photographed real things: machines, places, buildings, animals, space, "
               "vehicles, everyday objects; an obscure prototype, a private event or a person-centred story is a poor pick), "
+              "STRONGLY prefer a question whose answer can be SEEN in ordinary photographs (a shape, a colour, a material, a "
+              "place, a before and after, an object people use). Avoid questions whose answer is hidden or invisible (inside "
+              "a machine, inside a body, waves, chemistry, tactics): there is no footage or custom animation to show them; "
               "public_domain_query: a short query for NASA's video library or Wikimedia Commons ONLY if the video itself is, "
               "or clearly re-posts, official NASA or other public-domain footage (else an empty string), and subjects: 5-8 "
               "concrete, widely photographed real things at the heart of the explainer, each with a 1-3 word search query "
               "(e.g. subject 'Jurassic World VelociCoaster', query 'VelociCoaster').")
-    r = llm.ask(system, prompt, PICK_SCHEMA, effort="low", max_tokens=14000, label="pick")
+    r = llm.ask(system, prompt, PICK_SCHEMA, effort="low", max_tokens=14000, label="pick", model=llm.SMALL)
     ranked = [x for x in r.get("ranked", []) if x.get("safe")]
     ranked.sort(key=lambda x: (0 if x.get("ref", "").startswith(("youtube", "social")) else 1, -int(x.get("views") or 0)))
     return ranked
@@ -191,6 +194,6 @@ def public_domain_source(item: dict, now: dt.datetime) -> dict | None:
     r = llm.ask("You match news stories to official footage. Answer -1 unless a video clearly shows the same event.",
                 f"Story: {item['topic']}\nCandidate official videos: {json.dumps(found, ensure_ascii=False)}\n"
                 "Which index shows the same event as the story? -1 if none.", MATCH_SCHEMA, effort="low",
-                max_tokens=2000, label="public-domain match")
+                max_tokens=2000, label="public-domain match", model=llm.SMALL)
     i = int(r.get("index", -1))
     return found[i] if 0 <= i < len(found) else None

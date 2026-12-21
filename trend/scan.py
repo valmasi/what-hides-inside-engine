@@ -156,6 +156,7 @@ def run(cfg: dict, now: dt.datetime) -> dict:
         print(f"  youtube scan failed: {type(e).__name__}")
         res["youtube_error"] = f"{type(e).__name__}: {str(e)[:200]}"
     res["google_trends"] = google_trends(cfg.get("regions", ["US", "GB"]))
-    res["social"] = social(now)
+    # paid web search that rarely gave a usable topic: off unless trend.social_scan is set (owner 2026-12-21, cheaper)
+    res["social"] = social(now) if cfg.get("social_scan") else []
     print(f"  social: {len(res['social'])} items; google trends: {len(res['google_trends'])}")
     return res

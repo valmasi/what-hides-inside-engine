@@ -37,7 +37,7 @@ def _kokoro():
 def synth(text: str, voice: str, speed: float, engine_cfg: dict | None = None) -> tuple[np.ndarray, list[tuple[str, float, float]]]:
     """Return audio and token timings (absolute seconds). `engine_cfg` (config voice block) selects a non-Kokoro engine."""
     eng = (engine_cfg or {}).get("engine", "kokoro")
-    ident = f"kokoro-82M|{voice}|{speed}" if eng == "kokoro" else "rev2|" + json.dumps(engine_cfg, sort_keys=True)  # rev2: per-sentence verify + timing
+    ident = f"kokoro-82M|{voice}|{speed}" if eng == "kokoro" else "rev3|" + json.dumps(engine_cfg, sort_keys=True)  # rev3: heard-differently words keep their real timing
     key = hashlib.sha256(f"{ident}|{text}".encode()).hexdigest()[:24]
     CACHE.mkdir(parents=True, exist_ok=True)
     wav, js = CACHE / f"{key}.wav", CACHE / f"{key}.json"

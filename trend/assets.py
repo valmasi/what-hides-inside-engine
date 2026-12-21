@@ -182,7 +182,7 @@ def fetch(plan: dict) -> list[dict]:
             "state facts. exact_subject must be true only when you are confident.")})
         try:
             r = llm.ask("You are a strict picture editor for a factual documentary channel.", content, VERIFY_SCHEMA,
-                        effort="medium", max_tokens=6000, label="picture check")
+                        effort="medium", max_tokens=6000, label="picture check", model=llm.SMALL)
             for ch in r.get("choices", []):
                 bi, ci = int(ch["beat"]), int(ch["candidate"])
                 if bi in asked and 0 <= ci < len(asked[bi]) and ch.get("exact_subject"):
@@ -285,7 +285,7 @@ def build_library(subjects: list[dict]) -> list[dict]:
         "engraved image, where subtle natural motion (water, clouds, smoke, light, a slow camera move) would look real.")})
     try:
         r = llm.ask("You are a strict picture editor for a factual documentary channel.", content, LIB_SCHEMA,
-                    effort="medium", max_tokens=6000, label="picture library check")
+                    effort="medium", max_tokens=6000, label="picture library check", model=llm.SMALL)
     except Exception as e:  # noqa: BLE001
         print(f"  picture library check unavailable ({type(e).__name__})")
         return []
@@ -333,7 +333,7 @@ def frame_parts(plan: dict, lib: list[dict]) -> dict:
     content.append({"type": "text", "text": "For each beat_id: found = true only if that part is clearly visible; then give its "
                     "bounding box as fractions of the image width/height (0-1, x0<x1, y0<y1), snug around the part."})
     try:
-        r = llm.ask("You locate objects in photos precisely.", content, BOX_SCHEMA, effort="low", max_tokens=3000, label="part framing")
+        r = llm.ask("You locate objects in photos precisely.", content, BOX_SCHEMA, effort="low", max_tokens=3000, label="part framing", model=llm.SMALL)
     except Exception as e:  # noqa: BLE001
         print(f"  part framing unavailable ({type(e).__name__})")
         return {}

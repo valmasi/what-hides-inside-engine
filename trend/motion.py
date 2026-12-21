@@ -106,7 +106,7 @@ def check(photo: bytes, clip: Path, seconds: int) -> bool:
                 "shows. Otherwise ok = false with the problem."}]
     try:
         r = llm.ask("You check AI-animated documentary photos for faithfulness.", content, CHECK_SCHEMA, effort="low",
-                    max_tokens=1500, label="motion check")
+                    max_tokens=1500, label="motion check", model=llm.SMALL)
     except Exception as e:  # noqa: BLE001
         print(f"  motion check unavailable ({type(e).__name__})")
         return False

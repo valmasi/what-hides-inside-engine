@@ -194,6 +194,21 @@ def _spread(sentence: str, dur: float) -> list[tuple[str, float, float]]:
     return out
 
 
+def _relabel(sentence: str, heard: list[tuple[str, float, float]]) -> list[tuple[str, float, float]]:
+    """The checker often spells a correctly spoken word differently ('sowed' for 'sewed', 'ten' for '10'). Where the same
+    number of words was heard between two matching stretches, each keeps its own measured time under the script's
+    spelling. Missing or extra words are left alone, so the word-timing gate still catches real gaps."""
+    want = [(w, "".join(_words(w))) for w in sentence.split()]
+    want = [x for x in want if x[1]]
+    out = list(heard)
+    sm = difflib.SequenceMatcher(None, [k for _, k in want], ["".join(_words(w)) for w, _, _ in heard], autojunk=False)
+    for op, i1, i2, j1, j2 in sm.get_opcodes():
+        if op == "replace" and i2 - i1 == j2 - j1 <= 3:
+            for i, j in zip(range(i1, i2), range(j1, j2)):
+                out[j] = (want[i][0], heard[j][1], heard[j][2])
+    return out
+
+
 def synth(text: str, cfg: dict) -> tuple[np.ndarray, list[tuple[str, float, float]]]:
     # Gemini reads a whole passage in one take (natural flow across sentences); the others go sentence by sentence
     sents = [re.sub(r"\s+", " ", text).strip()] if cfg.get("engine") == "gemini" else _sentences(text)
@@ -222,7 +237,7 @@ def synth(text: str, cfg: dict) -> tuple[np.ndarray, list[tuple[str, float, floa
     for i, (s, (score, a, words)) in enumerate(zip(sents, best)):
         dur = len(a) / SR
         matched = difflib.SequenceMatcher(None, _words(s), _words(" ".join(w for w, _, _ in words))).ratio() if words else 0.0
-        local = words if matched >= 0.7 else _spread(s, dur)  # fall back inside this sentence only
+        local = _relabel(s, words) if matched >= 0.7 else _spread(s, dur)  # fall back inside this sentence only
         tokens += [(w, offset + t0, offset + t1) for w, t0, t1 in local]
         audio_parts.append(a)
         offset += dur

@@ -214,6 +214,17 @@ ACCURACY = """ACCURACY (non-negotiable):
   use their footage, characters, catchphrases or likeness. You are making an independent explainer on the same topic.
 - claim ids: T-001, T-002, ... ; source ids: s1, s2, ..."""
 
+CUTAWAYS = False  # AI-written mechanism cutaways cost $1-2 each: off since 2026-12-21 (owner: much cheaper)
+NO_CUTAWAYS = """
+BUDGET RULE (owner 2026-12-21, overrides every mention of MECHANISM above): MECHANISM beats are NOT available. Never use
+visual.type MECHANISM. Show a process with callouts or focus on a real photo, a switch between two photos, or a
+steps / compare / timeline diagram over the photo of the real thing. If a point can only be shown by a cutaway, choose a
+central question that these pictures can answer instead."""
+
+
+def style() -> str:
+    return STYLE + ("" if CUTAWAYS else NO_CUTAWAYS)
+
 CHECK_SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["claims", "unsourced_sentences", "ok", "notes"],
     "properties": {
@@ -256,14 +267,14 @@ def standin_label(p: dict) -> str:
 
 
 def write(item: dict, now: dt.datetime, lib: list[dict], feedback: str = "") -> dict:
-    system = ("You write accurate, gripping animated explainer Shorts for the channel 'What Hides Inside'.\n" + STYLE + "\n" + ACCURACY)
+    system = ("You write accurate, gripping animated explainer Shorts for the channel 'What Hides Inside'.\n" + style() + "\n" + ACCURACY)
     prompt = (f"Today is {now:%d %B %Y}. Today's most-viewed video is about: {item['topic']}\n"
               f"Why it is trending: {item['why_trending']}\nSuggested angle: {item['angle']}\n"
               f"PICTURE LIBRARY (verified real photos you may use):\n{library_text(lib)}\n"
               "Research the story and write the Short as JSON, built around these pictures.")
     if feedback:
         prompt += "\n\nA fact-checker rejected the previous draft. Fix every point (drop any claim you cannot source):\n" + feedback
-    return llm.ask(system, prompt, PLAN_SCHEMA, search=7, fetch=3, effort="high", max_tokens=32000, label="script")
+    return llm.ask(system, prompt, PLAN_SCHEMA, search=4, fetch=2, effort="medium", max_tokens=32000, label="script")
 
 
 def factcheck(plan: dict) -> dict:
@@ -281,8 +292,8 @@ def factcheck(plan: dict) -> dict:
               "and no unsourced sentences.")
     body = {"sources": plan["sources"], "claims": plan["claims"], "narration": [b["narration"] for b in plan["beats"]],
             "title": plan["title"], "cover": plan["cover"], "question": plan.get("question", ""), "answer": plan.get("answer", "")}
-    return llm.ask(system, json.dumps(body, ensure_ascii=False), CHECK_SCHEMA, search=3,
-                   fetch=min(12, len(plan["sources"]) + 3), effort="high", max_tokens=16000, label="fact-check")
+    return llm.ask(system, json.dumps(body, ensure_ascii=False), CHECK_SCHEMA, search=2,
+                   fetch=min(8, len(plan["sources"]) + 1), effort="medium", max_tokens=16000, label="fact-check")
 
 
 def revise(plan: dict, feedback: str, lib: list[dict]) -> dict:
@@ -291,7 +302,7 @@ def revise(plan: dict, feedback: str, lib: list[dict]) -> dict:
     system = ("You edit a fact-checked Shorts script. Change ONLY what the fact-checker flagged: reword the flagged claim "
               "to exactly what its source supports, or remove that claim and the narration that states it (drop a whole "
               "beat if needed, keeping 6-9 beats and the hook). Do not add new facts, claims or sources. Keep every other "
-              "field identical. Return the full corrected script as JSON.\n" + STYLE)
+              "field identical. Return the full corrected script as JSON.\n" + style())
     prompt = ("PICTURE LIBRARY (the only photos allowed):\n" + library_text(lib) + "\n\nScript:\n"
               + json.dumps(plan, ensure_ascii=False) + "\n\nProblems to fix:\n" + feedback)
     return llm.ask(system, prompt, PLAN_SCHEMA, effort="medium", max_tokens=32000, label="script fix")
@@ -416,6 +427,8 @@ def lint(plan: dict, lib_ids: set | None = None) -> list[str]:
             if num not in spoken_b:
                 errs.append(f"beat {i + 1}: overlay number {num} is not spoken in that beat")
     mechs = [i for i, b in enumerate(plan["beats"]) if b["visual"].get("type") == "MECHANISM"]
+    if mechs and not CUTAWAYS:
+        errs.append(f"beat {mechs[0] + 1}: MECHANISM is not available; use callouts, focus, a switch or a steps diagram")
     if len(mechs) > 2:
         errs.append(f"{len(mechs)} MECHANISM beats (at most 2, and only when the question is how something works)")
     for i in mechs:
@@ -637,7 +650,7 @@ def edit_for_editorial(plan: dict, feedback: str, lib: list[dict]) -> dict:
               "not serve the central question (including unrelated mechanism cutaways and decorative animations), change a "
               "beat's picture so it demonstrates its words, and make the last beat state the answer clearly. You may sharpen "
               "'question' and 'answer'. Do not add new facts, claims or sources; drop any claim whose beat you delete. Keep "
-              "every structural rule below. Return the full script as JSON.\n" + STYLE)
+              "every structural rule below. Return the full script as JSON.\n" + style())
     prompt = ("PICTURE LIBRARY (the only photos allowed):\n" + library_text(lib) + "\n\nScript:\n"
               + json.dumps(plan, ensure_ascii=False) + "\n\nEditorial problems to fix:\n" + feedback)
     return llm.ask(system, prompt, PLAN_SCHEMA, effort="medium", max_tokens=32000, label="editorial fix")
