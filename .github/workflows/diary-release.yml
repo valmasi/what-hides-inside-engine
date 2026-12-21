@@ -19,8 +19,10 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+          fetch-depth: 2
           sparse-checkout-cone-mode: false
           sparse-checkout: |
+            /prism/plan.py
             /prism/publish.py
             /prism/reviewed/
             /PAUSE
@@ -31,9 +33,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          day=$(TZ=Europe/London date +%F)
-          file="prism/reviewed/$day.json"
-          test -f "$file" && ! test -e PAUSE && ! test -e prism/PAUSE || exit 0
+          test ! -e PAUSE && test ! -e prism/PAUSE
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$(git diff --name-only HEAD^ HEAD | wc -l)" = 1
+          file="$(git diff --name-only --diff-filter=A HEAD^ HEAD -- prism/reviewed/)"
+          [[ "$file" =~ ^prism/reviewed/([0-9]{4}-[0-9]{2}-[0-9]{2}-[1-4])\.json$ ]]
+          key="${BASH_REMATCH[1]}"
+          test "${key:0:10}" = "$(TZ=Europe/London date +%F)"
+          echo "key=$key" >> "$GITHUB_OUTPUT"
           jq -e '.channel=="UC0FOZ86bR7OBY23XxuI95ww" and .review=="passed"' "$file" >/dev/null
           run=$(jq -er '.run_id|numbers' "$file")
           digest=$(jq -er '.meta_sha256|strings' "$file")
@@ -52,5 +59,6 @@ jobs:
         if: steps.review.outputs.run != ''
         env:
           DIARY_OAUTH: ${{ secrets.MYDIARY_OAUTH }}
+          SLOT: ${{ steps.review.outputs.key }}
           REVIEW_DIGEST: ${{ steps.review.outputs.digest }}
         run: python3 -I prism/publish.py

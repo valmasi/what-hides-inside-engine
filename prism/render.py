@@ -1,13 +1,15 @@
 """Make original, narrated vertical video. Preview mode produces a captions + score edition only."""
 import sys, subprocess as sp, json, runpy, wave, math
 from pathlib import Path
-from datetime import date
+from plan import plan
+from styles import subtitle
 import numpy as np
 from art import W,H,captions,Image, font
 from urllib.parse import urlsplit
 SR=24000
 FPS=30
-def soundtrack(length,starts):
+def soundtrack(length,starts,style):
+    speed,transpose=dict(cinematic=(.375,1),paper=(.34375,1.335),blueprint=(.32,.89),print=(.30,1.12))[style]
     rng=np.random.default_rng(832)
     mix=np.zeros(int(length*SR))
     def add(at,duration,hz,volume,decay,slide=0,noise=0):
@@ -17,8 +19,8 @@ def soundtrack(length,starts):
         w=2*np.pi*(hz*x+slide*x*x*.5)
         env=np.minimum(1,x*120)*np.exp(-x*decay)*np.minimum(1,(duration-x)*16)
         s+=volume*env*(np.sin(w)+.22*np.sin(2.001*w)+noise*rng.normal(size=len(s)))
-    for j,at in enumerate(np.arange(0,length,.375)):
-        root=[110,82.407,98,73.416][(j//8)%4]
+    for j,at in enumerate(np.arange(0,length,speed)):
+        root=[110,82.407,98,73.416][(j//8)%4]*transpose
         if j%4==0:
             add(at,1.45,root,.041,1.8)
             add(at,.24,113,.062,19,-315)
@@ -34,9 +36,16 @@ def soundtrack(length,starts):
     mix[-SR//3:]*=np.linspace(1,0,SR//3)
     return mix
 def render(day,preview):
-    assert date.fromisoformat(day).isoformat()==day
+    spec=plan(day)
     ep=runpy.run_path('prism/episodes/'+day+'.py')
     ep['verify']()
+    assert ep['style']==spec['style'] and ep['lane']==spec['lane']
+    assert 2<=len(ep['tags'])<=5 and len(set(ep['tags']))==len(ep['tags'])
+    assert all(isinstance(t,str) and 2<=len(t)<=42 and not set('<>#,')&set(t) for t in ep['tags'])
+    assert 18<=len(ep['title'])<=68 and '?' in ep['title'] and '#' not in ep['title']
+    assert 90<=len(ep['description'])<=750 and ep['description'].count('#')<=2
+    assert ep['query'].casefold() in ep['description'][:160].casefold() and len(ep['query'].split())>=2
+    assert len(ep['hypothesis'].split())>=5
     beats=ep['beats']
     assert 6<=len(beats)<=14 and 18<=len(ep['title'])<=85
     assert len(set(urlsplit(s).netloc for s in ep['sources'] if s.startswith('https://')))>=2
@@ -60,8 +69,11 @@ def render(day,preview):
     length=offsets[-1]/FPS
     from quality import story
     story(ep,[(b-a)/FPS for a,b in zip(offsets,offsets[1:])])
-    assert 21<=length<=47, length
-    mix=soundtrack(length,[n/FPS for n in offsets[:-1]])*(1.8 if preview else 1)
+    assert 21<=length<=37, length
+    assert offsets[1]/FPS<=3.7 and offsets[ep['stages'].index('reveal')]/FPS<=11
+    assert offsets[ep['stages'].index('why')]/FPS<=16
+    assert sum(1 for s in ep['stages'] if s=='why')>=2
+    mix=soundtrack(length,[n/FPS for n in offsets[:-1]],spec["style"])*(1.8 if preview else 1)
     for a,x in zip(offsets,takes):
         pos=a*SR//FPS+1200
         mix[pos:pos+len(x)]+=x
@@ -69,7 +81,7 @@ def render(day,preview):
     with wave.open('score.wav','wb') as out:
         out.setparams((1,2,SR,0,'NONE','not compressed'))
         out.writeframes((np.tanh(mix)*31500).astype('<i2').tobytes())
-    output='Rolling-Circle.mp4' if preview else 'short.mp4'
+    output='preview.mp4' if preview else 'short.mp4'
     cmd=['ffmpeg','-nostdin','-hide_banner','-loglevel','error','-y','-f','rawvideo','-pixel_format','rgb24','-video_size','1080x1920','-framerate',str(FPS),'-i','pipe:0','-i','score.wav','-c:v','libx264','-pix_fmt','yuv420p','-crf','18','-preset','veryfast','-threads','4','-c:a','aac','-b:a','160k','-ar','48000','-af','loudnorm=I=-16:TP=-1.5:LRA=9','-movflags','+faststart',output]
     proc=sp.Popen(cmd,stdin=sp.PIPE)
     for i,(_,lines,_) in enumerate(beats):
@@ -83,8 +95,10 @@ def render(day,preview):
                 px=np.asarray(im.resize((90,160)),dtype=float)[25:109,:,:]
                 assert np.std(px)>6 and np.max(px)>105
                 samples.append(px)
-            captions(im,lines,p)
+            subtitle(im,lines,p,spec['style'])
             proc.stdin.write(im.tobytes())
+        if i==0:
+            assert max(np.mean(abs(s-samples[0])) for s in samples[1:4])>1.2,'Opening needs immediate movement'
         assert max(np.mean(abs(s-samples[0])) for s in samples)>.25,'static shot'
     proc.stdin.close()
     assert proc.wait()==0
@@ -95,5 +109,5 @@ def render(day,preview):
     sp.run(['ffmpeg','-v','error','-xerror','-i',output,'-f','null','-'],check=True)
     print('QA passed',len(beats),'shots',length,'seconds',flush=True)
     if not preview:
-        Path('meta.json').write_text(json.dumps({k:ep[k] for k in ['title','description','sources']}|{'day':day,'duration':length}))
+        Path('meta.json').write_text(json.dumps({k:ep[k] for k in ['title','description','sources','tags','style','lane','query','hypothesis']}|{'day':day,'duration':length}))
 if __name__=='__main__':render(sys.argv[1],'--preview' in sys.argv)

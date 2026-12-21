@@ -18,23 +18,25 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Choose today's episode or a render-only calibration
+      - name: Check slot and experiment rules
         id: plan
         run: |
+          python -I prism/test_slots.py
           if test -f prism/PAUSE || test -f PAUSE; then exit 0; fi
-          day=$(TZ=Europe/London date +%F)
-          if test -f "prism/episodes/$day.py"; then
-            echo "name=mydiary-$day" >> "$GITHUB_OUTPUT"
-          elif git diff-tree --root --no-commit-id --name-only -r HEAD | grep -q '^.github/workflows/prism.yml$'; then
-            day=2026-12-20
-            echo 'name=calibration-do-not-post' >> "$GITHUB_OUTPUT"
-          else
-            exit 0
-          fi
-          echo "day=$day" >> "$GITHUB_OUTPUT"
+          mapfile -t changed < <(git diff --name-only HEAD^ HEAD -- prism/episodes/)
+          if (( ${#changed[@]} == 0 )); then exit 0; fi
+          test "${#changed[@]}" = 1
+          [[ "${changed[0]}" =~ ^prism/episodes/([0-9]{4}-[0-9]{2}-[0-9]{2}-[1-4])\.py$ ]]
+          key="${BASH_REMATCH[1]}"
+          test "${key:0:10}" = "$(TZ=Europe/London date +%F)"
+          test ! -e "prism/reviewed/$key.json"
+          python prism/plan.py "$key"
+          echo "name=mydiary-$key" >> "$GITHUB_OUTPUT"
+          echo "day=$key" >> "$GITHUB_OUTPUT"
       - name: Prepare offline studio
         if: steps.plan.outputs.day != ''
         run: bash prism/setup.sh
@@ -53,12 +55,5 @@ jobs:
           path: |
             short.mp4
             meta.json
-          retention-days: 2
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v7
-        if: steps.plan.outputs.day != ''
-        with:
-          path: ${{ steps.plan.outputs.name }}.mp4
-          archive: false
-          retention-days: 2
+          retention-days: 1
           if-no-files-found: error

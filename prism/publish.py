@@ -5,6 +5,10 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 from urllib import request, parse, error
 
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from plan import active, plan, LONDON
+
 BASE='https://www.googleapis.com/youtube/v3/'
 def send(url,data=None,headers=None):
     try:
@@ -22,21 +26,26 @@ def send(url,data=None,headers=None):
 def check(ok,why):
     if not ok: raise SystemExit(why)
 def run():
-    day=datetime.now(ZoneInfo('Europe/London')).date().isoformat()
+    day=os.environ['SLOT']
+    check(active(day),'Outside London slot')
+    spec=plan(day)
     f=Path('release/short.mp4')
     m=Path('release/meta.json')
     check(not m.is_symlink() and not f.is_symlink() and m.stat().st_size<20000 and 100000<f.stat().st_size<120000000,'Invalid release')
     meta=json.loads(m.read_text())
-    check(meta['day']==day and 21<=meta['duration']<=47,'Wrong date or duration')
+    check(meta['day']==day and 21<=meta['duration']<=37,'Wrong date or duration')
+    check((meta['style'],meta['lane'])==(spec['style'],spec['lane']),'Wrong experiment')
+    tags=meta['tags']
+    check(isinstance(tags,list) and 2<=len(tags)<=5 and all(isinstance(t,str) and 2<=len(t)<=42 and not set('<>#,')&set(t) for t in tags),'Invalid tags')
     title=meta['title']
     sources=meta['sources']
     check(len({parse.urlsplit(u).hostname for u in sources if u.startswith('https://')})>=2,'Need two sources')
-    stamp='Prism / '+day
+    stamp='My Diary • '+day
     check(meta.get('file')=='mydiary-'+day+'.mp4','Wrong master or calibration')
     check(meta.get('sha256')==hashlib.sha256(f.read_bytes()).hexdigest(),'Master mismatch')
     check(hashlib.sha256(m.read_bytes()).hexdigest()==os.environ['REVIEW_DIGEST'],'Review mismatch')
     desc=meta['description']+'\n\nFurther reading\n'+'\n'.join(sources)+'\n\n'+stamp+'   #Shorts'
-    check(18<=len(title)<=85 and len(desc.encode())<4900 and not re.search('[<>]',title+desc),'Invalid metadata')
+    check(18<=len(title)<=68 and '?' in title and '#' not in title and len(desc.encode())<4900 and not re.search('[<>]',title+desc),'Invalid metadata')
     clip=f.read_bytes()
     check(clip[4:8]==b'ftyp','Invalid MP4')
     check(bool(os.getenv('DIARY_OAUTH')),'My Diary authorisation needed. No upload attempted.')
@@ -56,19 +65,26 @@ def run():
     uploads=channel['contentDetails']['relatedPlaylists']['uploads']
     recent=get('playlistItems',part='snippet,contentDetails',playlistId=uploads,maxResults=50)
     vid=None
+    count=0
     for item in recent:
         sn=item['snippet']
-        if stamp in sn['description'] or sn['title'].strip().casefold()==title.strip().casefold():
+        when=item['contentDetails'].get('videoPublishedAt',sn.get('publishedAt'))
+        if when and datetime.fromisoformat(when).astimezone(LONDON).date().isoformat()==day[:10]:
+            count+=1
+        if stamp in sn['description']:
             vid=item['contentDetails']['videoId']
             print('Already uploaded. Skipping insert.')
             break
+        check(sn['title'].strip().casefold()!=title.strip().casefold(),'Duplicate title')
     if not vid:
-        info={'snippet':dict(title=title,description=desc,categoryId='27',defaultLanguage='en-GB',defaultAudioLanguage='en-GB'),
+        check(count<4,'Daily limit reached')
+        check(active(day),'London slot closed')
+        info={'snippet':dict(title=title,description=desc,tags=tags,categoryId='27',defaultLanguage='en-GB',defaultAudioLanguage='en-GB'),
               'status':dict(privacyStatus='public',selfDeclaredMadeForKids=False,containsSyntheticMedia=True)}
         boundary=secrets.token_hex(20)
         mark=b'--'+boundary.encode()
         body=b'\r\n'.join([mark,b'Content-Type: application/json; charset=UTF-8',b'',json.dumps(info).encode(),mark,b'Content-Type: video/mp4',b'',clip,mark+b'--',b''])
-        response=send('https://www.googleapis.com/upload/youtube/v3/videos?part=snippet,status&uploadType=multipart',body,
+        response=send('https://www.googleapis.com/upload/youtube/v3/videos?part=snippet,status&uploadType=multipart&notifySubscribers='+('false' if day.endswith('-4') else 'true'),body,
                       {**auth,'Content-Type':'multipart/related; boundary='+boundary})
         vid=response['id']
     check(re.fullmatch('[a-zA-Z0-9_-]{11}',vid),'Invalid video ID')
@@ -84,6 +100,8 @@ def run():
             check(state not in ('rejected','failed','deleted'),'Check Studio for processing issue')
             if state=='processed':
                 check(status['privacyStatus']=='public','Video is not public. Check Studio.')
+                sn=videos[0]['snippet']
+                check(stamp in sn['description'] and sn['title']==title and sn['categoryId']=='27','Check Studio metadata')
                 print('Verified public',url)
                 if os.getenv('GITHUB_STEP_SUMMARY'):
                     with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as report:

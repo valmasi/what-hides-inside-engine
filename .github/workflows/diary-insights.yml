@@ -1,0 +1,60 @@
+name: My Diary public benchmarks
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/diary-insights.yml','prism/measure.py']
+  schedule:
+    - cron: '43 0,7,12,18,22 * * *'
+      timezone: Europe/London
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: mydiary-measure
+  cancel-in-progress: false
+jobs:
+  sample:
+    if: github.ref == 'refs/heads/main' && github.repository == 'valmasi/what-hides-inside-engine' && github.event.repository.private == false
+    environment: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /prism/measure.py
+            /prism/plan.py
+            /PAUSE
+            /prism/PAUSE
+      - name: Restore last successful sample
+        id: history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          if test -f PAUSE || test -f prism/PAUSE; then exit 0; fi
+          prev=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/diary-insights.yml/runs?status=success&branch=main&per_page=5" --jq '.workflow_runs[].id')
+          for id in $prev; do
+            count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/artifacts" --jq '[.artifacts[] | select(.name=="diary-sample" and .expired==false)]|length')
+            if [[ "$count" = 1 ]]; then
+              gh run download "$id" --name diary-sample --dir previous
+              test -s previous/snapshot.json
+              break
+            fi
+          done
+          echo active=yes >> "$GITHUB_OUTPUT"
+      - name: Read public counts for this series
+        if: steps.history.outputs.active == 'yes'
+        env:
+          DIARY_OAUTH: ${{ secrets.MYDIARY_OAUTH }}
+        run: python3 -I prism/measure.py
+      - uses: actions/upload-artifact@v4
+        if: steps.history.outputs.active == 'yes'
+        with:
+          name: diary-sample
+          path: snapshot.json
+          retention-days: 2
+          if-no-files-found: error
