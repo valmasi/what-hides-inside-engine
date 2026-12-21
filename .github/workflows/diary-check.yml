@@ -1,0 +1,53 @@
+name: My Diary connection check
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/diary-check.yml']
+permissions: {}
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main' && github.repository == 'valmasi/what-hides-inside-engine' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    environment: publish
+    timeout-minutes: 3
+    steps:
+      - name: Read channel identity and upload permission without publishing
+        env:
+          DIARY_OAUTH: ${{ secrets.MYDIARY_OAUTH }}
+        run: |
+          python3 -I - <<'PY'
+          import json,os,sys
+          from urllib import request,parse,error
+          def require(condition,reason):
+              if not condition:sys.exit(reason)
+          require(os.environ.get("DIARY_OAUTH"),"My Diary authorisation missing")
+          try:
+              config=json.loads(os.environ["DIARY_OAUTH"])
+              require(set(config)=={"client_id","client_secret","refresh_token"},"Incomplete My Diary authorisation")
+              form=parse.urlencode(dict(config,grant_type="refresh_token")).encode()
+              token=json.load(request.urlopen("https://oauth2.googleapis.com/token",form,timeout=20))
+              scopes=set(token.get("scope","").split())
+              def get(endpoint,**params):
+                  url="https://www.googleapis.com/youtube/v3/"+endpoint+"?"+parse.urlencode(params)
+                  return json.load(request.urlopen(request.Request(url,headers={"Authorization":"Bearer "+token["access_token"]}),timeout=20))["items"]
+              channel="UC0FOZ86bR7OBY23XxuI95ww"
+              mine=get("channels",part="id,snippet,contentDetails",mine="true")
+              require(len(mine)==1 and mine[0]["id"]==channel,"Channel ID mismatch")
+              handle=get("channels",part="id",forHandle="@mydiary9184")
+              require(len(handle)==1 and handle[0]["id"]==channel,"Channel handle mismatch")
+              print("Verified My Diary @mydiary9184 by channel ID and handle")
+              get("playlistItems",part="snippet,contentDetails",playlistId=mine[0]["contentDetails"]["relatedPlaylists"]["uploads"],maxResults=1)
+              print("Verified uploads list access for duplicate checks")
+              require("https://www.googleapis.com/auth/youtube.upload" in scopes,"Upload scope unconfirmed")
+              print("Verified upload scope. No write requests to YouTube.")
+          except error.HTTPError as err:
+              reason="unknown"
+              try:
+                  info=json.load(err)["error"]
+                  reason=info if isinstance(info,str) else info["errors"][0]["reason"]
+              except Exception:pass
+              if reason not in {"invalid_grant","invalid_client","insufficientPermissions","accessNotConfigured","quotaExceeded"}:reason="unknown"
+              sys.exit("Google request failed: HTTP %s %s"%(err.code,reason))
+          except Exception as err:sys.exit("Connection check error: "+type(err).__name__)
+          PY
