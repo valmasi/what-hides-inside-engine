@@ -11,8 +11,6 @@ concurrency:
   cancel-in-progress: false
 jobs:
   render:
-    outputs:
-      ready: ${{ steps.build.outputs.ready }}
     if: github.repository == 'valmasi/what-hides-inside-engine' && github.event.repository.private == false && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -23,47 +21,44 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Prepare offline studio
+      - name: Choose today's episode or a render-only calibration
+        id: plan
         run: |
-          bash prism/setup.sh
-      - name: Render today's Short when available
-        id: build
-        run: |
+          if test -f prism/PAUSE || test -f PAUSE; then exit 0; fi
           day=$(TZ=Europe/London date +%F)
-          if test -f "prism/episodes/$day.py" && ! test -f prism/PAUSE && ! test -f PAUSE; then python prism/render.py "$day"; echo "ready=yes" >> "$GITHUB_OUTPUT"; fi
+          if test -f "prism/episodes/$day.py"; then
+            echo "name=mydiary-$day" >> "$GITHUB_OUTPUT"
+          elif git diff-tree --root --no-commit-id --name-only -r HEAD | grep -q '^.github/workflows/prism.yml$'; then
+            day=2026-12-20
+            echo 'name=calibration-do-not-post' >> "$GITHUB_OUTPUT"
+          else
+            exit 0
+          fi
+          echo "day=$day" >> "$GITHUB_OUTPUT"
+      - name: Prepare offline studio
+        if: steps.plan.outputs.day != ''
+        run: bash prism/setup.sh
+      - name: Check story, render and test master
+        if: steps.plan.outputs.day != ''
+        env:
+          DAY: ${{ steps.plan.outputs.day }}
+          NAME: ${{ steps.plan.outputs.name }}
+        run: |
+          python prism/render.py "$DAY"
+          python prism/quality.py "$DAY" "$NAME"
       - uses: actions/upload-artifact@v4
-        if: steps.build.outputs.ready == 'yes'
+        if: steps.plan.outputs.day != ''
         with:
-          name: prism-master
+          name: prism-review
           path: |
             short.mp4
             meta.json
-          retention-days: 1
+          retention-days: 2
           if-no-files-found: error
-  publish:
-    needs: render
-    if: needs.render.outputs.ready == 'yes' && github.repository == 'valmasi/what-hides-inside-engine' && github.event.repository.private == false && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
-    environment: publish
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@v5
+      - uses: actions/upload-artifact@v7
+        if: steps.plan.outputs.day != ''
         with:
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /prism/publish.py
-            /PAUSE
-            /prism/PAUSE
-      - uses: actions/download-artifact@v4
-        with:
-          name: prism-master
-          path: release
-      - name: Verify destination and publish once
-        env:
-          YT_CHANNEL_ID: ${{ secrets.YT_CHANNEL_ID }}
-          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
-          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
-          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-        run: |
-          if ! test -f prism/PAUSE && ! test -f PAUSE; then python3 -I prism/publish.py; fi
+          path: ${{ steps.plan.outputs.name }}.mp4
+          archive: false
+          retention-days: 2
+          if-no-files-found: error

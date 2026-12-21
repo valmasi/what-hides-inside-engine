@@ -15,6 +15,7 @@ beats=[
 ("Think of a stadium wave. Each fan just stands up and sits down.",["Each fan moves","up and down."],4.25),
 ("But the wave travels sideways.",["The wave travels","sideways."],2.55),
 ("Same trick here. The pattern rolls. Each dot goes straight.",["The pattern rolls.","Each dot goes straight."],4.0)]
+stages=["hook","clue","clue","test","clue","test","clue","reveal","why","why","takeaway"]
 cx,cy,R=510,829,392
 def xy(j,a,delay=1):
     b=j*pi/8

@@ -58,6 +58,8 @@ def render(day,preview):
         takes.append(x)
         offsets.append(offsets[-1]+math.ceil(max(floor,len(x)/SR+.23)*FPS))
     length=offsets[-1]/FPS
+    from quality import story
+    story(ep,[(b-a)/FPS for a,b in zip(offsets,offsets[1:])])
     assert 21<=length<=47, length
     mix=soundtrack(length,[n/FPS for n in offsets[:-1]])*(1.8 if preview else 1)
     for a,x in zip(offsets,takes):
