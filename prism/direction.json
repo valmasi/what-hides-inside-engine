@@ -1,0 +1,9 @@
+{
+  "effective": "2026-12-21",
+  "hypothesis": "A moving choice in the first second and earlier visual proof will keep more viewers through the explanation.",
+  "change": "Replace the introductory setup with an immediate visual prediction. Show two quick clues, reveal at 7 to 10 seconds, then use the saved time to demonstrate why. Aim for 24 to 30 seconds.",
+  "control": "Keep this pacing across all four styles for a full balanced cycle. Use a consistent English voice and identical caption safe zones.",
+  "hold_until": "2026-12-29",
+  "success": "Look for more viewers staying to watch and greater average percentage viewed at like ages without weaker seven-day reach.",
+  "rollback": "Restore more explanation time if the proof feels rushed. Revert an experiment if either retention guardrail drops by five points across matched groups."
+}

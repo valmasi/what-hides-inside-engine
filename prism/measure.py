@@ -89,7 +89,7 @@ def main():
     latest=update(rows,list(get_public()),now)
     report=dict(at=now.isoformat(),rows=latest,comparison=summary(latest))
     Path('snapshot.json').write_text(json.dumps(report,sort_keys=True))
-    print('My Diary verified. Series videos:',len(latest),'prior sample:',len(rows))
+    print('My Diary verified. Series videos:',len(latest),'prior sample:',len(rows),'captured at',now.isoformat())
     print('Public views by slot',json.dumps({k:v['views'] for k,v in sorted(latest.items())[-8:]}))
     print('Benchmark',json.dumps(report['comparison']))
 if __name__=='__main__':
