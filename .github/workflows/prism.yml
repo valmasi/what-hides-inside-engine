@@ -38,7 +38,7 @@ jobs:
       - name: Prepare offline studio
         if: steps.plan.outputs.day != ''
         run: bash prism/setup.sh
-      - name: Check story, render and test master
+      - name: Check story, animation, voice and master
         if: steps.plan.outputs.day != ''
         env:
           DAY: ${{ steps.plan.outputs.day }}

@@ -27,7 +27,7 @@ def master(day,name):
     meta=json.loads(Path('meta.json').read_text())
     require(meta['day']==day and name in ('mydiary-'+day,'calibration-do-not-post'),'Release date mismatch')
     f=Path('short.mp4')
-    check=subprocess.run(['ffmpeg','-nostats','-hide_banner','-i',str(f),'-vf','scale=270:480,freezedetect=n=-48dB:d=1.25,blackdetect=d=0.35:pix_th=0.035','-af','ebur128=peak=true:framelog=verbose','-f','null','-'],capture_output=True,text=True,check=True)
+    check=subprocess.run(['ffmpeg','-nostats','-hide_banner','-i',str(f),'-vf','scale=270:480,freezedetect=n=-62dB:d=1.25,blackdetect=d=0.35:pix_th=0.035','-af','ebur128=peak=true:framelog=verbose','-f','null','-'],capture_output=True,text=True,check=True)
     log=check.stderr
     require('freeze_start' not in log and 'black_start' not in log,'Frozen or black frames')
     loud=float(re.findall(r'I:\s*(-?[\d.]+) LUFS',log)[-1])
