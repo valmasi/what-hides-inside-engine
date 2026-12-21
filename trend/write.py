@@ -579,13 +579,19 @@ def editorial_review(plan: dict, lib: list[dict]) -> dict:
                       "picture": pic, "claims": b["claims"]})
     body = {"central_question": plan.get("question"), "intended_answer": plan.get("answer"), "title": plan["title"],
             "beats": beats, "claims": [{"id": c["id"], "narration": c["narration"], "support": c["support"]} for c in plan["claims"]]}
-    try:
-        r = llm.ask(EDITORIAL_REVIEW, json.dumps(body, ensure_ascii=False), EDITORIAL_SCHEMA, effort="medium",
-                    max_tokens=8000, label="editorial review")
-    except (llm.BudgetExceeded, llm.Refused):
-        raise
-    except Exception as e:  # noqa: BLE001 - no review, no render
-        return {"ok": False, "problems": [f"editorial review unavailable: {type(e).__name__}"], "beats": []}
+    for attempt in range(2):
+        try:
+            r = llm.ask(EDITORIAL_REVIEW, json.dumps(body, ensure_ascii=False), EDITORIAL_SCHEMA, effort="medium",
+                        max_tokens=8000, label="editorial review")
+            break
+        except (llm.BudgetExceeded, llm.Refused):
+            raise
+        except Exception as e:  # noqa: BLE001 - no review, no render
+            print(f"  editorial review try {attempt + 1} failed: {type(e).__name__}: {str(e)[:300]}", flush=True)
+            # an unreadable answer says nothing about the script: ask once more before it counts as a rejection
+            if attempt == 0 and isinstance(e, ValueError):
+                continue
+            return {"ok": False, "problems": [f"editorial review unavailable: {type(e).__name__}: {str(e)[:120]}"], "beats": []}
     # do not trust the model's own 'ok' alone: every rule must hold
     bad_beats = [x for x in r.get("beats", []) if not x.get("serves_question") or x.get("off_topic_or_decorative")
                  or x.get("needs_inference") or not x.get("picture_demonstrates")]

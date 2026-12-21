@@ -92,6 +92,46 @@ def test_editorial_review_never_trusts_the_models_own_ok(monkeypatch):
     assert "Missing logical link" in write.editorial_feedback(r)
 
 
+def _review_with(monkeypatch, *answers):
+    """Run editorial_review with scripted llm.ask answers (exceptions are raised); returns (review, number of calls)."""
+    calls = []
+
+    def fake(*_a, **_k):
+        a = answers[len(calls)]
+        calls.append(1)
+        if isinstance(a, Exception):
+            raise a
+        return copy.deepcopy(a)
+    monkeypatch.setattr(write.llm, "ask", fake)
+    p = copy.deepcopy(GOOD)
+    p.update(title="Why school buses are yellow", claims=[])
+    return write.editorial_review(p, [{"id": "p1", "caption": "a yellow school bus"}]), len(calls)
+
+
+PASS = {"question_clear": True, "answered": True, "answer_sentence": "x", "ok": True, "problems": [],
+        "missing_links": [], "unexplained_facts": [], "beats": []}
+
+
+def test_unreadable_review_is_asked_again(monkeypatch):
+    r, n = _review_with(monkeypatch, ValueError("no JSON"), PASS)
+    assert r["ok"] is True and n == 2
+
+
+def test_two_unreadable_reviews_still_block(monkeypatch):
+    r, n = _review_with(monkeypatch, ValueError("no JSON"), ValueError("no JSON"))
+    assert r["ok"] is False and n == 2 and "unavailable" in r["problems"][0]
+
+
+def test_a_real_rejection_is_not_asked_again(monkeypatch):
+    r, n = _review_with(monkeypatch, {**PASS, "answered": False}, PASS)
+    assert r["ok"] is False and n == 1
+
+
+def test_spending_cap_still_stops_the_retry(monkeypatch):
+    with pytest.raises(write.llm.BudgetExceeded):
+        _review_with(monkeypatch, ValueError("no JSON"), write.llm.BudgetExceeded("cap"))
+
+
 def test_mechanism_is_no_longer_forced():
     """Rule 6: an unrelated cutaway is removed, so a Short with no MECHANISM beat must not fail the lint for it."""
     p = copy.deepcopy(GOOD)

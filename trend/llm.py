@@ -54,6 +54,7 @@ def _account(usage) -> None:
 
 def _json_from(content) -> dict:
     texts = [b.text for b in content if getattr(b, "type", "") == "text" and b.text.strip()]
+    why = "no {...} in the text" if texts else "no text"
     for t in reversed(texts):
         s = t.strip()
         if s.startswith("```"):
@@ -63,9 +64,10 @@ def _json_from(content) -> dict:
         if i >= 0 and j > i:
             try:
                 return json.loads(s[i:j + 1])
-            except json.JSONDecodeError:
+            except json.JSONDecodeError as e:
+                why = f"invalid JSON, {e}"
                 continue
-    raise ValueError("model answer had no JSON object")
+    raise ValueError(f"model answer had no JSON object ({why})")
 
 
 _mode = {"tier": 0}  # 0: beta + server-side fallbacks + JSON schema, 1: plain + JSON schema, 2: plain, schema in the prompt
@@ -88,7 +90,7 @@ def _send(kw: dict, schema: dict):
         except (TypeError, anthropic.BadRequestError) as e:
             if _mode["tier"] >= 2:
                 raise
-            print(f"  request option not accepted ({type(e).__name__}); using a simpler request", flush=True)
+            print(f"  request option not accepted ({type(e).__name__}: {str(e)[:300]}); using a simpler request", flush=True)
             _mode["tier"] += 1
 
 
