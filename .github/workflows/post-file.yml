@@ -1,0 +1,32 @@
+name: Post a finished Short
+# Owner-approved one-off posts (first: the weaver ant 3D sample, owner 2026-12-21). The video and its details sit in
+# the PRIVATE studio repo; this run only uploads them to What Hides Inside and records the post.
+on:
+  workflow_dispatch:
+    inputs:
+      dir: {description: "Folder in the private studio repo, e.g. uploads/2026-12-21-weaver-ants", required: true}
+permissions: {contents: read}
+concurrency: {group: daily-trend, cancel-in-progress: false}
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: publish
+    env:
+      YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+      YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+      YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+      YT_CHANNEL_ID: ${{ secrets.YT_CHANNEL_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/private-data
+        with: {deploy_key: "${{ secrets.DATA_DEPLOY_KEY }}"}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: pip install -q -r requirements.txt -r requirements-trend.txt
+      - name: Upload
+        run: python -m trend.postfile --dir "private/${{ inputs.dir }}"
+      - name: Record (private)
+        if: always()
+        run: |
+          cd private && git add records && (git diff --cached --quiet || (git commit -qm "Posted ${{ inputs.dir }}" && for i in 1 2 3 4 5 6; do git pull -q --rebase && git push -q && break; sleep $((i * 7)); done))

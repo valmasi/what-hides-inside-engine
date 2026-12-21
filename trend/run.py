@@ -55,7 +55,7 @@ def posted_today(now: dt.datetime) -> int:
     day = now.strftime("%Y-%m-%d")
     # a re-posted fix of an earlier Short (resume/replace) does not use one of today's slots
     return sum(1 for x in (json.loads(f.read_text()) if f.exists() else [])
-               if x.get("date") == day and x.get("video_id") and x.get("route") != "replacement")
+               if x.get("date") == day and x.get("video_id") and x.get("route") not in ("replacement", "extra"))
 
 
 def due_today(now: dt.datetime) -> int:
