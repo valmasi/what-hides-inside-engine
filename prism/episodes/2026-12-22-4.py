@@ -155,7 +155,7 @@ def gauge(im,d,x,y,p):
     d.rounded_rectangle((x-144,y-70,x+144,y+70),22,N,C,4)
     label(im,x,y,'20°C',73,W)
     trace(im,[(x,y+70),(x,y+236)],p*1.6,C,6)
-    dot(d,x,y+236,10+3*sin(12*p),C)
+    dot(d,x,y+236,12+3*sin(12*p),C)
 
 def timer(im,d,p):
     label(im,558,297,'TIME LAPSE',44,W)
@@ -230,9 +230,12 @@ def scene(t,i,p,length):
     elif i==4:
         head('BEFORE THE TEST')
         for j,x in enumerate(X):
-            plate(d,x,792,177,160,j)
-            gauge(im,d,x,556,p)
-            label(im,x,1032,['ALUMINIUM','FOAM'][j],46,W,360)
+            # Bring matching probe readouts down to the two surfaces together.
+            base=832-42*p
+            plate(d,x,base,155+22*p,160,j)
+            gauge(im,d,x,base-236-144*(1-ease(1.18*p)),p)
+            if p>.84:trace(im,[(440,base-236),(560,base-236)],(p-.84)*7,C,7)
+            label(im,x,base+240,['ALUMINIUM','FOAM'][j],46,W,360)
     elif i in (5,6):
         for j,x in enumerate(X):
             plate(d,x,797,175,248,j)
