@@ -1,7 +1,7 @@
 """Make original, narrated vertical video. Preview mode produces a captions + score edition only."""
 import sys, subprocess as sp, json, runpy, wave, math
 from pathlib import Path
-from plan import plan
+from plan import plan, duration_limits
 from styles import subtitle
 import numpy as np
 from art import W,H,captions,Image, font
@@ -63,7 +63,7 @@ def render(day,preview):
     assert ep['query'].casefold() in ep['description'][:160].casefold() and len(ep['query'].split())>=2
     assert len(ep['hypothesis'].split())>=5
     beats=ep['beats']
-    assert 6<=len(beats)<=14 and 18<=len(ep['title'])<=85
+    assert 6<=len(beats)<=22 and 18<=len(ep['title'])<=85
     assert len(set(urlsplit(s).netloc for s in ep['sources'] if s.startswith('https://')))>=2
     assert all(1<=len(lines)<=2 and all(font(49).getlength(line)<860 for line in lines) and 1.6<=floor<=5.4 for text,lines,floor in beats)
     if not preview:
@@ -86,7 +86,14 @@ def render(day,preview):
     length=offsets[-1]/FPS
     from quality import story
     story(ep,[(b-a)/FPS for a,b in zip(offsets,offsets[1:])])
-    assert 21<=length<=37, length
+    low,high=duration_limits(day)
+    if not low<=length<=high:
+        raise ValueError(f'Expected {low}–{high}s, got {length:.2f}s')
+    if low==50:
+        if offsets[1]>3*FPS or offsets[2]>6*FPS or ep['stages'][1]!='clue':
+            raise ValueError('Finish the question by 3s and the shot-two answer by 6s')
+        if len(ep.get('shots',[]))!=len(beats):
+            raise ValueError('Plan a shot for every beat')
     assert offsets[1]/FPS<=3.7 and offsets[ep['stages'].index('reveal')]/FPS<=11
     assert offsets[ep['stages'].index('why')]/FPS<=16
     assert sum(1 for s in ep['stages'] if s=='why')>=2

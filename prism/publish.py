@@ -7,7 +7,7 @@ from urllib import request, parse, error
 
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from plan import active, plan, LONDON, daily_limit
+from plan import active, plan, LONDON, daily_limit, duration_limits
 
 BASE='https://www.googleapis.com/youtube/v3/'
 def send(url,data=None,headers=None):
@@ -33,7 +33,8 @@ def run():
     m=Path('release/meta.json')
     check(not m.is_symlink() and not f.is_symlink() and m.stat().st_size<20000 and 100000<f.stat().st_size<120000000,'Invalid release')
     meta=json.loads(m.read_text())
-    check(meta['day']==day and 21<=meta['duration']<=37,'Wrong date or duration')
+    low,high=duration_limits(day)
+    check(meta['day']==day and low<=meta['duration']<=high,'Wrong date or duration')
     check((meta['style'],meta['lane'])==(spec['style'],spec['lane']),'Wrong experiment')
     tags=meta['tags']
     check(isinstance(tags,list) and 2<=len(tags)<=5 and all(isinstance(t,str) and 2<=len(t)<=42 and not set('<>#,')&set(t) for t in tags),'Invalid tags')

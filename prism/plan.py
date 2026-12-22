@@ -13,6 +13,11 @@ BLOCK_STYLE='block3d'
 STYLES=('cinematic','paper','blueprint','print')
 LANES=('space','perception','engineering','nature')
 
+def duration_limits(key):
+    """Use the actual London window order, including the afternoon bonus."""
+    window = (date.fromisoformat(key[:10]), plan(key)['hour'])
+    return (50, 59) if window >= (date(2026, 12, 22), 22) else (21, 37)
+
 def daily_limit(day):
     return len(HOURS)+int(day>=BLOCK_START)
 

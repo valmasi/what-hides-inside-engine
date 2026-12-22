@@ -3,9 +3,13 @@ from datetime import datetime,timedelta
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from plan import active,plan,START,LONDON,STYLES,HOURS,LANES
+from plan import active,plan,START,LONDON,STYLES,HOURS,LANES,duration_limits
 import publish
 def tests():
+    assert duration_limits('2026-12-22-3')==(21,37)
+    assert duration_limits('2026-12-22-5')==(21,37)
+    assert duration_limits('2026-12-22-4')==(50,59)
+    assert all(duration_limits(f'2026-12-23-{i}')==(50,59) for i in range(1,6))
     cases={}
     for n in range(1,5):
         for i,hour in enumerate(HOURS,1):
@@ -43,7 +47,7 @@ def tests():
             return {'items':[dict(id='wrong' if test=='channel' else channel,snippet={'customUrl':'@mydiary9184'},contentDetails={'relatedPlaylists':{'uploads':'list'}})]}
         if '/playlistItems?' in url:
             items=[dict(snippet=sn,contentDetails={'videoId':video})] if test=='duplicate' else []
-            if test in ('cap','four'):items=[dict(snippet=dict(title='other',description='',publishedAt='2026-12-22T12:10:00Z'),contentDetails={})]*(5 if test=='cap' else 4)
+            if test in ('cap','four'):items=[dict(snippet=dict(title='other',description='',publishedAt=day[:10]+'T12:10:00Z'),contentDetails={})]*(5 if test=='cap' else 4)
             if test=='title':items=[dict(snippet=dict(title=title,description=''),contentDetails={})]
             return {'items':items}
         if '/upload/' in url:
@@ -58,10 +62,17 @@ def tests():
             Path('release').mkdir()
             Path('release/short.mp4').write_bytes(shot)
             m=Path('release/meta.json')
-            for day in ('2026-12-22-4','2026-12-22-5'):
+            for day in ('2026-12-22-4','2026-12-22-5','2026-12-23-5'):
                 os.environ['SLOT']=day
                 sn['description']='My Diary • '+day
-                meta=dict(day=day,title=title,tags=['shadow','light'],description='Example',duration=26,sources=['https://a.example/','https://b.example/'],file='mydiary-'+day+'.mp4',sha256=hashlib.sha256(shot).hexdigest(),**plan(day))
+                meta=dict(day=day,title=title,tags=['shadow','light'],description='Example',duration=26 if day=='2026-12-22-5' else 55,sources=['https://a.example/','https://b.example/'],file='mydiary-'+day+'.mp4',sha256=hashlib.sha256(shot).hexdigest(),**plan(day))
+                low,high=duration_limits(day)
+                for seconds in (low-.01,high+.01):
+                    m.write_text(json.dumps(dict(meta,duration=seconds)))
+                    with patch.object(publish,'active',return_value=True),patch.object(publish,'send',side_effect=AssertionError):
+                        try:publish.run()
+                        except SystemExit as e:assert str(e)=='Wrong date or duration'
+                        else:raise AssertionError('Out-of-range release allowed')
                 m.write_text(json.dumps(meta))
                 for test,why in [('normal',None),('four',None),('duplicate',None),('channel','Channel ID mismatch'),('title','Duplicate title'),('cap','Daily limit reached'),('stale','Outside London slot'),('digest','Review mismatch')]:
                     calls=[]
