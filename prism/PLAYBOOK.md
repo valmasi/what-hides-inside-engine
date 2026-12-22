@@ -1,12 +1,12 @@
 # My Diary editorial experiments
 
-Use only this channel's reviewed release path. Start each slot with the current direction.json and the output of python prism/plan.py YYYY-MM-DD-N. One London date has slots 1 through 4 starting at 07, 12, 18 and 22. Public release follows editorial review. If an episode fails or misses its window, leave a gap. Keep a public repo, standard Linux runners, one-day review retention and no paid integrations. A PAUSE file at root or in prism stops work.
+Use only this channel's reviewed release path. Start each slot with the current direction.json and the output of python prism/plan.py YYYY-MM-DD-N. From 22 December 2026 the five London windows start at 07 (1), 12 (2), 15 (5), 18 (3) and 22 (4). Slot 5 is exclusively block3d. Never backfill. Public release follows editorial review. If an episode fails or misses its window, leave a gap. Keep a public repo, standard Linux runners, one-day review retention and no paid integrations. A PAUSE file at root or in prism stops work.
 
 ## Designing a Short
 
 Choose an unfamiliar, demonstrable question around space, perception, engineering or nature. Give the viewer a fair chance to predict what happens. Avoid extrapolating a single example to a universal law. Include one visible controlled comparison. The final shot should let the viewer use the explanation to solve the first shot. Make every action advance the proof. Build a new scene for each episode.
 
-Each four-day block pairs each style once with every subject and each time of day. Match running time, hook structure and narration across groups. The visual and sound design together define a format. No style gets preferential hours.
+For slots 1–4 each four-day block pairs each style once with every subject and each time of day. Match running time, hook structure and narration across groups. The visual and sound design together define a format. Track the fixed 15:00 block3d series separately by age and lane. Its time and format are confounded.
 
 * cinematic uses dimensional lighting, original layered environments, depth and moving focal detail. Reveal a mechanism through a close-up.
 * paper uses dimensional cutouts, cast shadows, physical hinges, layered foreground and tactile reveals. Use styles.cut or custom paper geometry.
@@ -17,9 +17,24 @@ Use styles.sheet(style) as a starting point if useful. Keep caption area y=1280�
 
 ## Episode interface
 
-Use prism/episodes/KEY.py. Define title (18–68 characters with a question mark and no hashtags), query (a natural search phrase of at least two words spoken or illustrated), description (90–750 characters, include query verbatim in first 160, explain accurately, at most two specific hashtags), tags (2–5 relevant phrases, 2–42 characters), sources (two independent HTTPS references), style and lane (exact plan values), hypothesis (five words or more, identify the creative test, omit private data). No extra Shorts hashtag or source block needed. Use appropriate English language, Education category, synthetic media disclosure and general audience material throughout. Publisher adds metadata and suppresses the fourth notification.
+Use prism/episodes/KEY.py. Define title (18–68 characters with a question mark and no hashtags), query (a natural search phrase of at least two words spoken or illustrated), description (90–750 characters, include query verbatim in first 160, explain accurately, at most two specific hashtags), tags (2–5 relevant phrases, 2–42 characters), sources (two independent HTTPS references), style and lane (exact plan values), hypothesis (five words or more, identify the creative test, omit private data). No extra Shorts hashtag or source block needed. Use appropriate English language, Education category, synthetic media disclosure and general audience material throughout. Publisher adds metadata and suppresses subscriber notifications for keys 4 and 5.
 
-Provide beats as a list of (spoken string, [one or two short caption lines], minimum seconds 1.6–5.4). Provide stages aligned to beats. Include hook, clue, clue, reveal, why, why, takeaway in order. Additional proof beats are allowed. Ask one clear question immediately on screen and aloud. Target 24–30 seconds within 21–37. Hook maximum 3.7s, reveal by 11s, first why by 16s including speech. Keep each caption under 19 characters per second. Implement scene(t,i,p,length) returning RGB 1080x1920 for every frame at 30 fps. verify() must test the actual claim, physical constraints or illusion numerically. Use only original visuals. Editing a template's labels is insufficient.
+Provide beats as a list of (spoken string, [one or two short caption lines], minimum seconds 1.6–5.4). Provide stages aligned to beats. Include hook, clue, clue, reveal, why, why, takeaway in order. Additional proof beats are allowed. Ask one clear question immediately on screen and aloud. Target 24–30 seconds within 21–37. Hook maximum 3.7s, reveal by 11s, first why by 16s including speech. Keep each caption under 19 characters per second. For slots 1–4 implement scene(t,i,p,length) returning RGB 1080x1920 for every frame at 30 fps. verify() must test the actual claim, physical constraints or illusion numerically. Use only original visuals. Editing a template's labels is insufficient.
+
+## Extra daily 3D film
+
+For key 5 keep the same episode file and verification rules. Use the assigned lane and original block-built geometry, distinct silhouettes, animated joints or mechanisms, moving perspective and a close-up that explains the answer. Never copy game assets, characters or branding. Finish the spoken and captioned question by 3s and its complete answer by 6s. The later reveal shows a second discovery. Compare views of the actual result with and without sound.
+
+Use the pure helpers in block3d.py. For this slot only, scene returns data. For example
+
+```python
+from block3d import box, stage
+def scene(t, i, p, length):
+    parts = [box((0, 1, 0), (1, 2, 1), (255, 155, 36), (0, t, 0))]
+    return stage(parts, eye=(3, 3, 6), target=(0, 1, 0), focal=1250)
+```
+
+Use 1–512 boxes, XYZ centres, full positive dimensions, RGB bytes and optional XYZ rotations in radians. Y points up. Shadows land at y=0. Keep all corners in front of the camera and the camera above the ground. Aim at the point to place at pixel (504,730). Vary sky, horizon and ground with RGB triples. Only render.py calls Renderer().draw(scene_data), compiling the shared C++17 code once per process on CPU. No compilation, native calls, file access or shell in episode code. Run python prism/test_block3d.py to check depth, invalid shapes, motion and frame rate. The demo robot is only a test. Never publish it as a story. Use python prism/render.py YYYY-MM-DD-5 --preview for a full caption and score rehearsal. Inspect the narrated workflow master separately.
 
 ## Decisions
 

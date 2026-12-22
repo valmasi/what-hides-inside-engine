@@ -5,7 +5,7 @@ from pathlib import Path
 from statistics import median
 from urllib import request,parse
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from plan import plan,STYLES,LONDON
+from plan import plan,STYLES,LONDON,BLOCK_STYLE
 CHANNEL='UC0FOZ86bR7OBY23XxuI95ww'
 def get_public():
     cred=json.loads(os.environ['DIARY_OAUTH'])
@@ -21,14 +21,14 @@ def get_public():
         raise ValueError('Wrong channel')
     playlist=mine[0]['contentDetails']['relatedPlaylists']['uploads']
     cursor={}
-    for _ in range(2):
+    for _ in range(3):
         r=get('playlistItems',playlistId=playlist,part='contentDetails',maxResults=50,**cursor)
         ids=','.join(i['contentDetails']['videoId'] for i in r['items'])
         if not ids:break
         for v in get('videos',id=ids,part='snippet,statistics,status')['items']:
             sn=v['snippet']
             if sn['channelId']!=CHANNEL or v['status']['privacyStatus']!='public' or 'viewCount' not in v['statistics']:continue
-            m=re.search(r'\nMy Diary • (\d{4}-\d{2}-\d{2}-[1-4])   #Shorts\s*$',sn['description'])
+            m=re.search(r'\nMy Diary • (\d{4}-\d{2}-\d{2}-[1-5])   #Shorts\s*$',sn['description'])
             if v['id']=='JN6GqYkURoY':key='pilot'
             elif m:key=m[1]
             else:continue
@@ -56,7 +56,7 @@ def summary(rows):
     result={}
     for age in ('h24','h168'):
         stats={}
-        for style in STYLES:
+        for style in (*STYLES,BLOCK_STYLE):
             sample=[v for v in rows.values() if v['style']==style and age in v]
             views=[v[age][1] for v in sample]
             stats[style]=dict(n=len(sample),median_views=median(views) if sample else None,
@@ -68,7 +68,7 @@ def summary(rows):
     from datetime import date
     blocks={}
     for key,row in rows.items():
-        if key=='pilot' or 'h168' not in row:continue
+        if row['style'] not in STYLES or 'h168' not in row:continue
         idx=(date.fromisoformat(key[:10])-START).days//4
         blocks.setdefault(idx,[]).append(row)
     leaders=[]

@@ -1,13 +1,13 @@
 """Upload one verified master. Treat both release files as data only."""
 import hashlib,os, json, re, time, secrets
-from datetime import datetime
+from datetime import date,datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 from urllib import request, parse, error
 
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from plan import active, plan, LONDON
+from plan import active, plan, LONDON, daily_limit
 
 BASE='https://www.googleapis.com/youtube/v3/'
 def send(url,data=None,headers=None):
@@ -77,14 +77,14 @@ def run():
             break
         check(sn['title'].strip().casefold()!=title.strip().casefold(),'Duplicate title')
     if not vid:
-        check(count<4,'Daily limit reached')
+        check(count<daily_limit(date.fromisoformat(day[:10])),'Daily limit reached')
         check(active(day),'London slot closed')
         info={'snippet':dict(title=title,description=desc,tags=tags,categoryId='27',defaultLanguage='en-GB',defaultAudioLanguage='en-GB'),
               'status':dict(privacyStatus='public',selfDeclaredMadeForKids=False,containsSyntheticMedia=True)}
         boundary=secrets.token_hex(20)
         mark=b'--'+boundary.encode()
         body=b'\r\n'.join([mark,b'Content-Type: application/json; charset=UTF-8',b'',json.dumps(info).encode(),mark,b'Content-Type: video/mp4',b'',clip,mark+b'--',b''])
-        response=send('https://www.googleapis.com/upload/youtube/v3/videos?part=snippet,status&uploadType=multipart&notifySubscribers='+('false' if day.endswith('-4') else 'true'),body,
+        response=send('https://www.googleapis.com/upload/youtube/v3/videos?part=snippet,status&uploadType=multipart&notifySubscribers='+('false' if day.endswith(('-4','-5')) else 'true'),body,
                       {**auth,'Content-Type':'multipart/related; boundary='+boundary})
         vid=response['id']
     check(re.fullmatch('[a-zA-Z0-9_-]{11}',vid),'Invalid video ID')

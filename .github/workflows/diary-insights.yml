@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths: ['.github/workflows/diary-insights.yml','prism/measure.py']
   schedule:
-    - cron: '43 0,7,12,18,22 * * *'
+    - cron: '43 0,7,12,15,18,22 * * *'
       timezone: Europe/London
 permissions:
   contents: read

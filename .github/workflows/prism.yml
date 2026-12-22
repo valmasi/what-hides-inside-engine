@@ -30,13 +30,19 @@ jobs:
           mapfile -t changed < <(git diff --name-only HEAD^ HEAD -- prism/episodes/)
           if (( ${#changed[@]} == 0 )); then exit 0; fi
           test "${#changed[@]}" = 1
-          [[ "${changed[0]}" =~ ^prism/episodes/([0-9]{4}-[0-9]{2}-[0-9]{2}-[1-4])\.py$ ]]
+          [[ "${changed[0]}" =~ ^prism/episodes/([0-9]{4}-[0-9]{2}-[0-9]{2}-[1-5])\.py$ ]]
           key="${BASH_REMATCH[1]}"
           test "${key:0:10}" = "$(TZ=Europe/London date +%F)"
           test ! -e "prism/reviewed/$key.json"
           python prism/plan.py "$key"
           echo "name=mydiary-$key" >> "$GITHUB_OUTPUT"
           echo "day=$key" >> "$GITHUB_OUTPUT"
+      - name: Check native renderer on workflow changes
+        if: steps.plan.outputs.day == '' && github.event_name == 'push'
+        run: |
+          if test -f PAUSE || test -f prism/PAUSE; then exit 0; fi
+          python -m pip install --quiet --disable-pip-version-check 'numpy==2.2.6' 'Pillow==12.2.0'
+          python prism/test_block3d.py
       - name: Prepare offline studio
         if: steps.plan.outputs.day != ''
         run: bash prism/setup.sh
@@ -46,6 +52,7 @@ jobs:
           DAY: ${{ steps.plan.outputs.day }}
           NAME: ${{ steps.plan.outputs.name }}
         run: |
+          if [[ "$DAY" == *-5 ]]; then python prism/test_block3d.py; fi
           python prism/render.py "$DAY"
           python prism/quality.py "$DAY" "$NAME"
       - uses: actions/upload-artifact@v4

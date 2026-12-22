@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 SR=24000
 FPS=30
 def soundtrack(length,starts,style):
-    speed,transpose=dict(cinematic=(.375,1),paper=(.34375,1.335),blueprint=(.32,.89),print=(.30,1.12))[style]
+    speed,transpose=dict(cinematic=(.375,1),paper=(.34375,1.335),blueprint=(.32,.89),print=(.30,1.12),block3d=(.3125,1.189))[style]
     rng=np.random.default_rng(832)
     mix=np.zeros(int(length*SR))
     def add(at,duration,hz,volume,decay,slide=0,noise=0):
@@ -73,6 +73,14 @@ def render(day,preview):
     assert offsets[1]/FPS<=3.7 and offsets[ep['stages'].index('reveal')]/FPS<=11
     assert offsets[ep['stages'].index('why')]/FPS<=16
     assert sum(1 for s in ep['stages'] if s=='why')>=2
+    scene=ep['scene']
+    if spec['style']=='block3d':
+        from block3d import Renderer
+        if offsets[1]>3*FPS or offsets[2]>6*FPS:
+            raise ValueError('3D question and answer need to finish by 3s and 6s')
+        renderer=Renderer()
+        def scene(t,i,p,length):
+            return renderer.draw(ep['scene'](t,i,p,length))
     mix=soundtrack(length,[n/FPS for n in offsets[:-1]],spec["style"])*(1.8 if preview else 1)
     for a,x in zip(offsets,takes):
         pos=a*SR//FPS+1200
@@ -89,7 +97,7 @@ def render(day,preview):
         samples=[]
         for n in range(start,end):
             p=(n-start)/(end-start)
-            im=ep['scene'](n/FPS,i,p,length)
+            im=scene(n/FPS,i,p,length)
             assert im.mode=='RGB' and im.size==(W,H)
             if n%10==0:
                 px=np.asarray(im.resize((90,160)),dtype=float)[25:109,:,:]

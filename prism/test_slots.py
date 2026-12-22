@@ -18,10 +18,19 @@ def tests():
             cases[key]=(p['style'],p['lane'],hour)
     for i,j in [(0,1),(0,2),(1,2)]:
         assert len({(r[i],r[j]) for r in cases.values()})==16
-    for key in ['2026-12-21-1','2026-12-25','2026-12-26-5','2026-12-20-2']:
+    for key in ['2026-12-21-1','2026-12-25','2026-12-26-6','2026-12-21-5','2026-12-20-2']:
         try:plan(key)
         except ValueError:pass
         else:raise AssertionError
+    for date in ('2026-12-22','2027-03-28','2027-10-31'):
+        assert plan(date+'-5')['style']=='block3d'
+        for hour in range(24):
+            for minute in (0,59):
+                now=datetime.fromisoformat(date).replace(hour=hour,minute=minute,tzinfo=LONDON)
+                slots=[i for i in range(1,6) if active(f'{date}-{i}',now)]
+                expect=0 if hour<7 else 1 if hour<12 else 2 if hour<15 else 5 if hour<18 else 3 if hour<22 else 4
+                assert slots==([expect] if expect else []),now
+    assert active('2026-12-21-2',datetime(2026,12,21,17,59,tzinfo=LONDON))
     channel='UC0FOZ86bR7OBY23XxuI95ww'
     video='abcdefghijk'
     shot=b'0000ftyp'+bytes(110000)
@@ -34,7 +43,7 @@ def tests():
             return {'items':[dict(id='wrong' if test=='channel' else channel,snippet={'customUrl':'@mydiary9184'},contentDetails={'relatedPlaylists':{'uploads':'list'}})]}
         if '/playlistItems?' in url:
             items=[dict(snippet=sn,contentDetails={'videoId':video})] if test=='duplicate' else []
-            if test=='cap':items=[dict(snippet=dict(title='other',description='',publishedAt='2026-12-22T12:10:00Z'),contentDetails={})]*4
+            if test in ('cap','four'):items=[dict(snippet=dict(title='other',description='',publishedAt='2026-12-22T12:10:00Z'),contentDetails={})]*(5 if test=='cap' else 4)
             if test=='title':items=[dict(snippet=dict(title=title,description=''),contentDetails={})]
             return {'items':items}
         if '/upload/' in url:
@@ -49,19 +58,22 @@ def tests():
             Path('release').mkdir()
             Path('release/short.mp4').write_bytes(shot)
             m=Path('release/meta.json')
-            meta=dict(day=day,title=title,tags=['shadow','light'],description='Example',duration=26,sources=['https://a.example/','https://b.example/'],file='mydiary-'+day+'.mp4',sha256=hashlib.sha256(shot).hexdigest(),**plan(day))
-            m.write_text(json.dumps(meta))
-            for test,why in [('normal',None),('duplicate',None),('channel','Channel ID mismatch'),('title','Duplicate title'),('cap','Daily limit reached'),('stale','Outside London slot'),('digest','Review mismatch')]:
-                calls=[]
-                os.environ['REVIEW_DIGEST']='bad' if test=='digest' else hashlib.sha256(m.read_bytes()).hexdigest()
-                with patch.object(publish,'active',return_value=test!='stale'):
-                    try:
-                        with patch("builtins.print"):publish.run()
-                    except SystemExit as e:assert str(e)==why,(str(e),why)
-                    else:assert why is None
-                assert len(calls)==int(test=='normal')
+            for day in ('2026-12-22-4','2026-12-22-5'):
+                os.environ['SLOT']=day
+                sn['description']='My Diary • '+day
+                meta=dict(day=day,title=title,tags=['shadow','light'],description='Example',duration=26,sources=['https://a.example/','https://b.example/'],file='mydiary-'+day+'.mp4',sha256=hashlib.sha256(shot).hexdigest(),**plan(day))
+                m.write_text(json.dumps(meta))
+                for test,why in [('normal',None),('four',None),('duplicate',None),('channel','Channel ID mismatch'),('title','Duplicate title'),('cap','Daily limit reached'),('stale','Outside London slot'),('digest','Review mismatch')]:
+                    calls=[]
+                    os.environ['REVIEW_DIGEST']='bad' if test=='digest' else hashlib.sha256(m.read_bytes()).hexdigest()
+                    with patch.object(publish,'active',return_value=test!='stale'):
+                        try:
+                            with patch("builtins.print"):publish.run()
+                        except SystemExit as e:assert str(e)==why,(str(e),why)
+                        else:assert why is None
+                    assert len(calls)==int(test in ('normal','four'))
         finally:os.chdir(cwd)
-    print('Passed four-slot rotation, timing and mocked upload tests')
+    print('Passed five-slot rotation, timing and mocked upload tests')
 if __name__=='__main__':tests()
 
 def benchmarks():
@@ -72,6 +84,11 @@ def benchmarks():
         for i in range(1,5):
             key=f'{START+timedelta(days=n)}-{i}'
             rows[key]={**plan(key),'h168':[168,200 if plan(key)['style']=='paper' else 123]}
+    assert summary(rows)['replicate']=='paper'
+    for n in range(4,12):
+        bonus=f'{START+timedelta(days=n)}-5'
+        rows[bonus]={**plan(bonus),'h168':[168,9000]}
+    assert summary(rows)['h168']['block3d']['n']==8
     assert summary(rows)['replicate']=='paper'
     del rows[key]
     assert summary(rows)['replicate'] is None

@@ -3,7 +3,7 @@ from PIL import Image,ImageDraw,ImageFilter
 import numpy as np
 from functools import lru_cache
 from art import W,H,label,ease
-INK={'paper':('#221735','#ffdc73'),'blueprint':('#ffffff','#ffbc56'),
+INK={'block3d':('#111930','#6efbda'),'paper':('#221735','#ffdc73'),'blueprint':('#ffffff','#ffbc56'),
      'print':('#231d31','#ff7967'),'cinematic':('#f4fbff','#69fbef')}
 @lru_cache(None)
 def stock(style):
@@ -58,7 +58,7 @@ def subtitle(im,lines,p,style):
     dark,accent=INK[style]
     d=ImageDraw.Draw(im)
     y=1350+round(11*(1-ease(p*8)))
-    if style in ('print','paper'):
+    if style in ('print','paper','block3d'):
         d.rounded_rectangle((66,1285,951,1502),16,fill=dark)
         dark='#fff7e2'
     for i,line in enumerate(lines):
