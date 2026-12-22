@@ -35,6 +35,22 @@ def soundtrack(length,starts,style):
             add(at,1.1,55,.08,4)
     mix[-SR//3:]*=np.linspace(1,0,SR//3)
     return mix
+def youthful_take(samples,stage):
+    """Brighten only the narrator. Keep the score at its original pitch."""
+    pitch={'hook':1.37,'reveal':1.36,'takeaway':1.34}.get(stage,1.32)
+    tempo=1.085 if stage in ('hook','reveal') else 1.055
+    rate=round(SR*pitch)
+    filters=f'asetrate={rate},aresample={SR},atempo={tempo*SR/rate:.8f}'
+    # Tail padding keeps the last consonant out of the time-stretcher boundary.
+    src=np.pad(samples,(0,SR//6)).astype('<f4')
+    data=sp.check_output(['ffmpeg','-nostdin','-v','error','-f','f32le',
+                         '-ar',str(SR),'-ac','1','-i','pipe:0','-af',filters,
+                         '-f','f32le','pipe:1'],input=src.tobytes(),timeout=15)
+    out=np.frombuffer(data,dtype='<f4')
+    if not np.isfinite(out).all() or len(out)<len(samples)*.85:
+        raise ValueError('Check narrator audio')
+    return out
+
 def render(day,preview):
     spec=plan(day)
     ep=runpy.run_path('prism/episodes/'+day+'.py')
@@ -60,6 +76,7 @@ def render(day,preview):
         else:
             x,sr=voice.create(text,voice='bm_george',speed=1.04,lang='en-gb')
             assert sr==SR and np.isfinite(x).all()
+            x=youthful_take(x,ep['stages'][len(takes)])
             active=np.where(np.abs(x)>.009)[0]
             x=x[max(0,active[0]-700):active[-1]+1200]
             assert .5<len(x)/SR<6.5 and np.std(x)>.006
