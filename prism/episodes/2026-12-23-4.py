@@ -258,10 +258,19 @@ def scene(t,i,p,length):
             r=round(28+97*u)
             d.ellipse((500-r,654-r,500+r,654+r),outline=red,width=10)
         if i==16:
-            a=pi*2*.62*p
-            x=500+82*cos(a+2)
-            y=654+68*sin(a+2)
-            d.ellipse((x-67,y-67,x+67,y+67),outline=gold,width=8)
+            # Follow the contrast boundary with a real magnified crop.
+            x=round(435+128*p)
+            y=round(619+60*sin(1.4*pi*p))
+            r=round(78+56*sin(pi*p))
+            q=round(r*.48)
+            patch=im.crop((x-q,y-q,x+q,y+q)).resize((2*r,2*r),Image.Resampling.BICUBIC)
+            mask=Image.new('L',patch.size)
+            ImageDraw.Draw(mask).ellipse((0,0,2*r-1,2*r-1),255)
+            d.line((x,y,x+r+46,y+r+46),ink,44)
+            d.line((x,y,x+r+46,y+r+46),red,28)
+            im.paste(patch,(x-r,y-r),mask)
+            d.ellipse((x-r,y-r,x+r,y+r),outline=ink,width=14)
+            d.ellipse((x-r+2,y-r+2,x+r-2,y+r-2),outline=gold,width=8)
     elif i==17:
         phone(im,500,1,0,1,True)
         if p<.14:
