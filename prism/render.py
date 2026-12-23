@@ -52,8 +52,11 @@ def youthful_take(samples,stage):
     return out
 
 def render(day,preview):
+    if Path('PAUSE').exists() or Path('prism/PAUSE').exists():raise SystemExit('Paused')
     spec=plan(day)
     ep=runpy.run_path('prism/episodes/'+day+'.py')
+    import hybrid
+    v2=hybrid.enabled(ep,day)
     ep['verify']()
     assert ep['style']==spec['style'] and ep['lane']==spec['lane']
     assert 2<=len(ep['tags'])<=5 and len(set(ep['tags']))==len(ep['tags'])
@@ -97,6 +100,7 @@ def render(day,preview):
     assert offsets[1]/FPS<=3.7 and offsets[ep['stages'].index('reveal')]/FPS<=11
     assert offsets[ep['stages'].index('why')]/FPS<=16
     assert sum(1 for s in ep['stages'] if s=='why')>=2
+    if v2:hybrid.check(ep,offsets,FPS,None if preview else takes)
     scene=ep['scene']
     if spec['style']=='block3d':
         from block3d import Renderer
@@ -105,7 +109,11 @@ def render(day,preview):
         renderer=Renderer()
         def scene(t,i,p,length):
             return renderer.draw(ep['scene'](t,i,p,length))
+    elif v2:
+        def scene(t,i,p,length):
+            return hybrid.picture(ep['scene'](t,i,p,length),ep['views'][i])
     mix=soundtrack(length,[n/FPS for n in offsets[:-1]],spec["style"])*(1.8 if preview else 1)
+    if v2:hybrid.sound(mix,ep,offsets,FPS,SR,takes,preview)
     for a,x in zip(offsets,takes):
         pos=a*SR//FPS+1200
         mix[pos:pos+len(x)]+=x
@@ -127,7 +135,8 @@ def render(day,preview):
                 px=np.asarray(im.resize((90,160)),dtype=float)[25:109,:,:]
                 assert np.std(px)>6 and np.max(px)>105
                 samples.append(px)
-            subtitle(im,lines,p,spec['style'])
+            if v2:hybrid.overlay(im,i,p,ep['views'],lines,spec['style'])
+            else:subtitle(im,lines,p,spec['style'])
             proc.stdin.write(im.tobytes())
         if i==0:
             assert max(np.mean(abs(s-samples[0])) for s in samples[1:4])>1.2,'Opening needs immediate movement'
@@ -141,5 +150,7 @@ def render(day,preview):
     sp.run(['ffmpeg','-v','error','-xerror','-i',output,'-f','null','-'],check=True)
     print('QA passed',len(beats),'shots',length,'seconds',flush=True)
     if not preview:
-        Path('meta.json').write_text(json.dumps({k:ep[k] for k in ['title','description','sources','tags','style','lane','query','hypothesis']}|{'day':day,'duration':length}))
+        metadata={k:ep[k] for k in ['title','description','sources','tags','style','lane','query','hypothesis']}|{'day':day,'duration':length}
+        if v2:metadata.update(hybrid.record(ep,offsets,FPS,takes,SR))
+        Path('meta.json').write_text(json.dumps(metadata))
 if __name__=='__main__':render(sys.argv[1],'--preview' in sys.argv)
