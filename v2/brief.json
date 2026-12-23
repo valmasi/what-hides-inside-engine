@@ -1,0 +1,29 @@
+{
+  "title": "How Does a Car Piston Turn Your Wheels?",
+  "alternatives": [
+    "How Do Pistons Make a Car Move?",
+    "Why Is the Crank Pin Off Centre?"
+  ],
+  "description": "How does a car piston turn your wheels? A connecting rod turns the crankshaft. In this rear-wheel-drive example, gears pass the turning force to the rear wheels. Simplified slow-motion petrol engine with synthetic narration and original animation. #CarEngine #FourStroke",
+  "tags": [
+    "how pistons work",
+    "crankshaft animation",
+    "four stroke engine",
+    "rear wheel drive"
+  ],
+  "hypothesis": "Seeing the offset pin in perspective will help viewers explain why a centred push cannot turn the crank.",
+  "angle": "evergreen",
+  "sources": [
+    "https://www.energy.gov/cmei/vehicles/articles/internal-combustion-engine-basics",
+    "https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/power-train/",
+    "https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/torque-moment/",
+    "https://api.howacarworks.com/basics/how-the-transmission-works",
+    "https://www.gi.alaska.edu/alaska-science-forum/newton-ice"
+  ],
+  "subject": "automotive mechanics",
+  "query": "how does a car piston turn your wheels",
+  "visual_hook": "Peel back the cylinder mid-stroke and track the gold pin into a turn.",
+  "control": "Front section, common clock and soundtrack",
+  "audience": "general",
+  "narration": "synthetic"
+}

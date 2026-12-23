@@ -1,0 +1,10 @@
+__pycache__/
+*.so
+*.mp4
+*.dat
+*.wav
+*.jpg
+*.png
+out/
+A.json
+B.json
