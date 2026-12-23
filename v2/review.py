@@ -40,7 +40,7 @@ if __name__=='__main__':
         root=Path(__file__).resolve().parents[1]
         if any((root/p).exists() for p in ['PAUSE','prism/PAUSE']):sys.exit('Paused')
         target=Path(sys.argv[1])
-        if target.name not in ['Piston-A-Blueprint.mp4','Piston-B-Studio.mp4']:sys.exit('Wrong film')
+        if target.name not in ['Piston-A-Blueprint.mp4','Piston-B-Studio.mp4','Piston-Recommended.mp4']:sys.exit('Wrong film')
         mechanics()
         video(target,False)
         points=score(json.loads(Path(sys.argv[2]).read_text()),hashlib.sha256(target.read_bytes()).hexdigest())

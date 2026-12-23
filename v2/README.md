@@ -22,11 +22,12 @@ Tested with Linux, Python 3.12, NumPy 2.3.5, Pillow 13, DejaVu core and extra, g
 
 ```sh
 bash v2/demo.sh /private/mix.wav /private/new-output
+python v2/hybrid.py /private/new-output
 python v2/openings.py /private/new-output/openings.jpg
 python v2/review.py > /private/new-output/blank-review.json
 ```
 
-The two rows in the opening comparison are full cutaway and macro at frames 0, 8, 16 and 29 without captions. The demo checks fixtures and geometry, renders A and B, assembles a side-by-side and a short silent five-view sample, then decodes all three full films. A failed step must stop the trial. Discard partial outputs. Review the complete decoded sound and pictures in sync before assessing them.
+The optional hybrid keeps the 3D opening and switches to Blueprint from 8.4 to 17.8 seconds for the off-axis experiment. It returns to 3D on intake. The two rows in the opening comparison are full cutaway and macro at frames 0, 8, 16 and 29 without captions. The demo checks fixtures and geometry, renders A and B, assembles a side-by-side and a short silent five-view sample, then decodes all three full films. A failed step must stop the trial. Discard partial outputs. Review the complete decoded sound and pictures in sync before assessing them.
 
 ### Components and changes
 
