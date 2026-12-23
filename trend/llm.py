@@ -17,7 +17,7 @@ SMALL = os.environ.get("TREND_SMALL_MODEL", "claude-haiku-5-5")
 # USD per million tokens (input, output, cache read), list prices Nov 2026; used only to enforce the cap.
 PRICES = {"claude-opus-5-5": (4, 20, 0.2), "claude-sonnet-5-5": (2, 10, 0.1), "claude-haiku-5-5": (0.1, 0.5, 0.01)}
 P_SEARCH = 0.01
-CAP_USD = float(os.environ.get("TREND_RUN_CAP_USD", "1.5"))  # a run may lower it (day cap) or add the finishing grace
+CAP_USD = float(os.environ.get("TREND_RUN_CAP_USD", "2.0"))  # owner 2026-12-23: raised from 1.5; a run may lower it (day cap) or add the finishing grace
 
 _spent = {"usd": 0.0, "calls": 0, "searches": 0}
 _client: anthropic.Anthropic | None = None
