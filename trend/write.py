@@ -188,6 +188,11 @@ E7. THE PICTURE DEMONSTRATES THE WORDS: each beat's picture shows exactly what t
     sees the point. Otherwise false.
 E8. NO GAPS: never make the viewer infer a missing step. If B follows from A, say why. Read the script as a viewer who
     knows nothing: every 'so', 'that is why' and 'which is how' must be earned by what came before.
+    Plan this BEFORE you write: list the chain of reasons from the question to the answer (A happens because B, B
+    because C) until a 12-year-old would stop asking why, and research a source for every link, the basic science
+    included (why hot water rises, why a hollow shell floats). If the chain needs more than four middle beats, ask a
+    narrower question. One link per beat, in order; cut dates, names and figures that are not a link in the chain.
+    Then check each scene: with the sound off, does something in it DO what the sentence says?
 E9. The revelation answers the opening question clearly and accurately, in words a muted viewer can read in the
     captions. A Short that ends without answering its question is not finished.
 CREATIVE CHOICES (antialgorithm method, owner 2026-12-17; accuracy and the rules above always win):
@@ -593,9 +598,23 @@ strictly against these rules, as a viewer who knows nothing about the topic:
    video cannot say everything, so judge only what THIS question needs. List problems plainly, naming the beat."""
 
 
-def editorial_review(plan: dict, lib: list[dict]) -> dict:
+SECOND_LOOK = """
+THIS IS A SECOND LOOK at a script you reviewed before. 'previous_problems' is what you asked for then ('' = you approved
+it, and it was edited afterwards). Every rule above still applies in full. First check that each earlier problem is
+really solved, then judge the beats marked changed = true and how they join their neighbours. Hold the same standard as
+last time: a beat marked changed = false that you did not object to then stays accepted, unless the edits around it have
+opened a gap or made it untrue."""
+
+
+def _beat_key(b: dict) -> str:
+    return json.dumps([b.get("narration"), b.get("visual")], sort_keys=True, ensure_ascii=False)
+
+
+def editorial_review(plan: dict, lib: list[dict], before: dict | None = None, problems: str = "") -> dict:
     """Independent editorial review before render (owner rules 2026-12-20). Text-only, no tools: the fact-check
-    already verifies the sources; this pass judges question, structure, logic and picture fit."""
+    already verifies the sources; this pass judges question, structure, logic and picture fit.
+    before = the version the editor saw last time and problems = what it asked for, so that it checks its own requests
+    instead of starting afresh with new ones (21-23 Dec 2026: every script was rejected three times that way)."""
     by_id = {p["id"]: p for p in lib}
     beats = []
     for k, b in enumerate(plan["beats"]):
@@ -621,10 +640,17 @@ def editorial_review(plan: dict, lib: list[dict]) -> dict:
                       "picture": pic, "claims": b["claims"]})
     body = {"central_question": plan.get("question"), "intended_answer": plan.get("answer"), "title": plan["title"],
             "beats": beats, "claims": [{"id": c["id"], "narration": c["narration"], "support": c["support"]} for c in plan["claims"]]}
+    if before:
+        # a new question puts every beat back under review
+        seen = {_beat_key(b) for b in before["beats"]} if before.get("question") == plan.get("question") else set()
+        for shown, b in zip(beats, plan["beats"]):
+            shown["changed"] = _beat_key(b) not in seen
+        body["previous_problems"] = problems
+    system = EDITORIAL_REVIEW + (blocks.EDITOR if is3d() else "") + (SECOND_LOOK if before else "")
     for attempt in range(2):
         try:
-            r = llm.ask(EDITORIAL_REVIEW + (blocks.EDITOR if is3d() else ""), json.dumps(body, ensure_ascii=False), EDITORIAL_SCHEMA, effort="medium",
-                        max_tokens=8000, label="editorial review")
+            r = llm.ask(system, json.dumps(body, ensure_ascii=False), EDITORIAL_SCHEMA, effort="medium",
+                        max_tokens=16000, label="editorial review")
             break
         except (llm.BudgetExceeded, llm.Refused):
             raise
@@ -633,7 +659,7 @@ def editorial_review(plan: dict, lib: list[dict]) -> dict:
             # an unreadable answer says nothing about the script: ask once more before it counts as a rejection
             if attempt == 0 and isinstance(e, ValueError):
                 continue
-            return {"ok": False, "problems": [f"editorial review unavailable: {type(e).__name__}: {str(e)[:120]}"], "beats": []}
+            return {"ok": False, "unavailable": True, "problems": [f"editorial review unavailable: {type(e).__name__}: {str(e)[:120]}"], "beats": []}
     # do not trust the model's own 'ok' alone: every rule must hold
     bad_beats = [x for x in r.get("beats", []) if not x.get("serves_question") or x.get("off_topic_or_decorative")
                  or x.get("needs_inference") or not x.get("picture_demonstrates")]
@@ -671,17 +697,24 @@ def editorial_feedback(r: dict) -> str:
 
 def edit_for_editorial(plan: dict, feedback: str, lib: list[dict]) -> dict:
     """Fix what the editor flagged: reword narration to supply the missing 'why' and logical links, reorder beats into
-    the arc, drop beats that do not serve the question, change pictures. Only facts already in the claims; the
-    fact-check runs afterwards on the result."""
+    the arc, drop beats that do not serve the question, change pictures. A missing reason that is not in the claims may
+    be looked up and added with its source (without that the editor's request could not be met); the fact-check runs
+    afterwards on the result."""
     system = ("You edit an educational Shorts script to pass an editorial review. Fix every problem listed: supply each "
-              "missing logical link and each missing 'why' using ONLY facts already in the script's claims (their 'support' "
-              "text), reorder beats into hook -> context -> explanation/evidence -> revelation, delete beats or scenes that do "
+              "missing logical link and each missing 'why', reorder beats into hook -> context -> explanation/evidence -> revelation, delete beats or scenes that do "
               "not serve the central question (including unrelated mechanism cutaways and decorative animations), change a "
               "beat's picture so it demonstrates its words, and make the last beat state the answer clearly. You may sharpen "
-              "'question' and 'answer'. Do not add new facts, claims or sources; drop any claim whose beat you delete. Keep "
-              "every structural rule below. Return the full script as JSON.\n" + style())
+              "'question' and 'answer'. Drop any claim whose beat you delete.\n"
+              "MISSING REASONS: use the script's claims (their 'support' text) first. If the reason is not there, look it up "
+              "and add it as a new claim with its source, under the ACCURACY rules below; never write a reason you have not "
+              "sourced. Add new facts only for a reason the editor asked for. If no good source gives it, narrow the "
+              "question so that it is no longer needed.\n"
+              "ROOM: the word limits still hold, so say the reason in a few plain words ('because ...') and cut a weaker "
+              "detail (a date, a name, a figure) to make space. Leave beats the editor did not mention exactly as they are, "
+              "unless a neighbour's change breaks the link. Keep every structural rule below. Return the full script as "
+              "JSON.\n" + style() + "\n" + ACCURACY)
     prompt = _lib_block(lib) + "Script:\n" + _script(plan) + "\n\nEditorial problems to fix:\n" + feedback
-    return _done(llm.ask(system, prompt, plan_schema(), effort="medium", max_tokens=32000, label="editorial fix"))
+    return _done(llm.ask(system, prompt, plan_schema(), search=2, fetch=1, effort="medium", max_tokens=32000, label="editorial fix"))
 
 
 def visuals_from(plan: dict, lib: list[dict], out: Path, boxes: dict | None = None) -> list[dict]:

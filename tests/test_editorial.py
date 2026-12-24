@@ -138,3 +138,93 @@ def test_mechanism_is_no_longer_forced():
     p.update(title="Why school buses are yellow", claims=[], sources=[])
     errs = write.lint(p, {"p1"})
     assert not any("MECHANISM" in e for e in errs)
+
+
+def _capture(monkeypatch, answer=None):
+    sent = []
+
+    def fake(system, prompt, *_a, **k):
+        sent.append((system, prompt, k))
+        return copy.deepcopy(answer or PASS)
+    monkeypatch.setattr(write.llm, "ask", fake)
+    return sent
+
+
+def _plan():
+    p = copy.deepcopy(GOOD)
+    p.update(title="Why school buses are yellow", claims=[], sources=[])
+    return p
+
+
+def test_second_review_knows_its_earlier_requests_and_what_changed(monkeypatch):
+    sent = _capture(monkeypatch)
+    old, new = _plan(), _plan()
+    new["beats"][2]["narration"] = "One standard cut costs, because every maker could build the same bus."
+    write.editorial_review(old, [])
+    write.editorial_review(new, [], old, "Beat 3: say why one standard cuts costs")
+    assert write.SECOND_LOOK not in sent[0][0] and "previous_problems" not in write.json.loads(sent[0][1])
+    body = write.json.loads(sent[1][1])
+    assert write.SECOND_LOOK in sent[1][0] and "cuts costs" in body["previous_problems"]
+    assert [b["changed"] for b in body["beats"]] == [False, False, True, False, False]
+
+
+def test_second_review_still_rejects(monkeypatch):
+    _capture(monkeypatch, {**PASS, "missing_links": ["never says why"]})
+    assert write.editorial_review(_plan(), [], _plan(), "x")["ok"] is False
+
+
+def test_editorial_fix_may_look_up_a_missing_reason(monkeypatch):
+    sent = _capture(monkeypatch, _plan())
+    write.edit_for_editorial(_plan(), "Beat 3: say why", [])
+    assert sent[0][2]["search"] > 0 and write.ACCURACY in sent[0][0]
+
+
+def _gate(monkeypatch, reviews, fix=True, approved=None):
+    from trend import run
+    seen, edits = [], []
+
+    def review(plan, _lib, before=None, problems=""):
+        seen.append((before, problems))
+        return copy.deepcopy(reviews[len(seen) - 1])
+
+    def edit(plan, problems, _lib):
+        edits.append(problems)
+        return copy.deepcopy(plan)
+    monkeypatch.setattr(run.write, "editorial_review", review)
+    monkeypatch.setattr(run.write, "edit_for_editorial", edit)
+    monkeypatch.setattr(run.write, "lint", lambda *_a: [])
+    out = run.editorial_gate(_plan(), [], set(), [], fix, approved)
+    return out[1], seen, edits
+
+
+NO = {**PASS, "ok": False, "answered": False}
+
+
+def test_gate_hands_the_request_to_the_next_review(monkeypatch):
+    ed, seen, edits = _gate(monkeypatch, [NO, PASS])
+    assert ed and len(edits) == 1 and seen[0] == (None, "") and seen[1][0] and seen[1][1] == edits[0]
+
+
+def test_gate_still_rejects_after_three_reviews(monkeypatch):
+    ed, seen, edits = _gate(monkeypatch, [NO, NO, NO])
+    assert ed is None and len(seen) == 3 and len(edits) == 2
+
+
+def test_unavailable_review_is_not_sent_to_the_writer_and_never_passes(monkeypatch):
+    gone = {"ok": False, "unavailable": True, "problems": ["editorial review unavailable"], "beats": []}
+    ed, _seen, edits = _gate(monkeypatch, [gone, PASS])
+    assert ed and edits == []
+    ed, _seen, edits = _gate(monkeypatch, [gone, gone, gone])
+    assert ed is None and edits == []
+
+
+def test_later_fixes_are_compared_with_the_approved_version(monkeypatch):
+    old = _plan()
+    ed, seen, _ = _gate(monkeypatch, [PASS], fix=False, approved=old)
+    assert ed and seen[0][0] is old
+
+
+def test_a_new_question_puts_every_beat_back_under_review(monkeypatch):
+    sent = _capture(monkeypatch)
+    write.editorial_review({**_plan(), "question": "Why did 1939 matter for buses?"}, [], _plan(), "x")
+    assert all(b["changed"] for b in write.json.loads(sent[0][1])["beats"])

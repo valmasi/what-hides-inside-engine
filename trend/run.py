@@ -100,22 +100,27 @@ def day_spend(date: str) -> float:
     return float(json.loads(f.read_text()).get(date, 0.0)) if f.exists() else 0.0
 
 
-def editorial_gate(plan: dict, lib: list, ids: set, log: list, fix: bool) -> tuple[dict, dict | None]:
+def editorial_gate(plan: dict, lib: list, ids: set, log: list, fix: bool, approved: dict | None = None) -> tuple[dict, dict | None]:
     """Owner's editorial rules (2026-12-20): an independent editor checks the central question, that every beat serves
     it, the arc, the reasons behind facts, no gaps, no decorative scenes and pictures that demonstrate the words.
     fix=True allows two edits (an edit costs a fraction of a new script), then one free cut of the beats still flagged,
-    each followed by a full review; returns (plan, review) with review None when the script is rejected."""
+    each followed by a full review that knows what was asked for last time (approved = the version that already passed,
+    when later fixes changed it); returns (plan, review) with review None when the script is rejected."""
     r: dict = {}
+    before, problems = approved, ""
     for rnd in range(3 if fix else 1):
-        r = write.editorial_review(plan, lib)
+        r = write.editorial_review(plan, lib, before, problems)
         coloured = write.apply_colour(plan, r)
         if coloured:
             log.append(f"editorial: beat(s) {coloured} switched to full colour")
         if r.get("ok"):
             log.append("editorial review passed: " + (plan.get("question") or "")[:120])
             return plan, r
-        problems = write.editorial_feedback(r)
-        log.append(f"editorial review {rnd + 1} rejected: " + problems[:400])
+        if r.get("unavailable"):  # no verdict on the script: nothing to fix, look again
+            log.append(f"editorial review {rnd + 1}: " + "; ".join(r["problems"])[:300])
+            continue
+        before, problems = plan, write.editorial_feedback(r)
+        log.append(f"editorial review {rnd + 1} rejected: " + problems[:900])
         if not fix or rnd == 2:
             break
         fixed = write.edit_for_editorial(plan, problems, lib)
@@ -134,7 +139,7 @@ def editorial_gate(plan: dict, lib: list, ids: set, log: list, fix: bool) -> tup
     if fix and bad and all(0 < b < n - 1 for b in bad):
         cut = write.drop_beats(plan, bad)
         if not write.lint(cut, ids):
-            r = write.editorial_review(cut, lib)
+            r = write.editorial_review(cut, lib, plan, problems)
             log.append(f"cut beat(s) {[b + 1 for b in bad]} the editor flagged: " + ("passed" if r.get("ok") else "still rejected"))
             if r.get("ok"):
                 write.apply_colour(cut, r)
@@ -231,7 +236,7 @@ def cmd_plan(a) -> None:
             if not ed:
                 state["skipped"].append({"topic": item["topic"], "why": "failed the editorial review (question / logic / scenes)"})
                 continue
-            narr_ok = [b["narration"] for b in plan["beats"]]
+            narr_ok, approved = [b["narration"] for b in plan["beats"]], plan
             chk = None
             for attempt in range(2):
                 chk = write.factcheck(plan)
@@ -294,7 +299,7 @@ def cmd_plan(a) -> None:
                 continue
             # the fact-check fix or the picture review changed the script: the editor looks again (no more edits)
             if [b["narration"] for b in plan["beats"]] != narr_ok or len(plan["beats"]) != len(ed.get("beats") or plan["beats"]):
-                plan, ed = editorial_gate(plan, lib, ids, state["log"], fix=False)
+                plan, ed = editorial_gate(plan, lib, ids, state["log"], fix=False, approved=approved)
                 if not ed:
                     state["skipped"].append({"topic": item["topic"], "why": "after fixes the script no longer passed the editorial review"})
                     continue
