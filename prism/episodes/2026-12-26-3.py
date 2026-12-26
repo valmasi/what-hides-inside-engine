@@ -194,7 +194,7 @@ def flow(i,p):
         for j,c in enumerate([red,sun,aqua,cyan]):
             a=(360,388)
             b=(400,646)
-            end=(492+j*104+46*sin(p*5),1100)
+            end=(517+j*98+32*sin(p*5),1100)
             d.line((a,b,end),c,13)
             q=p*1.92%1
             oval(d,b[0]+q*(end[0]-b[0]),646+q*454,17,c)
@@ -253,7 +253,8 @@ def low(p):
         flare(d,265+538*sx,820+538*sy,51,c)
     oval(d,265,820,19,paper)
     label(im,496,966,'EARTH',43,paper)
-    label(im,485,388,'AIR',43,aqua)
+    d.rounded_rectangle((101,733,205,798),14,fill=ink)
+    label(im,153,765,'AIR',43,paper)
     return im
 def scene(t,i,p,length):
     if views[i]=='studio':return lens(i,p)
@@ -270,6 +271,8 @@ def verify():
         a=ease(p)*1.455
         l=length(a)
         assert 139-1e-6<=l<340
+        assert 517+32*sin(p*5)-400 > 454*40/258
+        assert 265+538*sin(a)-59>205
         assert abs(hypot(l*sin(a),345+l*cos(a))-484)<1.e-7
         for i in (1,2,5,6,7,8,9,10,11):
             k=spread(i,p)
@@ -278,6 +281,7 @@ def verify():
             if i in (2,6,7):
                 m=lens(i,p)
                 assert len(m.parts)==30 and m.camera[5]>=9
+    assert all(345<hypot(x-265,y-1165)<484 for x in (101,205) for y in (733,798))
     count=lambda i,p:sum(abs(j*.28*spread(i,p))<.66 for j in range(-3,4))
     assert count(11,0)==7 and count(11,1)==3 and count(9,0)==count(9,1)==5
     assert abs((858-590)/(573-218)-52/69)<.005
