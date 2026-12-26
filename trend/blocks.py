@@ -172,6 +172,22 @@ def lint(plan: dict) -> list[str]:
     return errs
 
 
+def tidy(plan: dict) -> dict:
+    """Free fixes for slips that used to cost a whole script (26 Dec 2026: '6 is shown but not spoken' threw one away):
+    a number on screen that is not spoken goes, and a cue word that is not spoken becomes 'from the start'."""
+    for b in plan["beats"]:
+        v, w = b["visual"], {_norm(x) for x in b["narration"].split()}
+        said = set(re.findall(r"\d+(?:\.\d+)?", b["narration"].replace(",", "")))
+        silent = lambda t: not set(re.findall(r"\d+(?:\.\d+)?", t.replace(",", ""))) <= said  # noqa: E731
+        v["labels"] = [x for x in v.get("labels") or [] if not silent(x["text"])]
+        if silent(v["number"]["value"]):
+            v["number"] = {"value": "", "word": ""}
+        for x in [*v["actors"], *v["labels"], *(v.get("arrows") or []), v["number"]]:
+            if x["word"] and _norm(x["word"]) not in w:
+                x["word"] = ""
+    return plan
+
+
 def describe(v: dict) -> str:
     """The scene in words, for the text-only editorial review and the final review."""
     a = v.get("actors") or []
@@ -214,7 +230,11 @@ def visuals_from(plan: dict) -> list[dict]:
 
 PICK = (" PICTURES (overrides everything above about photos): the Short is made of blocky 3D animated scenes, so free photos are NOT "
         "needed. Prefer stories whose explanation can be acted out with simple things: animals, people at work, vehicles, buildings, "
-        "food, tools, weather, nature, space, history, everyday objects. Avoid stories that depend on a real living person's face, a "
+        "food, tools, weather, nature, space, history, everyday objects. ONE QUESTION: the angle is a single 'why' or 'how' question about "
+        "one thing, answered in at most four short steps a child could follow, each of which can be acted out (e.g. 'Why do plane "
+        "toilets have ashtrays?'). Turn a broad story into one such question, or mark it a poor pick: never an evolution, a history of "
+        "something, a list, a comparison of eras or a how-to. Prefer a question that official bodies, universities, museums, "
+        "manufacturers or major reference works answer. Avoid stories that depend on a real living person's face, a "
         "brand's logo, a film or game character, charts, or fine detail.")
 EDITOR = (" PICTURES HERE ARE BLOCKY 3D ANIMATED ILLUSTRATIONS in full colour, never photos: picture_demonstrates = true when the "
           "scene shows the thing the sentence is about and acts out what it says, in simple block form. Do not ask for photos or fine "

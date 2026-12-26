@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 
 import anthropic
 
@@ -29,6 +30,14 @@ class BudgetExceeded(RuntimeError):
 
 class Refused(RuntimeError):
     pass
+
+
+class BadAnswer(ValueError):
+    """The model answered, but not with usable JSON. `text` = what it wrote ('' = nothing worth mending)."""
+
+    def __init__(self, why: str, text: str = ""):
+        super().__init__(why)
+        self.text = text
 
 
 def spent() -> dict:
@@ -69,7 +78,7 @@ def _account(usage, model: str = "") -> None:
 
 def _json_from(content) -> dict:
     texts = [b.text for b in content if getattr(b, "type", "") == "text" and b.text.strip()]
-    why = "no {...} in the text" if texts else "no text"
+    why, broken = ("no {...} in the text" if texts else "no text"), ""
     for t in reversed(texts):
         s = t.strip()
         if s.startswith("```"):
@@ -80,9 +89,72 @@ def _json_from(content) -> dict:
             try:
                 return json.loads(s[i:j + 1])
             except json.JSONDecodeError as e:
-                why = f"invalid JSON, {e}"
+                why, broken = f"invalid JSON, {e}", broken or s[i:j + 1]
                 continue
-    raise ValueError(f"model answer had no JSON object ({why})")
+    raise BadAnswer(f"model answer had no JSON object ({why})", broken)
+
+
+# fields that may be empty: a model that leaves one out means "none", which is no reason to pay for a new answer
+_EMPTY = {"models": [], "labels": [], "arrows": [], "red": [], "colour": "", "to": "", "word": "", "limitations": "", "date": ""}
+
+
+def _mismatch(x, schema: dict, at: str = "answer") -> str:
+    """First place where x does not fit the schema ('' = fits). The API cannot enforce our largest schema, so we do."""
+    if "enum" in schema and x not in schema["enum"]:
+        return f"{at}: {str(x)[:40]!r} is not allowed"
+    kind = schema.get("type")
+    num = isinstance(x, (int, float)) and not isinstance(x, bool)
+    if not {"object": isinstance(x, dict), "array": isinstance(x, list), "string": isinstance(x, str), "number": num,
+            "integer": num and float(x).is_integer(), "boolean": isinstance(x, bool)}.get(kind, True):
+        return f"{at}: not of type {kind}"
+    if kind == "object":
+        for k in schema.get("required", []):
+            if k not in x and k in _EMPTY:
+                x[k] = type(_EMPTY[k])()
+            if k not in x:
+                return f"{at}.{k}: missing"
+        return next((m for k, s in schema.get("properties", {}).items() if k in x and (m := _mismatch(x[k], s, f"{at}.{k}"))), "")
+    if kind == "array":
+        return next((m for i, v in enumerate(x) if (m := _mismatch(v, schema.get("items", {}), f"{at}[{i}]"))), "")
+    return ""
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"[a-z0-9]{2,}", re.sub(r"\\[nrt]", " ", text.lower()))
+
+
+def _mend(text: str, why: str, label: str) -> dict:
+    """The small model repairs the punctuation of a broken answer (well under a cent, against $0.10-0.30 to write it
+    again). It may not add or lose words: a mend that changes the content is refused."""
+    kw = dict(model=SMALL, max_tokens=32000, output_config={"effort": "low"},
+              system=("You repair broken JSON. Return the same JSON object with only its syntax corrected (missing commas, "
+                      "unescaped quotes, stray brackets). Copy every key and every value exactly. Output the JSON only."),
+              messages=[{"role": "user", "content": f"Parser error: {why}\n\n{text}"}])
+    with _cli().messages.stream(**kw) as st:
+        msg = st.get_final_message()
+    _spent["calls"] += 1
+    _account(msg.usage, SMALL)
+    if msg.stop_reason != "end_turn":
+        raise BadAnswer(f"{label}: the mend stopped early ({msg.stop_reason})")
+    out = _json_from(msg.content)
+    if _words(text) != _words(json.dumps(out, ensure_ascii=False)):
+        raise BadAnswer(f"{label}: the mend changed the content")
+    return out
+
+
+def _read(content, schema: dict, label: str) -> dict:
+    """The answer as checked JSON; broken punctuation is mended first."""
+    try:
+        out = _json_from(content)
+    except BadAnswer as e:
+        if not e.text:
+            raise
+        print(f"  {label}: broken JSON, mending it", flush=True)
+        out = _mend(e.text, str(e), label)
+    bad = _mismatch(out, schema)
+    if bad:
+        raise BadAnswer(f"{label}: {bad}")
+    return out
 
 
 # Per kind of request, so one refused option (e.g. in the script call) no longer loosens every later review's JSON.
@@ -112,9 +184,18 @@ def _send(kw: dict, schema: dict, label: str = ""):
             _mode[key] = tier + 1
 
 
-def ask(system: str, prompt: str | list, schema: dict, *, search: int = 0, fetch: int = 0, effort: str = "medium",
-        max_tokens: int = 32000, label: str = "", model: str = "") -> dict:
-    """One structured request. `search`/`fetch` = max uses of the server-side web tools (0 = tool off)."""
+def ask(system: str, prompt: str | list, schema: dict, **kw) -> dict:
+    """One structured request (options: see _ask). An answer that cannot be read or mended is asked for once more."""
+    try:
+        return _ask(system, prompt, schema, **kw)
+    except BadAnswer as e:
+        print(f"  {kw.get('label', '')}: unusable answer ({str(e)[:200]}); asking once more", flush=True)
+        return _ask(system, prompt, schema, **kw)
+
+
+def _ask(system: str, prompt: str | list, schema: dict, *, search: int = 0, fetch: int = 0, effort: str = "medium",
+         max_tokens: int = 32000, label: str = "", model: str = "") -> dict:
+    """`search`/`fetch` = max uses of the server-side web tools (0 = tool off)."""
     if _spent["usd"] >= CAP_USD:
         raise BudgetExceeded(f"run cap ${CAP_USD:.2f} reached before {label}")
     tools = []
@@ -141,7 +222,7 @@ def ask(system: str, prompt: str | list, schema: dict, *, search: int = 0, fetch
             continue
         if msg.stop_reason == "max_tokens":
             raise ValueError(f"{label}: answer cut off at max_tokens")
-        out = _json_from(msg.content)
+        out = _read(msg.content, schema, label)
         print(f"  {label}: ok (run spend ≈ ${_spent['usd']:.2f})", flush=True)
         return out
     raise RuntimeError(f"{label}: too many pause_turn continuations")

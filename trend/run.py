@@ -250,7 +250,7 @@ def cmd_plan(a) -> None:
                 state["log"].append("fact-check rejected a draft: " + problems[:300])
                 chk = None
                 if attempt == 0:
-                    plan = write.revise(plan, problems, lib)
+                    plan = write.revise(plan, problems, lib, sources=True)
                     write.auto_colour(plan)
                     if write.lint(plan, ids):
                         break
@@ -329,6 +329,13 @@ def cmd_plan(a) -> None:
             state["skipped"].append({"topic": item.get("topic"), "why": str(e)})
             if isinstance(e, llm.BudgetExceeded):
                 break
+        except ValueError as e:  # an answer cut off or twice unreadable: the next candidate may still work
+            state["skipped"].append({"topic": item.get("topic"), "why": f"unreadable answer: {str(e)[:200]}"})
+        except Exception as e:
+            # keep the money already spent on the books: crashed runs used to report $0.00 and the day cap missed them
+            state["skipped"].append({"topic": item.get("topic"), "why": f"crashed: {type(e).__name__}: {str(e)[:200]}"})
+            save(state)
+            raise
     state["log"].append("no candidate passed")
     save(state)
 
@@ -402,12 +409,64 @@ def cmd_resume(a) -> None:
           "skipped": [], "log": [f"resumed {ep_id} (re-render with real pictures of each subject)"], "scan_counts": {"resumed": 1}})
 
 
-def cmd_dropscenes(_a) -> None:
-    """Remove the scenes the visual review failed (1-based), keep their order, renumber. One repair per Short."""
-    state = load()
-    bad = set(state.get("drop_scenes") or [])
+def _can_cut(bad, n: int) -> bool:
+    return 1 not in bad and n - len(bad) >= 5
+
+
+def _all_3d(state: dict) -> bool:
+    ep = yaml.safe_load((ROOT / state["folder"] / "short-1" / "episode.yml").read_text(encoding="utf-8"))
+    return all((sc["props"].get("visual") or {}).get("kind") == "blocks" for sc in ep["scenes"])
+
+
+def _restage(state: dict, bad: list[int]) -> bool:
+    """Try to redraw the failed 3D scenes instead of cutting them. False = cut them after all."""
+    f = B / "plan.json"
     epf = ROOT / state["folder"] / "short-1" / "episode.yml"
     ep = yaml.safe_load(epf.read_text(encoding="utf-8"))
+    if not bad or not f.exists() or not _all_3d(state):
+        return False
+    day_cap = float(load_policy().get("trend", {}).get("day_cap_usd", 2.0))
+    room = day_cap + FINISH_GRACE_USD - day_spend(now_utc().strftime("%Y-%m-%d")) - (state.get("spend") or {}).get("usd", 0.0)
+    if room < 0.1:
+        state["log"].append("no money left today to redraw scenes")
+        return False
+    llm.set_cap(min(FINISH_GRACE_USD, room))
+    plan = json.loads(f.read_text())
+    if len(plan["beats"]) != len(ep["scenes"]):
+        return False
+    try:
+        new = write.restage(plan, bad, "\n".join((state.get("visual_review") or {}).get("problems", [])))
+    except Exception as e:  # noqa: BLE001 - cutting still works without the model
+        state["log"].append(f"redraw failed: {type(e).__name__}: {str(e)[:150]}")
+        return False
+    if not new:
+        state["log"].append("redraw gave no usable scenes")
+        return False
+    vis = blocks.visuals_from(new)
+    for n in bad:
+        ep["scenes"][n - 1]["props"]["visual"] = vis[n - 1]
+    epf.write_text(yaml.safe_dump(ep, sort_keys=False, allow_unicode=True, width=120), encoding="utf-8")
+    f.write_text(json.dumps(new, indent=1, ensure_ascii=False))
+    state["log"].append(f"redrew scene(s) {bad}")
+    return True
+
+
+def cmd_dropscenes(_a) -> None:
+    """Repair the scenes the visual review failed (1-based): redraw them (3D), else remove them and renumber.
+    One repair per Short; the repaired video gets the full visual review again."""
+    state = load()
+    bad = set(state.get("drop_scenes") or [])
+    if _restage(state, sorted(bad)):
+        state.update(repaired=True, drop_scenes=[])
+        save(state)
+        print(f"redrew {len(bad)} scene(s)")
+        return
+    epf = ROOT / state["folder"] / "short-1" / "episode.yml"
+    ep = yaml.safe_load(epf.read_text(encoding="utf-8"))
+    if not _can_cut(bad, len(ep["scenes"])):  # the hook, or too little left: this Short is not posted
+        state["skipped"].append({"topic": (state.get("item") or {}).get("topic"), "why": "pictures failed the final review and could not be redrawn"})
+        state.update(route="failed", repaired=True, drop_scenes=[])
+        return save(state)
     ep["scenes"] = [sc for k, sc in enumerate(ep["scenes"]) if k + 1 not in bad]
     n = len(ep["scenes"])
     for k, sc in enumerate(ep["scenes"]):
@@ -625,9 +684,10 @@ def cmd_publish(a) -> None:
             state["log"].append("visual accuracy review failed: " + "; ".join(review.get("problems", []))[:2000])
             bad = sorted({int(x["scene"]) for x in review.get("scenes", []) if not x.get("shows_the_subject") or x.get("misleading")})
             n = len(yaml.safe_load((ROOT / state["folder"] / "short-1" / "episode.yml").read_text(encoding="utf-8"))["scenes"])
-            if bad and not state.get("repaired") and 1 not in bad and len(bad) <= 3 and n - len(bad) >= 5:
-                state["drop_scenes"] = bad  # salvage: cut the failing scenes, re-render, review once more
-                state["log"].append(f"cutting scene(s) {bad} and re-rendering")
+            is3d = (B / "plan.json").exists() and _all_3d(state)
+            if bad and not state.get("repaired") and len(bad) <= 3 and (is3d or _can_cut(bad, n)):
+                state["drop_scenes"] = bad  # salvage: redraw (or cut) the failing scenes, re-render, review once more
+                state["log"].append(f"repairing scene(s) {bad} and re-rendering")
                 out = os.environ.get("GITHUB_OUTPUT")
                 if out:
                     with open(out, "a") as fh:

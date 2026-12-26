@@ -82,7 +82,7 @@ jobs:
         id: publish
         if: steps.plan.outputs.route == 'animate' || steps.plan.outputs.route == 'reshare'
         run: python -m trend.run publish ${{ (inputs.dry_run || inputs.test_plan) && '--dry-run' || '' }} ${{ inputs.replace_video && format('--replace {0}', inputs.replace_video) || '' }}
-      - name: Repair (cut scenes the visual review failed, re-render, publish)
+      - name: Repair (redraw or cut scenes the visual review failed, re-render, publish)
         if: steps.publish.outputs.repair == 'true'
         run: |
           python -m trend.run dropscenes

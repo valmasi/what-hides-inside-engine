@@ -253,7 +253,7 @@ def _script(plan: dict) -> str:
 
 
 def _done(plan: dict) -> dict:
-    return blocks.fill(plan) if is3d() else plan
+    return blocks.tidy(blocks.fill(plan)) if is3d() else plan
 
 CHECK_SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["claims", "unsourced_sentences", "ok", "notes"],
@@ -327,15 +327,42 @@ def factcheck(plan: dict) -> dict:
                    fetch=min(8, len(plan["sources"]) + 1), effort="medium", max_tokens=16000, label="fact-check")
 
 
-def revise(plan: dict, feedback: str, lib: list[dict]) -> dict:
+def revise(plan: dict, feedback: str, lib: list[dict], sources: bool = False) -> dict:
     """Fix only what the fact-checker flagged (cheaper and safer than a full rewrite): reword a claim to what its
-    source says, or drop the claim and its sentence/beat. No new claims, no new sources."""
+    source says, or drop the claim and its sentence/beat. No new claims. sources=True: it may look up an authoritative
+    source for a flagged claim (25 Dec 2026: a true claim with a weak source could only be dropped, and the script died)."""
     system = ("You edit a fact-checked Shorts script. Change ONLY what the fact-checker flagged: reword the flagged claim "
               "to exactly what its source supports, or remove that claim and the narration that states it (drop a whole "
-              "beat if needed, keeping 6-9 beats and the hook). Do not add new facts, claims or sources. Keep every other "
-              "field identical. Return the full corrected script as JSON.\n" + style())
+              "beat if needed, keeping 6-9 beats and the hook). Do not add new facts or claims"
+              + (". A flagged claim whose source is weak or missing: first cite a listed source that says it, else search for an "
+                 "authoritative one and add it to 'sources'; if none says it, reword or remove the claim. Never cite a source you have not seen say it. "
+                 if sources else " or sources. ") + "Keep every other "
+              "field identical. Return the full corrected script as JSON.\n" + style() + ("\n" + ACCURACY if sources else ""))
     prompt = _lib_block(lib) + "Script:\n" + _script(plan) + "\n\nProblems to fix:\n" + feedback
-    return _done(llm.ask(system, prompt, plan_schema(), effort="medium", max_tokens=32000, label="script fix"))
+    return _done(llm.ask(system, prompt, plan_schema(), search=2 if sources else 0, fetch=1 if sources else 0, effort="medium",
+                         max_tokens=32000, label="source fix" if sources else "script fix"))
+
+
+RESTAGE_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["scenes"], "properties": {
+    "scenes": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["scene", "visual"],
+                                           "properties": {"scene": {"type": "integer"}, "visual": blocks.VISUAL}}}}}
+
+
+def restage(plan: dict, bad: list[int], problems: str) -> dict | None:
+    """New 3D scenes for the beats (1-based) the final picture review failed; the words stay exactly as approved.
+    Cutting them instead took the explanation out of the 25 Dec 2026 Short. None = no usable new scenes."""
+    system = ("You restage scenes of a blocky 3D Short. The narration is final: never change it. Give a new visual for each scene "
+              "listed, and only those. Fix what the reviewer saw: keep the main subject large, in front and unobstructed, use fewer actors "
+              "with clear space between them, and make the scene act out its sentence. You may use the script's own models but "
+              "not add new ones.\n" + blocks.RULES + blocks.OVERRIDES)
+    r = llm.ask(system, "Script:\n" + _script(plan) + f"\n\nScenes to restage: {bad}\nWhat the reviewer saw:\n" + problems,
+                RESTAGE_SCHEMA, effort="medium", max_tokens=12000, label="restage")
+    new = {x["scene"]: x["visual"] for x in r["scenes"]}
+    if set(new) != set(bad):
+        return None
+    out = {**plan, "beats": [{**b, "visual": new.get(k + 1, b["visual"])} for k, b in enumerate(plan["beats"])]}
+    blocks.tidy(out)
+    return None if blocks.lint(out) else out
 
 
 def feedback_from(chk: dict) -> str:
