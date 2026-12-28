@@ -51,17 +51,18 @@ def tests():
     cuts=[0,75,171]+list(range(249,1600,90))
     assert len(cuts)==19
     samples=[np.zeros(24000) for _ in range(18)]
-    for slot in range(1,6):
-        key='2026-12-24-'+str(slot)
+    for key in [f'{date}-{slot}' for date in ('2026-12-24','2026-12-28') for slot in range(1,6)]:
         spec=plan(key)
-        views=['block3d']*18 if slot==5 else ['studio','style','studio']+['style']*15
+        views=['block3d']*18 if spec['style']=='block3d' else ['studio','style','studio']+['style']*15
         ep=dict(**spec,views=views,shots=['Sample']*18,beats=[0]*18,angle='evergreen',subject='test',
                 visual_hook='turn',condition='offset',consequence='motion',techniques=['tracking','section'],
                 stages=['hook','clue','clue','reveal']+['why']*13+['takeaway'],query='turn',
                 title='How does it turn?',description='Synthetic narration. #Test',cues={0:'air',3:'tick'})
         hybrid.check(ep,cuts,30,samples)
         rejects(hybrid.check,dict(ep,views=['style']*18),cuts,30)
-        if slot!=5:
+        if spec['style']=='block3d':
+            rejects(hybrid.check,dict(ep,views=['block3d']*17+['studio']),cuts,30)
+        else:
             rejects(hybrid.check,dict(ep,views=['style']*9+['studio']*9),cuts,30)
             rejects(hybrid.check,dict(ep,views=['style','studio']+['style']*8+['studio']*8),cuts,30)
         rejects(hybrid.check,ep,[0,75,181]+cuts[3:],30)
@@ -82,8 +83,12 @@ def tests():
             (folder/'meta.json').write_bytes(raw)
             form=dict(valid,sha256=sha)
             assert evaluate(folder,key,form)==(100,hashlib.sha256(raw).hexdigest())
+            if spec['style']=='block3d':
+                (folder/'meta.json').write_text(json.dumps(dict(data,views=['block3d']*17+['studio'])))
+                rejects(evaluate,folder,key,form)
+                (folder/'meta.json').write_bytes(raw)
             (folder/'short.mp4').write_bytes(b'changed')
             rejects(evaluate,folder,key,form)
-    print('V2 passed mesh, mixed-mode, timing, cue, private score and artifact checks across five styles')
+    print('V2 passed mesh, mixed-mode, timing, cue, private score and artifact checks across historical styles and all-native block3d slots')
 
 if __name__=='__main__':tests()

@@ -21,7 +21,7 @@ def check(ep,offsets,fps,takes=None):
         raise ValueError('Provide 15–22 purposeful shots with matching views')
     if not isinstance(views,(list,tuple)):raise ValueError('Expected a list of views')
     if ep['style']=='block3d':
-        if list(views)!=['block3d']*n:raise ValueError('Slot 5 always requires native blocks')
+        if list(views)!=['block3d']*n:raise ValueError('Every block3d episode requires native blocks in every shot')
     elif not (set(views)=={'studio','style'} and 2<=views.count('studio')<=(n//2)
               and 'studio' in views[:3] and 'style' in views[3:-1]):
         raise ValueError('Use the assigned style for at least half the film and include an early 3D shot')

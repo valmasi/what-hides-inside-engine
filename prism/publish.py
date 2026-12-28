@@ -7,7 +7,7 @@ from urllib import request, parse, error
 
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from plan import active, plan, LONDON, daily_limit, duration_limits
+from plan import active, plan, LONDON, daily_limit, duration_limits, block_only
 
 BASE='https://www.googleapis.com/youtube/v3/'
 def send(url,data=None,headers=None):
@@ -36,6 +36,10 @@ def run():
     low,high=duration_limits(day)
     check(meta['day']==day and low<=meta['duration']<=high,'Wrong date or duration')
     check((meta['style'],meta['lane'])==(spec['style'],spec['lane']),'Wrong experiment')
+    if block_only(date.fromisoformat(day[:10]),spec['hour']):
+        views=meta.get('views')
+        check(meta.get('engine')=='v2' and isinstance(views,list) and 15<=len(views)<=22
+              and all(v=='block3d' for v in views),'New releases require native block3d throughout')
     tags=meta['tags']
     check(isinstance(tags,list) and 2<=len(tags)<=5 and all(isinstance(t,str) and 2<=len(t)<=42 and not set('<>#,')&set(t) for t in tags),'Invalid tags')
     title=meta['title']

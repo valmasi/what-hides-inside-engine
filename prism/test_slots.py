@@ -3,7 +3,7 @@ from datetime import datetime,timedelta
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from plan import active,plan,START,LONDON,STYLES,HOURS,LANES,duration_limits
+from plan import active,plan,START,LONDON,STYLES,HOURS,LANES,duration_limits,block_only,daily_limit,TWO_SLOT_START
 import publish
 def tests():
     assert duration_limits('2026-12-22-3')==(21,37)
@@ -26,14 +26,21 @@ def tests():
         try:plan(key)
         except ValueError:pass
         else:raise AssertionError
-    for date in ('2026-12-22','2027-03-28','2027-10-31'):
+    for date in ('2026-12-22','2026-12-27','2026-12-28','2027-03-28','2027-10-31'):
         assert plan(date+'-5')['style']=='block3d'
         for hour in range(24):
             for minute in (0,59):
                 now=datetime.fromisoformat(date).replace(hour=hour,minute=minute,tzinfo=LONDON)
                 slots=[i for i in range(1,6) if active(f'{date}-{i}',now)]
                 expect=0 if hour<7 else 1 if hour<12 else 2 if hour<15 else 5 if hour<18 else 3 if hour<22 else 4
+                if now.date()>=TWO_SLOT_START and expect not in (2,3):expect=0
                 assert slots==([expect] if expect else []),now
+        assert daily_limit(datetime.fromisoformat(date).date())==(2 if date>='2026-12-28' else 5)
+    assert plan('2026-12-27-3')['style'] in STYLES
+    assert plan('2026-12-27-4')['style']=='block3d'
+    for date in ('2026-12-28','2027-03-28','2027-10-31'):
+        assert all(plan(f'{date}-{i}')['style']=='block3d' for i in range(1,6))
+        assert {plan(f'{date}-{i}')['lane'] for i in range(1,6)}==set(LANES)
     assert active('2026-12-21-2',datetime(2026,12,21,17,59,tzinfo=LONDON))
     channel='UC0FOZ86bR7OBY23XxuI95ww'
     video='abcdefghijk'
@@ -47,12 +54,14 @@ def tests():
             return {'items':[dict(id='wrong' if test=='channel' else channel,snippet={'customUrl':'@mydiary9184'},contentDetails={'relatedPlaylists':{'uploads':'list'}})]}
         if '/playlistItems?' in url:
             items=[dict(snippet=sn,contentDetails={'videoId':video})] if test=='duplicate' else []
-            if test in ('cap','four'):items=[dict(snippet=dict(title='other',description='',publishedAt=day[:10]+'T12:10:00Z'),contentDetails={})]*(5 if test=='cap' else 4)
+            if test in ('cap','below_cap'):
+                cap=daily_limit(datetime.fromisoformat(day[:10]).date())
+                items=[dict(snippet=dict(title='other',description='',publishedAt=day[:10]+'T12:10:00Z'),contentDetails={})]*(cap if test=='cap' else cap-1)
             if test=='title':items=[dict(snippet=dict(title=title,description=''),contentDetails={})]
             return {'items':items}
         if '/upload/' in url:
             calls.append(1)
-            assert 'notifySubscribers=false' in url and b'"privacyStatus": "public"' in data and b'"tags":' in data
+            assert ('notifySubscribers='+('false' if day.endswith(('-4','-5')) else 'true')) in url and b'"privacyStatus": "public"' in data and b'"tags":' in data
             return {'id':video}
         return {'items':[dict(snippet=sn,status=dict(uploadStatus='processed',privacyStatus='public'))]}
     cwd=os.getcwd()
@@ -62,10 +71,18 @@ def tests():
             Path('release').mkdir()
             Path('release/short.mp4').write_bytes(shot)
             m=Path('release/meta.json')
-            for day in ('2026-12-22-4','2026-12-22-5','2026-12-23-5'):
+            for day in ('2026-12-22-4','2026-12-22-5','2026-12-23-5','2026-12-28-2','2026-12-28-3'):
                 os.environ['SLOT']=day
                 sn['description']='My Diary • '+day
                 meta=dict(day=day,title=title,tags=['shadow','light'],description='Example',duration=26 if day=='2026-12-22-5' else 55,sources=['https://a.example/','https://b.example/'],file='mydiary-'+day+'.mp4',sha256=hashlib.sha256(shot).hexdigest(),**plan(day))
+                if block_only(datetime.fromisoformat(day[:10]).date(),plan(day)['hour']):
+                    meta.update(engine='v2',views=['block3d']*18)
+                    for bad in ({'views':['style']*18},{'views':['block3d']*17+['studio']},{'engine':'v1'}):
+                        m.write_text(json.dumps(dict(meta,**bad)))
+                        with patch.object(publish,'active',return_value=True),patch.object(publish,'send',side_effect=AssertionError):
+                            try:publish.run()
+                            except SystemExit as e:assert str(e)=='New releases require native block3d throughout'
+                            else:raise AssertionError('Non-block release allowed')
                 low,high=duration_limits(day)
                 for seconds in (low-.01,high+.01):
                     m.write_text(json.dumps(dict(meta,duration=seconds)))
@@ -74,7 +91,7 @@ def tests():
                         except SystemExit as e:assert str(e)=='Wrong date or duration'
                         else:raise AssertionError('Out-of-range release allowed')
                 m.write_text(json.dumps(meta))
-                for test,why in [('normal',None),('four',None),('duplicate',None),('channel','Channel ID mismatch'),('title','Duplicate title'),('cap','Daily limit reached'),('stale','Outside London slot'),('digest','Review mismatch')]:
+                for test,why in [('normal',None),('below_cap',None),('duplicate',None),('channel','Channel ID mismatch'),('title','Duplicate title'),('cap','Daily limit reached'),('stale','Outside London slot'),('digest','Review mismatch')]:
                     calls=[]
                     os.environ['REVIEW_DIGEST']='bad' if test=='digest' else hashlib.sha256(m.read_bytes()).hexdigest()
                     with patch.object(publish,'active',return_value=test!='stale'):
@@ -82,25 +99,31 @@ def tests():
                             with patch("builtins.print"):publish.run()
                         except SystemExit as e:assert str(e)==why,(str(e),why)
                         else:assert why is None
-                    assert len(calls)==int(test in ('normal','four'))
+                    assert len(calls)==int(test in ('normal','below_cap'))
         finally:os.chdir(cwd)
-    print('Passed five-slot rotation, timing and mocked upload tests')
+    print('Passed historical slot rotation, current two-slot cap, timing and mocked upload tests')
 if __name__=='__main__':tests()
 
 def benchmarks():
     from measure import summary,update
     now=datetime(2027,1,12,12,34,tzinfo=LONDON)
     rows={}
-    for n in range(4,12):
+    for n in range(1,5):
         for i in range(1,5):
             key=f'{START+timedelta(days=n)}-{i}'
             rows[key]={**plan(key),'h168':[168,200 if plan(key)['style']=='paper' else 123]}
-    assert summary(rows)['replicate']=='paper'
-    for n in range(4,12):
+    assert summary(rows)['replicate'] is None
+    for n in range(1,5):
         bonus=f'{START+timedelta(days=n)}-5'
         rows[bonus]={**plan(bonus),'h168':[168,9000]}
-    assert summary(rows)['h168']['block3d']['n']==8
-    assert summary(rows)['replicate']=='paper'
+    assert summary(rows)['h168']['block3d']['n']==4
+    assert summary(rows)['replicate'] is None
+    for i in (2,3):
+        key=f'2026-12-28-{i}'
+        rows[key]={**plan(key),'h168':[168,321]}
+    assert summary(rows)['block3d_cohorts']['all_slots']['h168']['n']==2
+    assert summary(rows)['block3d_cohorts']['legacy_bonus']['h168']['n']==4
+    assert summary(rows)['replicate'] is None
     del rows[key]
     assert summary(rows)['replicate'] is None
     rows=update({},[('pilot',now-timedelta(hours=23),100)],now)

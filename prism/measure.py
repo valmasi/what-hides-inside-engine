@@ -5,7 +5,7 @@ from pathlib import Path
 from statistics import median
 from urllib import request,parse
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from plan import plan,STYLES,LONDON,BLOCK_STYLE
+from plan import plan,STYLES,LONDON,BLOCK_STYLE,block_only
 CHANNEL='UC0FOZ86bR7OBY23XxuI95ww'
 def get_public():
     cred=json.loads(os.environ['DIARY_OAUTH'])
@@ -62,7 +62,18 @@ def summary(rows):
             stats[style]=dict(n=len(sample),median_views=median(views) if sample else None,
                               slots=len({v['hour'] for v in sample}),topics=len({v['lane'] for v in sample}))
         result[age]=stats
-    # Only use complete four-day blocks for style decisions. Each pair of
+    # Do not pool the historical fixed afternoon experiment with the new all-slot policy.
+    from datetime import date
+    cohorts={'legacy_bonus':{},'all_slots':{}}
+    for cohort in cohorts:
+        for age in ('h24','h168'):
+            sample=[v for k,v in rows.items() if k!='pilot' and v['style']==BLOCK_STYLE and age in v
+                    and block_only(date.fromisoformat(k[:10]),v['hour'])==(cohort=='all_slots')]
+            vals=[v[age][1] for v in sample]
+            cohorts[cohort][age]=dict(n=len(sample),median_views=median(vals) if vals else None,
+                                      slots=len({v['hour'] for v in sample}),topics=len({v['lane'] for v in sample}))
+    result['block3d_cohorts']=cohorts
+    # Only use complete historical four-day blocks for style decisions. Each pair of
     # style, subject and time occurs once in each balanced block.
     from plan import START
     from datetime import date
