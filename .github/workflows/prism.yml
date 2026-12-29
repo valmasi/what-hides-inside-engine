@@ -126,6 +126,7 @@ jobs:
           test ! -e PAUSE && test ! -e prism/PAUSE
           bash prism/setup.sh
           python -m pip install --quiet --disable-pip-version-check 'faster-whisper==1.2.1'
+      # Calibration also exercises the exact PCM-to-ASR path used in production.
       - name: Validate real audio-review route with good and defective narration
         env:
           MYDIARY_AUDIO_REVIEW_KEY: ${{ secrets.MYDIARY_AUDIO_REVIEW_KEY }}

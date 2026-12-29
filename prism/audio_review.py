@@ -60,11 +60,19 @@ def technical(path,duration):
         raise ValueError('Wrong loudness, clipped or missing audio')
     return True
 
+def read_pcm(path):
+    # FFmpeg has already decoded to 16 kHz mono PCM; do not decode twice
+    # through PyAV, whose av.open keywords vary between releases.
+    import numpy as np
+    audio_seconds(path)
+    with wave.open(str(path),'rb') as f:
+        return np.frombuffer(f.readframes(f.getnframes()),dtype='<i2').astype(np.float32)/32768.0
+
 def whisper(path):
     from faster_whisper import WhisperModel
     # No script supplied to ASR, no paid service, no GPU.
     model=WhisperModel('small.en',device='cpu',compute_type='int8',cpu_threads=4)
-    segments,_=model.transcribe(str(path),language='en',beam_size=5,word_timestamps=True,
+    segments,_=model.transcribe(read_pcm(path),language='en',beam_size=5,word_timestamps=True,
                                 condition_on_previous_text=False,vad_filter=False)
     result=[]
     for segment in segments:
