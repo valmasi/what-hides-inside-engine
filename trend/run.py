@@ -185,6 +185,8 @@ def cmd_plan(a) -> None:
     if done >= due and not a.force:
         state["log"].append(f"nothing due ({done} of {due} posts made today)")
         return save(state)
+    if cfg.get("writer") == "desk":
+        return from_queue(state, cfg, now)
     if not practice() and ord(ep_id[-1]) - ord("a") >= 8 and not a.force:
         state["log"].append("too many attempts today")
         return save(state)
@@ -347,6 +349,46 @@ def cmd_plan(a) -> None:
             raise
     state["log"].append("no candidate passed")
     save(state)
+
+
+QUEUE = REC / "queue"
+
+
+def from_queue(state: dict, cfg: dict, now: dt.datetime) -> None:
+    """Owner 2026-12-29 ("like Matchstick"): the Short was written, fact-checked, edited and previewed by the morning desk
+    session on the owner's Claude plan (trend/desk.py). Here: a free trend scan for the desk, then the oldest queued Short
+    is built for rendering. No paid writing; only the final picture review after the render calls the API."""
+    try:  # free: YouTube Data API + Google Trends (the paid social scan stays off); the desk reads it tomorrow
+        res = scan.run({**cfg, "social_scan": False}, now)
+        REC.mkdir(parents=True, exist_ok=True)
+        (REC / "scan_latest.json").write_text(json.dumps(res, indent=1, ensure_ascii=False))
+    except Exception as e:  # noqa: BLE001 - the scan only helps tomorrow's writing
+        state["log"].append(f"trend scan failed ({type(e).__name__})")
+    write.LOOK = "blocks"
+    for f in sorted(QUEUE.glob("*.json")) if QUEUE.exists() else []:
+        d = json.loads(f.read_text(encoding="utf-8"))
+        plan, chk, item, ed = d["plan"], d["factcheck"], d["item"], d.get("editorial") or {}
+        blocks.fill(plan)
+        errs = write.lint(plan)
+        dest = QUEUE / ("broken" if errs else "used")
+        dest.mkdir(exist_ok=True)
+        f.rename(dest / f"{state['ep_id']}-{f.name}")
+        if errs:
+            state["log"].append(f"queued Short {f.name} fails the structure check: " + "; ".join(errs)[:300])
+            continue
+        folder = Path("episodes") / state["ep_id"]
+        visuals = blocks.visuals_from(plan)
+        write.build_episode(plan, chk, item, state["ep_id"], ROOT / folder, visuals, now)
+        state["editorial"] = {"ok": True, "question": plan.get("question"), "answer": plan.get("answer"),
+                              "answer_sentence": ed.get("answer_sentence", ""), "by": "desk (independent editor agent)"}
+        (ROOT / folder / "editorial.json").write_text(json.dumps({**state["editorial"], "review": ed}, indent=1, ensure_ascii=False))
+        state.update(route="animate", item=item, folder=str(folder).replace("\\", "/"), title=plan["title"], cover=plan["cover"],
+                     hero=visuals[0], scan_counts={"queue": 1})
+        state["log"].append(f"from the desk queue: {f.name}")
+        return save(state)
+    state["log"].append("desk queue is empty: nothing to post (the morning desk task fills it)")
+    state["scan_counts"] = {"queue": 0}
+    return save(state)
 
 
 def cmd_build(a) -> None:
