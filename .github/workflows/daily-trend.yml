@@ -1,106 +1,52 @@
-name: Daily trend Short
-run-name: Daily trend Short${{ inputs.test_plan && ' (test)' || '' }}${{ inputs.dry_run && ' (dry run)' || '' }}
-# Owner 2026-12-15: twice a day, find the most-viewed videos of the last 24 h (YouTube, TikTok, Instagram, X), then
-# re-share official public-domain footage or make an original dossier-style animated Short on the story, and post it
-# on What Hides Inside on its own. Everything happens on this runner; videos and pictures are never kept.
-# Public run page: progress lines only. Scripts, review links and the daily report go to the PRIVATE studio repo.
+name: What Hides Inside investigations
 on:
   schedule:
-    - cron: "23 * * * *"   # hourly check-in: posts when a slot is due (from 11:00 UTC; 1 a day) and not yet made;
-                           # GitHub can start scheduled runs hours late, so fixed times alone were unreliable
+    - cron: '23 9,12,14 * * *'
+  push:
+    branches: [main]
+    paths: ['dispatch/launch.json']
   workflow_dispatch:
     inputs:
-      test_plan: {description: "Private test plan (path in the studio repo): build + render only, no upload", default: ""}
-      dry_run: {description: "Scan + write + render, but do not upload", type: boolean, default: false}
-      force: {description: "Make a Short even if no slot is due (use with dry_run for a practice run)", type: boolean, default: false}
-      resume_episode: {description: "Re-render + publish an already written episode folder (e.g. episodes/T-20261216-b)", default: ""}
-      replace_video: {description: "With resume_episode: set this earlier video id to private after the new one is up", default: ""}
-permissions: {contents: read}
-concurrency: {group: daily-trend, cancel-in-progress: false}
+      check_only:
+        description: Verify only, without uploading
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: daily-trend
+  cancel-in-progress: false
 jobs:
-  short:
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
+  documentary:
+    if: github.repository == 'valmasi/what-hides-inside-engine' && github.event.repository.private == false && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 315
     environment: publish
-    env:
-      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-      RUNWAYML_API_SECRET: ${{ secrets.RUNWAYML_API_SECRET }}
-      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-      YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
-      YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
-      YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-      YT_CHANNEL_ID: ${{ secrets.YT_CHANNEL_ID }}
-      STUDIO_GATEWAY_URL: ${{ secrets.STUDIO_GATEWAY_URL }}
-      STUDIO_UPLOAD_TOKEN: ${{ secrets.STUDIO_UPLOAD_TOKEN }}
-      RENDER_CONCURRENCY: "4"
-      TEST_PLAN: ${{ inputs.test_plan }}
-      RESUME: ${{ inputs.resume_episode }}
-      DRY_RUN: ${{ inputs.dry_run }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: ./.github/actions/private-data
         with: {deploy_key: "${{ secrets.DATA_DEPLOY_KEY }}"}
       - uses: actions/setup-python@v5
-        with: {python-version: "3.12", cache: pip}
-      - run: pip install -q -r requirements.txt -r requirements-trend.txt && sudo apt-get install -y -qq ffmpeg > /dev/null
-      - uses: actions/setup-node@v4
-        with: {node-version: "22", cache: npm, cache-dependency-path: animation/package-lock.json}
-      - name: Animation tools (mechanism cutaways are written, compiled and previewed while planning)
-        run: (cd animation && npm ci --no-audit --no-fund > /dev/null && npx remotion browser ensure > /dev/null) && python scripts/prep_frames.py
-      - name: Find today's trend and plan the Short
-        id: plan
+        with: {python-version: '3.11'}
+      - run: python -m pip install -q PyYAML google-api-python-client google-auth
+      - name: Check identity, day, permissions, research and independent review
+        id: desk
+        env: &youtube
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_CHANNEL_ID: ${{ secrets.YT_CHANNEL_ID }}
+        run: python -m dispatch.release check
+      - name: Render approved scenes on the standard CPU runner
+        if: steps.desk.outputs.ready == 'yes'
         run: |
-          mkdir -p build/trend
-          if [ -n "$RESUME" ]; then
-            python -m trend.run resume --folder "$RESUME"
-          elif [ -n "$TEST_PLAN" ]; then
-            python -m trend.run build --plan "private/$TEST_PLAN" --id "T-test-$(date -u +%Y%m%d%H%M)"
-          else
-            python -m trend.run plan ${{ inputs.force && '--force' || '' }}
-          fi
-      - uses: actions/cache@v4
-        if: steps.plan.outputs.route == 'animate'
-        with:
-          path: |
-            .cache/tts
-            ~/.cache/huggingface
-          key: voice-${{ hashFiles('requirements-voice.txt') }}-${{ github.run_id }}
-          restore-keys: voice-${{ hashFiles('requirements-voice.txt') }}-
-      - name: Render (narration, picture, captions, QA)
-        if: steps.plan.outputs.route == 'animate'
-        run: |
-          bash scripts/setup_render.sh > /dev/null
-          (cd animation && npx tsc --noEmit)
-          set -o pipefail
-          python scripts/prep_frames.py
-          bash scripts/render_episode.sh "${{ steps.plan.outputs.episode }}" > build/render.log 2>&1 || { tail -5 build/render.log | grep -iE "error|fail" || true; exit 1; }
-          grep -E "^(narrate_s|sound_s|remotion_render_s)=" build/render.log || true
-          (cd animation && npx remotion still src/index.ts DossierCover ../build/trend/cover.png --props=../build/trend/cover_props.json --log=error)
-          ffmpeg -y -hide_banner -loglevel error -i build/trend/cover.png -q:v 3 build/trend/cover.jpg
-          cp build/trend/cover.jpg "build/${{ steps.plan.outputs.ep_id }}/thumb_dossier.jpg"
-      - name: Publish (public, on its own; QA must pass)
-        id: publish
-        if: steps.plan.outputs.route == 'animate' || steps.plan.outputs.route == 'reshare'
-        run: python -m trend.run publish ${{ (inputs.dry_run || inputs.test_plan) && '--dry-run' || '' }} ${{ inputs.replace_video && format('--replace {0}', inputs.replace_video) || '' }}
-      - name: Repair (redraw or cut scenes the visual review failed, re-render, publish)
-        if: steps.publish.outputs.repair == 'true'
-        run: |
-          python -m trend.run dropscenes
-          rm -rf "build/${{ steps.plan.outputs.ep_id }}/frames"
-          set -o pipefail
-          bash scripts/render_episode.sh "${{ steps.plan.outputs.episode }}" > build/render2.log 2>&1 || { tail -5 build/render2.log | grep -iE "error|fail" || true; exit 1; }
-          python -m trend.run publish ${{ (inputs.dry_run || inputs.test_plan) && '--dry-run' || '' }} ${{ inputs.replace_video && format('--replace {0}', inputs.replace_video) || '' }}
-      - name: Private review copy (test and dry runs only)
-        if: always() && (inputs.dry_run || inputs.test_plan) && steps.plan.outputs.route == 'animate'
-        run: |
-          python -m studio.cli publish-preview "${{ steps.plan.outputs.episode }}" --run-id "${{ github.run_id }}" > /dev/null 2>&1 || echo "::warning::preview upload failed"
-          B="build/${{ steps.plan.outputs.ep_id }}"
-          mkdir -p private/records/reviews
-          { echo "## ${{ steps.plan.outputs.ep_id }} — trend run ${{ github.run_id }}"; echo; cat "$B/qa.txt" 2>/dev/null | tail -25; echo;
-            echo "**Private review link (7 days):** $(cat "$B/review_link.txt" 2>/dev/null)"; } > "private/records/reviews/trend-${{ github.run_id }}.md"
-      - name: Daily report (private)
-        if: always()
-        run: |
-          python -m trend.run report || true
-          cd private && git add records episodes && (git diff --cached --quiet || (git commit -qm "Daily trend run ${{ github.run_id }}" && for i in 1 2 3 4 5 6; do git pull -q --rebase && git push -q && break; sleep $((i * 7)); done))
-          echo "Report written to the private studio repo (records/trends/daily/)." >> "$GITHUB_STEP_SUMMARY"
+          bash prism/setup.sh
+          sudo apt-get install -y -qq fonts-liberation > /dev/null
+          python -m pip install -q 'bpy==4.3.0' 'numpy==1.26.4'
+          python -m dispatch.film
+      - name: Recheck, reserve the date, upload privately and schedule for London
+        if: steps.desk.outputs.ready == 'yes' && inputs.check_only != true
+        env: *youtube
+        run: python -m dispatch.release publish
