@@ -49,6 +49,8 @@ def run():
     check(meta.get('file')=='mydiary-'+day+'.mp4','Wrong master or calibration')
     check(meta.get('sha256')==hashlib.sha256(f.read_bytes()).hexdigest(),'Master mismatch')
     check(hashlib.sha256(m.read_bytes()).hexdigest()==os.environ['REVIEW_DIGEST'],'Review mismatch')
+    from audio_gate import verify as verify_audio
+    verify_audio(m.parent,day)
     desc=meta['description']+'\n\nFurther reading\n'+'\n'.join(sources)+'\n\n'+stamp+'   #Shorts'
     check(18<=len(title)<=68 and '?' in title and '#' not in title and len(desc.encode())<4900 and not re.search('[<>]',title+desc),'Invalid metadata')
     clip=f.read_bytes()

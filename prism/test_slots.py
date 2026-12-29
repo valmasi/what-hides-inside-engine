@@ -71,7 +71,7 @@ def tests():
             Path('release').mkdir()
             Path('release/short.mp4').write_bytes(shot)
             m=Path('release/meta.json')
-            for day in ('2026-12-22-4','2026-12-22-5','2026-12-23-5','2026-12-28-2','2026-12-28-3'):
+            for day in ('2026-12-22-4','2026-12-22-5','2026-12-23-5','2026-12-28-2','2026-12-28-3','2026-12-30-2'):
                 os.environ['SLOT']=day
                 sn['description']='My Diary • '+day
                 meta=dict(day=day,title=title,tags=['shadow','light'],description='Example',duration=26 if day=='2026-12-22-5' else 55,sources=['https://a.example/','https://b.example/'],file='mydiary-'+day+'.mp4',sha256=hashlib.sha256(shot).hexdigest(),**plan(day))
@@ -91,6 +91,18 @@ def tests():
                         except SystemExit as e:assert str(e)=='Wrong date or duration'
                         else:raise AssertionError('Out-of-range release allowed')
                 m.write_text(json.dumps(meta))
+                from audio_gate import required, CHECKS, MODEL, VERSION
+                if required(day):
+                    os.environ['REVIEW_DIGEST']=hashlib.sha256(m.read_bytes()).hexdigest()
+                    proof_file=m.parent/'audio_review.json'
+                    with patch.object(publish,'active',return_value=True),patch.object(publish,'send',side_effect=AssertionError):
+                        try:publish.run()
+                        except ValueError as e:assert str(e)=='Missing audio-review evidence'
+                        else:raise AssertionError('Upload allowed without audio proof')
+                    proof=dict(version=VERSION,status='passed',model=MODEL,day=day,
+                               master_sha256=meta['sha256'],meta_sha256=os.environ['REVIEW_DIGEST'],
+                               asr_wer=.02,audio_wer=.05,checks=dict.fromkeys(CHECKS,True))
+                    proof_file.write_text(json.dumps(proof))
                 for test,why in [('normal',None),('below_cap',None),('duplicate',None),('channel','Channel ID mismatch'),('title','Duplicate title'),('cap','Daily limit reached'),('stale','Outside London slot'),('digest','Review mismatch')]:
                     calls=[]
                     os.environ['REVIEW_DIGEST']='bad' if test=='digest' else hashlib.sha256(m.read_bytes()).hexdigest()

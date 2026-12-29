@@ -56,6 +56,8 @@ def evaluate(folder,key,form):
               and 2<=views.count('studio')<=len(views)//2
               and 2*sum(b-a for a,b,v in zip(cuts,cuts[1:],views) if v=='studio')<=cuts[-1]):
         raise ValueError('Expected hybrid cut')
+    from audio_gate import verify as verify_audio
+    verify_audio(folder,key)
     points=score(form,sha)
     return points,hashlib.sha256(data).hexdigest()
 

@@ -24,6 +24,7 @@ jobs:
           sparse-checkout: |
             /prism/plan.py
             /prism/publish.py
+            /prism/audio_gate.py
             /prism/reviewed/
             /PAUSE
             /prism/PAUSE
@@ -52,6 +53,13 @@ jobs:
         if: steps.review.outputs.run != ''
         with:
           name: prism-review
+          path: release
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.review.outputs.run }}
+      - uses: actions/download-artifact@v4
+        if: steps.review.outputs.run != ''
+        with:
+          name: prism-audio-review
           path: release
           github-token: ${{ github.token }}
           run-id: ${{ steps.review.outputs.run }}

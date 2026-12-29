@@ -51,7 +51,7 @@ def tests():
     cuts=[0,75,171]+list(range(249,1600,90))
     assert len(cuts)==19
     samples=[np.zeros(24000) for _ in range(18)]
-    for key in [f'{date}-{slot}' for date in ('2026-12-24','2026-12-28') for slot in range(1,6)]:
+    for key in [f'{date}-{slot}' for date in ('2026-12-24','2026-12-28','2026-12-30') for slot in range(1,6)]:
         spec=plan(key)
         views=['block3d']*18 if spec['style']=='block3d' else ['studio','style','studio']+['style']*15
         ep=dict(**spec,views=views,shots=['Sample']*18,beats=[0]*18,angle='evergreen',subject='test',
@@ -75,13 +75,21 @@ def tests():
         assert .001<np.max(abs(track))<.1
         with TemporaryDirectory() as td:
             folder=Path(td)
-            (folder/'short.mp4').write_bytes(b'fixture')
-            sha=hashlib.sha256(b'fixture').hexdigest()
+            fixture=b'0000ftyp'+bytes(110000)
+            (folder/'short.mp4').write_bytes(fixture)
+            sha=hashlib.sha256(fixture).hexdigest()
             data=dict(day=key,file='mydiary-'+key+'.mp4',sha256=sha,duration=cuts[-1]/30,
                       **spec,**hybrid.record(ep,cuts,30,samples,24000))
             raw=json.dumps(data).encode()
             (folder/'meta.json').write_bytes(raw)
             form=dict(valid,sha256=sha)
+            from audio_gate import required, CHECKS, MODEL, VERSION
+            if required(key):
+                rejects(evaluate,folder,key,form)
+                proof=dict(version=VERSION,status='passed',model=MODEL,day=key,
+                           master_sha256=sha,meta_sha256=hashlib.sha256(raw).hexdigest(),
+                           asr_wer=.02,audio_wer=.05,checks=dict.fromkeys(CHECKS,True))
+                (folder/'audio_review.json').write_text(json.dumps(proof))
             assert evaluate(folder,key,form)==(100,hashlib.sha256(raw).hexdigest())
             if spec['style']=='block3d':
                 (folder/'meta.json').write_text(json.dumps(dict(data,views=['block3d']*17+['studio'])))

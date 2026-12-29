@@ -14,6 +14,8 @@ jobs:
     if: github.repository == 'valmasi/what-hides-inside-engine' && github.event.repository.private == false && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    outputs:
+      day: ${{ steps.plan.outputs.day }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -26,6 +28,7 @@ jobs:
         id: plan
         run: |
           python -I prism/test_slots.py
+          python prism/test_audio_review.py
           if test -f prism/PAUSE || test -f PAUSE; then exit 0; fi
           mapfile -t changed < <(git diff --name-only HEAD^ HEAD -- prism/episodes/)
           if (( ${#changed[@]} == 0 )); then exit 0; fi
@@ -66,3 +69,64 @@ jobs:
             meta.json
           retention-days: 1
           if-no-files-found: error
+
+  audio-review:
+    needs: render
+    if: needs.render.result == 'success' && needs.render.outputs.day != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /prism/audio_review.py
+            /prism/audio_gate.py
+            /PAUSE
+            /prism/PAUSE
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Prepare independent CPU audio checks
+        run: |
+          test ! -e PAUSE && test ! -e prism/PAUSE
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg >/dev/null
+          python -m pip install --quiet --disable-pip-version-check 'faster-whisper==1.2.1'
+      - uses: actions/download-artifact@v4
+        with:
+          name: prism-review
+          path: audio-master
+      - name: Review the actual final soundtrack
+        env:
+          MYDIARY_AUDIO_REVIEW_KEY: ${{ secrets.MYDIARY_AUDIO_REVIEW_KEY }}
+          DAY: ${{ needs.render.outputs.day }}
+        run: python prism/audio_review.py audio-master "$DAY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prism-audio-review
+          path: audio-master/audio_review.json
+          retention-days: 1
+          if-no-files-found: error
+  audio-calibration:
+    needs: render
+    if: needs.render.result == 'success' && needs.render.outputs.day == '' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Prepare calibration tools
+        run: |
+          test ! -e PAUSE && test ! -e prism/PAUSE
+          bash prism/setup.sh
+          python -m pip install --quiet --disable-pip-version-check 'faster-whisper==1.2.1'
+      - name: Validate real audio-review route with good and defective narration
+        env:
+          MYDIARY_AUDIO_REVIEW_KEY: ${{ secrets.MYDIARY_AUDIO_REVIEW_KEY }}
+        run: python prism/calibrate_audio.py

@@ -151,6 +151,9 @@ def render(day,preview):
     print('QA passed',len(beats),'shots',length,'seconds',flush=True)
     if not preview:
         metadata={k:ep[k] for k in ['title','description','sources','tags','style','lane','query','hypothesis']}|{'day':day,'duration':length}
-        if v2:metadata.update(hybrid.record(ep,offsets,FPS,takes,SR))
+        if v2:
+            metadata.update(hybrid.record(ep,offsets,FPS,takes,SR))
+            from audio_gate import required
+            if required(day):metadata['narration_script']=[spoken for spoken,_,_ in beats]
         Path('meta.json').write_text(json.dumps(metadata))
 if __name__=='__main__':render(sys.argv[1],'--preview' in sys.argv)
