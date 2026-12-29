@@ -100,15 +100,26 @@ def day_spend(date: str) -> float:
     return float(json.loads(f.read_text()).get(date, 0.0)) if f.exists() else 0.0
 
 
+EDITS = 3  # fixes a script gets after a rejected editorial review
+
+
+def keep_rejected(ep_id: str, body: dict) -> None:
+    """Rejected drafts are kept (private repo), so a bad run can be studied without paying for a new one."""
+    rej = REC / "rejected"
+    rej.mkdir(parents=True, exist_ok=True)
+    (rej / f"{ep_id}-{len(list(rej.glob(ep_id + '-*')))}.json").write_text(json.dumps(body, indent=1, ensure_ascii=False), encoding="utf-8")
+
+
 def editorial_gate(plan: dict, lib: list, ids: set, log: list, fix: bool, approved: dict | None = None) -> tuple[dict, dict | None]:
     """Owner's editorial rules (2026-12-20): an independent editor checks the central question, that every beat serves
     it, the arc, the reasons behind facts, no gaps, no decorative scenes and pictures that demonstrate the words.
-    fix=True allows two edits (an edit costs a fraction of a new script), then one free cut of the beats still flagged,
+    fix=True allows three edits, of which only the first may search the web (and only for a missing reason: searching is
+    what makes an edit dear, and a new script costs more than all the later edits), then one free cut of the beats still flagged,
     each followed by a full review that knows what was asked for last time (approved = the version that already passed,
     when later fixes changed it); returns (plan, review) with review None when the script is rejected."""
     r: dict = {}
     before, problems = approved, ""
-    for rnd in range(3 if fix else 1):
+    for rnd in range(EDITS + 1 if fix else 1):
         r = write.editorial_review(plan, lib, before, problems)
         coloured = write.apply_colour(plan, r)
         if coloured:
@@ -121,9 +132,9 @@ def editorial_gate(plan: dict, lib: list, ids: set, log: list, fix: bool, approv
             continue
         before, problems = plan, write.editorial_feedback(r)
         log.append(f"editorial review {rnd + 1} rejected: " + problems[:900])
-        if not fix or rnd == 2:
+        if not fix or rnd == EDITS:
             break
-        fixed = write.edit_for_editorial(plan, problems, lib)
+        fixed = write.edit_for_editorial(plan, problems, lib, rnd == 0 and write.needs_a_reason(r))
         write.auto_colour(fixed)
         if write.lint(fixed, ids):
             fixed = write.revise(fixed, "Structural problems: " + "; ".join(write.lint(fixed, ids)), lib)
@@ -222,7 +233,7 @@ def cmd_plan(a) -> None:
             write.RECORDS.update({p["id"]: " ".join([p.get("caption", ""), p.get("label", ""), p.get("credit", "")]).lower() for p in lib})
             plan = write.write(item, now, lib)
             write.auto_colour(plan)
-            for _ in range(2):
+            for _ in range(3):  # a structural fix costs about $0.06, a new script about $0.45
                 errs = write.lint(plan, ids)
                 if not errs:
                     break
@@ -234,6 +245,7 @@ def cmd_plan(a) -> None:
             # editorial review BEFORE the fact-check: the editor may reword, so the fact-check sees the final words
             plan, ed = editorial_gate(plan, lib, ids, state["log"], fix=True)
             if not ed:
+                keep_rejected(ep_id, {"plan": plan, "editorial": state["log"][-(EDITS + 2):]})
                 state["skipped"].append({"topic": item["topic"], "why": "failed the editorial review (question / logic / scenes)"})
                 continue
             narr_ok, approved = [b["narration"] for b in plan["beats"]], plan
@@ -242,10 +254,7 @@ def cmd_plan(a) -> None:
                 chk = write.factcheck(plan)
                 if chk.get("ok") and all(c["verdict"] != "unsupported" for c in chk["claims"]):
                     break
-                rej = REC / "rejected"
-                rej.mkdir(parents=True, exist_ok=True)
-                (rej / f"{ep_id}-{len(list(rej.glob(ep_id + '-*')))}.json").write_text(
-                    json.dumps({"plan": plan, "factcheck": chk}, indent=1, ensure_ascii=False))
+                keep_rejected(ep_id, {"plan": plan, "factcheck": chk})
                 problems = write.feedback_from(chk)
                 state["log"].append("fact-check rejected a draft: " + problems[:300])
                 chk = None

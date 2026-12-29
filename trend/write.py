@@ -189,9 +189,11 @@ E7. THE PICTURE DEMONSTRATES THE WORDS: each beat's picture shows exactly what t
 E8. NO GAPS: never make the viewer infer a missing step. If B follows from A, say why. Read the script as a viewer who
     knows nothing: every 'so', 'that is why' and 'which is how' must be earned by what came before.
     Plan this BEFORE you write: list the chain of reasons from the question to the answer (A happens because B, B
-    because C) until a 12-year-old would stop asking why, and research a source for every link, the basic science
-    included (why hot water rises, why a hollow shell floats). If the chain needs more than four middle beats, ask a
-    narrower question. One link per beat, in order; cut dates, names and figures that are not a link in the chain.
+    because C) and research a source for every link. WHERE THE CHAIN STOPS: at a plain, sourced property of the world
+    that a 12-year-old accepts when told ("a ball has the least surface of any shape", "bright light dazzles eyes set
+    for the dark"). State it as a full sentence and stop; its own deeper cause is another video. If the chain needs more
+    than three links, ask a narrower question: 'how' and 'what for' questions close, 'why does nature' ones rarely do.
+    One link per beat, in order; cut dates, names and figures that are not a link in the chain.
     Then check each scene: with the sound off, does something in it DO what the sentence says?
 E9. The revelation answers the opening question clearly and accurately, in words a muted viewer can read in the
     captions. A Short that ends without answering its question is not finished.
@@ -395,7 +397,8 @@ def lint(plan: dict, lib_ids: set | None = None) -> list[str]:
         cw = lambda t: {w for w in re.findall(r"[a-z0-9']+", t.lower()) if w not in stop and len(w) > 2}
         last = re.split(r"(?<=[.?!])\s+", plan["beats"][-1]["narration"].strip())[-1]
         if cw(first) and len(cw(first) & cw(last)) / len(cw(first)) < 0.15:
-            errs.append("the last sentence must echo the hook's key words so the Short loops back to its start")
+            errs.append("the last sentence must echo the hook's key words so the Short loops back to its start: "
+                        "put at least one of these words in it: " + ", ".join(sorted(cw(first))))
     for i, b in enumerate(plan["beats"]):
         if len(b["narration"].split()) > 20:
             errs.append(f"beat {i + 1}: {len(b['narration'].split())} words (max 20: a picture change at least every ~6 s)")
@@ -625,6 +628,21 @@ strictly against these rules, as a viewer who knows nothing about the topic:
    video cannot say everything, so judge only what THIS question needs. List problems plainly, naming the beat."""
 
 
+# 25-29 Dec 2026: each reason the writer supplied was itself sent back as a "fact without its reason" (why is a drop
+# round? least surface. why does a ball have the least surface? ...), so no script could ever finish.
+WHERE_WHY_STOPS = """
+WHERE THE CHAIN OF REASONS STOPS (how to judge rules 4 and 9):
+- A gap is a step the viewer needs in order to follow the answer to the CENTRAL question and that the script never says.
+  The test: could a viewer who believes every sentence still not see why the answer follows? Then it is a gap: report it.
+- A reason the script gives is an answer, not a new fact in need of its own reason. Do not ask for the cause of a cause:
+  a plain property of the world ("a ball has the least surface of any shape", "bright light dazzles eyes set for the
+  dark") closes the chain once it is stated.
+- The hook asks and the revelation repeats: neither owes a reason the beats between them already gave. A step said in
+  the beat just before or just after is said.
+- Still report: two sentences that do not join, a 'so' or 'that is why' nothing earned, the central claim resting only on
+  "experts say", a term the answer depends on that is never put in plain words, and side facts."""
+
+
 SECOND_LOOK = """
 THIS IS A SECOND LOOK at a script you reviewed before. 'previous_problems' is what you asked for then ('' = you approved
 it, and it was edited afterwards). Every rule above still applies in full. First check that each earlier problem is
@@ -673,7 +691,7 @@ def editorial_review(plan: dict, lib: list[dict], before: dict | None = None, pr
         for shown, b in zip(beats, plan["beats"]):
             shown["changed"] = _beat_key(b) not in seen
         body["previous_problems"] = problems
-    system = EDITORIAL_REVIEW + (blocks.EDITOR if is3d() else "") + (SECOND_LOOK if before else "")
+    system = EDITORIAL_REVIEW + WHERE_WHY_STOPS + (blocks.EDITOR if is3d() else "") + (SECOND_LOOK if before else "")
     for attempt in range(2):
         try:
             r = llm.ask(system, json.dumps(body, ensure_ascii=False), EDITORIAL_SCHEMA, effort="medium",
@@ -722,26 +740,39 @@ def editorial_feedback(r: dict) -> str:
     return "\n".join(dict.fromkeys(out))
 
 
-def edit_for_editorial(plan: dict, feedback: str, lib: list[dict]) -> dict:
+def needs_a_reason(review: dict) -> bool:
+    """Does the editor miss a reason or a step (which may need looking up), or only better pictures and cuts?"""
+    return bool(review.get("missing_links") or review.get("unexplained_facts") or not review.get("answered")
+                or any(x.get("needs_inference") for x in review.get("beats", [])))
+
+
+NO_LOOKUP = ("MISSING REASONS: use only the script's claims (their 'support' text). You cannot look anything up now, so add "
+             "no new facts, claims or sources. If the claims do not give a reason the editor asked for, delete the sentence that "
+             "raises it, or narrow 'question', 'answer', title and hook together to what the claims do explain.\n")
+
+
+def edit_for_editorial(plan: dict, feedback: str, lib: list[dict], lookup: bool = True) -> dict:
     """Fix what the editor flagged: reword narration to supply the missing 'why' and logical links, reorder beats into
     the arc, drop beats that do not serve the question, change pictures. A missing reason that is not in the claims may
     be looked up and added with its source (without that the editor's request could not be met); the fact-check runs
-    afterwards on the result."""
+    afterwards on the result. lookup=False: work from the claims alone, at about a third of the price (searching is most
+    of the cost of an edit)."""
     system = ("You edit an educational Shorts script to pass an editorial review. Fix every problem listed: supply each "
               "missing logical link and each missing 'why', reorder beats into hook -> context -> explanation/evidence -> revelation, delete beats or scenes that do "
               "not serve the central question (including unrelated mechanism cutaways and decorative animations), change a "
               "beat's picture so it demonstrates its words, and make the last beat state the answer clearly. You may sharpen "
               "'question' and 'answer'. Drop any claim whose beat you delete.\n"
-              "MISSING REASONS: use the script's claims (their 'support' text) first. If the reason is not there, look it up "
+              + ("MISSING REASONS: use the script's claims (their 'support' text) first. If the reason is not there, look it up "
               "and add it as a new claim with its source, under the ACCURACY rules below; never write a reason you have not "
               "sourced. Add new facts only for a reason the editor asked for. If no good source gives it, narrow the "
-              "question so that it is no longer needed.\n"
+              "question so that it is no longer needed.\n" if lookup else NO_LOOKUP) +
               "ROOM: the word limits still hold, so say the reason in a few plain words ('because ...') and cut a weaker "
               "detail (a date, a name, a figure) to make space. Leave beats the editor did not mention exactly as they are, "
               "unless a neighbour's change breaks the link. Keep every structural rule below. Return the full script as "
-              "JSON.\n" + style() + "\n" + ACCURACY)
+              "JSON.\n" + style() + ("\n" + ACCURACY if lookup else ""))
     prompt = _lib_block(lib) + "Script:\n" + _script(plan) + "\n\nEditorial problems to fix:\n" + feedback
-    return _done(llm.ask(system, prompt, plan_schema(), search=2, fetch=1, effort="medium", max_tokens=32000, label="editorial fix"))
+    return _done(llm.ask(system, prompt, plan_schema(), search=2 if lookup else 0, fetch=0, effort="medium",
+                         max_tokens=32000, label="editorial fix"))
 
 
 def visuals_from(plan: dict, lib: list[dict], out: Path, boxes: dict | None = None) -> list[dict]:

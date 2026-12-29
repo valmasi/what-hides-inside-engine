@@ -89,24 +89,24 @@ def _flag(*beats):
                                             "needs_inference": False, "picture_demonstrates": False} for b in beats]}
 
 
-def test_gate_edits_twice_then_passes(monkeypatch):
-    _, ed, edits, _ = _gate(monkeypatch, [_flag(3), _flag(3), PASS])
-    assert ed["ok"] and edits == 2
+def test_gate_edits_three_times_then_passes(monkeypatch):
+    _, ed, edits, _ = _gate(monkeypatch, [_flag(3), _flag(3), _flag(3), PASS])
+    assert ed["ok"] and edits == 3
 
 
 def test_gate_cuts_a_beat_that_stays_bad_and_reviews_again(monkeypatch):
-    plan, ed, _, log = _gate(monkeypatch, [_flag(3), _flag(3), _flag(3), PASS])
+    plan, ed, _, log = _gate(monkeypatch, [_flag(3)] * 4 + [PASS])
     assert ed["ok"] and len(plan["beats"]) == 4 and "passed" in log[-1]
 
 
 @pytest.mark.parametrize("beat", [1, 5])
 def test_gate_never_cuts_the_hook_or_the_answer(monkeypatch, beat):
-    _, ed, _, _ = _gate(monkeypatch, [_flag(beat)] * 3)
+    _, ed, _, _ = _gate(monkeypatch, [_flag(beat)] * 4)
     assert ed is None
 
 
 def test_gate_still_rejects_when_the_cut_script_fails(monkeypatch):
-    _, ed, _, _ = _gate(monkeypatch, [_flag(3)] * 4)
+    _, ed, _, _ = _gate(monkeypatch, [_flag(3)] * 5)
     assert ed is None
 
 

@@ -187,7 +187,7 @@ def _gate(monkeypatch, reviews, fix=True, approved=None):
         seen.append((before, problems))
         return copy.deepcopy(reviews[len(seen) - 1])
 
-    def edit(plan, problems, _lib):
+    def edit(plan, problems, _lib, _lookup=True):
         edits.append(problems)
         return copy.deepcopy(plan)
     monkeypatch.setattr(run.write, "editorial_review", review)
@@ -205,17 +205,42 @@ def test_gate_hands_the_request_to_the_next_review(monkeypatch):
     assert ed and len(edits) == 1 and seen[0] == (None, "") and seen[1][0] and seen[1][1] == edits[0]
 
 
-def test_gate_still_rejects_after_three_reviews(monkeypatch):
-    ed, seen, edits = _gate(monkeypatch, [NO, NO, NO])
-    assert ed is None and len(seen) == 3 and len(edits) == 2
+def test_gate_still_rejects_after_the_last_edit(monkeypatch):
+    ed, seen, edits = _gate(monkeypatch, [NO] * 4)
+    assert ed is None and len(seen) == 4 and len(edits) == 3
 
 
 def test_unavailable_review_is_not_sent_to_the_writer_and_never_passes(monkeypatch):
     gone = {"ok": False, "unavailable": True, "problems": ["editorial review unavailable"], "beats": []}
     ed, _seen, edits = _gate(monkeypatch, [gone, PASS])
     assert ed and edits == []
-    ed, _seen, edits = _gate(monkeypatch, [gone, gone, gone])
+    ed, _seen, edits = _gate(monkeypatch, [gone] * 4)
     assert ed is None and edits == []
+
+
+def test_every_review_is_told_where_the_chain_of_reasons_stops(monkeypatch):
+    sent = _capture(monkeypatch)
+    write.editorial_review(_plan(), [])
+    write.editorial_review(_plan(), [], _plan(), "x")
+    assert all(write.WHERE_WHY_STOPS in s[0] and write.EDITORIAL_REVIEW in s[0] for s in sent)
+
+
+def test_edit_without_lookup_has_no_web_and_may_not_add_facts(monkeypatch):
+    sent = _capture(monkeypatch, _plan())
+    write.edit_for_editorial(_plan(), "Beat 3: say why", [], lookup=False)
+    system, _, k = sent[0]
+    assert k["search"] == 0 and k["fetch"] == 0 and write.NO_LOOKUP in system and write.ACCURACY not in system
+
+
+def test_only_the_first_edit_looks_things_up_and_only_for_a_reason(monkeypatch):
+    from trend import run
+    picture = {**PASS, "ok": False, "beats": [{"beat": 1, "serves_question": True, "picture_demonstrates": False}]}
+    for first, want in ((NO, [True, False, False]), (picture, [False, False, False])):
+        got = []
+        monkeypatch.setattr(run.write, "editorial_review", lambda *_a, f=first: copy.deepcopy(f))
+        monkeypatch.setattr(run.write, "edit_for_editorial", lambda p, _f, _l, lookup, g=got: g.append(lookup) or copy.deepcopy(p))
+        monkeypatch.setattr(run.write, "lint", lambda *_a: [])
+        assert run.editorial_gate(_plan(), [], set(), [], True)[1] is None and got == want
 
 
 def test_later_fixes_are_compared_with_the_approved_version(monkeypatch):
