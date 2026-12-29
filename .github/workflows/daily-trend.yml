@@ -31,7 +31,8 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: '3.11'}
       - run: python -m pip install -q PyYAML google-api-python-client google-auth
-      - name: Check identity, day, permissions, research and independent review
+      - run: python -m unittest dispatch.test_pipeline
+      - name: Check identity, day, permissions, research and evidence review
         id: desk
         env: &youtube
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
@@ -44,7 +45,8 @@ jobs:
         run: |
           bash prism/setup.sh
           sudo apt-get install -y -qq fonts-liberation > /dev/null
-          python -m pip install -q 'bpy==4.3.0' 'numpy==1.26.4'
+          python -m venv .cycles
+          .cycles/bin/python -m pip install -q 'bpy==4.3.0' 'numpy==1.26.4'
           python -m dispatch.film
       - name: Recheck, reserve the date, upload privately and schedule for London
         if: steps.desk.outputs.ready == 'yes' && inputs.check_only != true
