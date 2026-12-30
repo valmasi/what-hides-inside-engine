@@ -42,7 +42,7 @@ beats=[
     ('More encounters, more meteors!', ['Denser stream','More meteors!'],3.1),
     ('The Quadrantids have a narrow stream.', ['Quadrantids','A narrow debris stream'],3.35),
     ('So their peak lasts just hours.', ['A brief peak','Just hours'],3.2),
-    ('Try the night of January third to fourth.', ['Night of 3–4 January','Try the Quadrantids.'],3.75),
+    ('Try the early hours of January fourth.', ['Early hours of 4 January','Try the Quadrantids.'],4.1),
     ('City lights brighten the sky.', ['Bright city sky','Faint meteors can vanish.'],3.2),
     ('A darker sky reveals fainter meteors.', ['Away from bright lights,','spot fainter meteors.'],3.75)
 ]
