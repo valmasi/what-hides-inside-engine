@@ -15,18 +15,59 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
+      - name: Identify new build request
+        id: select
+        run: |
+          set -eu
+          file=$(git diff --name-only HEAD^ HEAD -- editor/request)
+          if [[ -z "$file" ]]; then exit 0; fi
+          [[ "$file" =~ ^editor/request/([0-9]{4}-[0-9]{2}-[0-9]{2}-(whi|2|3|test))\.json$ ]]
+          key=${BASH_REMATCH[1]}
+          [[ "$(TZ=Europe/London date +%F)" == "${key:0:10}" ]]
+          [[ "$(git diff --name-only --diff-filter=A HEAD^ HEAD -- editor/request)" == "$file" ]]
+          test ! -e PAUSE && test ! -e dispatch/PAUSE || exit 1
+          echo "key=$key" >> "$GITHUB_OUTPUT"
       - name: Prepare NVIDIA Nemotron Nano 4B
         run: |
           curl -fsSL --max-time 300 'https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-GGUF/resolve/main/NVIDIA-Nemotron3-Nano-4B-Q4_K_M.gguf' -o /tmp/nano.gguf
-          sha256sum /tmp/nano.gguf
-          docker pull ghcr.io/ggml-org/llama.cpp:server
-          docker run -d --name nano --cap-drop ALL -p 127.0.0.1:8089:8080 -v /tmp/nano.gguf:/nano.gguf:ro ghcr.io/ggml-org/llama.cpp:server -m /nano.gguf -c 6144 -np 1 -t 4 --host 0.0.0.0 --jinja --reasoning-budget 0
+          echo 'be5d9a656a51922f24f1f09a759cebb694e1f5d9728bf0ef9f8c972c5a0b5ef2  /tmp/nano.gguf' | sha256sum -c -
+          docker pull ghcr.io/ggml-org/llama.cpp@sha256:78a923e719db95803ffc5d1ab7f2c34e75eaebf12aad0d22e4eeb2ecc6d1c97c
+          docker run -d --name nano --cap-drop ALL -p 127.0.0.1:8089:8080 -v /tmp/nano.gguf:/nano.gguf:ro ghcr.io/ggml-org/llama.cpp@sha256:78a923e719db95803ffc5d1ab7f2c34e75eaebf12aad0d22e4eeb2ecc6d1c97c -m /nano.gguf -c 6144 -np 1 -t 4 --host 0.0.0.0 --jinja --reasoning-budget 0
           for i in {1..60}; do
             if curl -fs http://127.0.0.1:8089/health; then exit 0; fi
             sleep 1
           done
           docker logs nano | tail
           exit 1
-      - name: Test model with public fixture
+      - name: Validate the seven fields with a synthetic public fixture
+        if: steps.select.outputs.key == ''
+        run: python editor/preflight.py
+      - name: Read private build briefs
+        if: steps.select.outputs.key != ''
+        uses: actions/checkout@v4
+        with:
+          repository: valmasi/ai-animation-studio
+          ref: main
+          ssh-key: ${{ secrets.DATA_DEPLOY_KEY }}
+          path: private
+          sparse-checkout: |
+            records/nemotron
+            records/investigations/PAUSE
+            PAUSE
+          sparse-checkout-cone-mode: false
+      - name: Validate proposed film and return suggestions privately
+        if: steps.select.outputs.key != ''
+        env:
+          KEY: ${{ steps.select.outputs.key }}
         run: |
-          curl -fsS http://127.0.0.1:8089/v1/chat/completions -H 'Content-Type: application/json' -d '{"messages":[{"role":"user","content":"Give one short title about bubbles."}],"max_tokens":60,"chat_template_kwargs":{"enable_thinking":false}}' | python -c "import json,sys; print(json.load(sys.stdin)['choices'][0]['message'])"
+          set -eu
+          test ! -e private/PAUSE
+          test ! -e private/records/investigations/PAUSE
+          python editor/preflight.py "$KEY"
+          docker rm -f nano
+          cd private
+          git config user.name studio-bot
+          git config user.email studio-bot@users.noreply.github.com
+          git add -- "records/nemotron/results/$KEY.json"
+          git commit -qm "Record Nemotron editorial suggestions for $KEY"
+          git push -q origin HEAD:main
