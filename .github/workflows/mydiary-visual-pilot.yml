@@ -1,0 +1,56 @@
+name: My Diary dual-renderer pilot (no publishing)
+on:
+  push:
+    branches: [mydiary-dual-renderer-pilot]
+    paths: ['.github/workflows/mydiary-visual-pilot.yml']
+permissions:
+  contents: read
+jobs:
+  renderer:
+    if: github.repository == 'valmasi/what-hides-inside-engine' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [three-remotion, godot]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        if: matrix.engine == 'three-remotion'
+        with:
+          node-version: '22'
+      - name: Setup public tools only
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          test ! -e PAUSE && test ! -e prism/PAUSE
+          python -m pip install --disable-pip-version-check 'numpy==2.2.6' 'Pillow==12.2.0'
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg >/dev/null
+          bash prism/visuals/setup.sh "$ENGINE"
+      - name: Check existing controls
+        run: |
+          python -I prism/test_slots.py
+          python prism/test_audio_review.py
+          python prism/test_block3d.py
+          python prism/test_hybrid.py
+      - name: Render actual 1080p original animation
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          python prism/visuals/smoke.py "$ENGINE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: visual-pilot-${{ matrix.engine }}
+          path: |
+            engine-smoke.mp4
+            engine-stills.jpg
+          retention-days: 1
+          if-no-files-found: error
