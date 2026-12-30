@@ -1,0 +1,44 @@
+name: Test NVIDIA Nemotron
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  test:
+    if: github.repository == 'valmasi/what-hides-inside-engine' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Check NVIDIA with a public sample script request
+        env:
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+        shell: python
+        run: |
+          import json, os, urllib.request, urllib.error
+          key = os.environ.get("NVIDIA_API_KEY", "").strip()
+          if not key or not key.isascii() or any(c.isspace() for c in key):
+              raise SystemExit("Set NVIDIA_API_KEY in the repository Actions secrets and check for whitespace.")
+          payload = {
+              "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+              "messages": [{"role": "user", "content": "Write a single sentence explaining why soap bubbles are round for a science Short."}],
+              "max_tokens": 1024,
+              "stream": False,
+          }
+          request = urllib.request.Request(
+              "https://integrate.api.nvidia.com/v1/chat/completions",
+              data=json.dumps(payload).encode(),
+              headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
+          )
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args):
+                  return None
+          try:
+              with urllib.request.build_opener(NoRedirect).open(request, timeout=120) as response:
+                  output = json.load(response)["choices"][0]["message"]["content"]
+          except urllib.error.HTTPError as error:
+              hint = {401: "Check the key.", 403: "Check model access.", 429: "Rate limited. Retry later."}
+              raise SystemExit(f"NVIDIA HTTP {error.code}. " + hint.get(error.code, "Check endpoint and model availability."))
+          except Exception:
+              raise SystemExit("Connection failed or NVIDIA returned an unexpected response.")
+          if not isinstance(output, str) or not output.strip():
+              raise SystemExit("No final text received from Nemotron.")
+          print(f"Nemotron returned {len(output)} characters. Authentication and text generation succeeded.")
