@@ -44,7 +44,7 @@ beats=[
     ('So their peak lasts just hours.', ['A brief peak','Just hours'],3.2),
     ('Try the early hours of January fourth.', ['Early hours of 4 January','Try the Quadrantids.'],4.1),
     ('City lights brighten the sky.', ['Bright city sky','Faint meteors can vanish.'],3.2),
-    ('A darker sky reveals fainter meteors.', ['Away from bright lights,','spot fainter meteors.'],3.75)
+    ('Dark skies help you see more meteors.', ['Dark skies help you','see more meteors.'],4.1)
 ]
 stages=['hook','clue','clue','reveal']+['why']*12+['takeaway']
 views=['block3d']*len(beats)
