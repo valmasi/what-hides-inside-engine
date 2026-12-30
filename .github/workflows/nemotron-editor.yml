@@ -1,0 +1,32 @@
+name: Nemotron editorial preflight
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/nemotron-editor.yml', 'editor/request/*.json']
+permissions:
+  contents: read
+jobs:
+  preflight:
+    if: github.repository == 'valmasi/what-hides-inside-engine' && github.ref == 'refs/heads/main' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Prepare NVIDIA Nemotron Nano 4B
+        run: |
+          curl -fsSL --max-time 300 'https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-GGUF/resolve/main/NVIDIA-Nemotron3-Nano-4B-Q4_K_M.gguf' -o /tmp/nano.gguf
+          sha256sum /tmp/nano.gguf
+          docker pull ghcr.io/ggml-org/llama.cpp:server
+          docker run -d --name nano --cap-drop ALL -p 127.0.0.1:8089:8080 -v /tmp/nano.gguf:/nano.gguf:ro ghcr.io/ggml-org/llama.cpp:server -m /nano.gguf -c 6144 -np 1 -t 4 --host 0.0.0.0 --jinja --reasoning-budget 0
+          for i in {1..60}; do
+            if curl -fs http://127.0.0.1:8089/health; then exit 0; fi
+            sleep 1
+          done
+          docker logs nano | tail
+          exit 1
+      - name: Test model with public fixture
+        run: |
+          curl -fsS http://127.0.0.1:8089/v1/chat/completions -H 'Content-Type: application/json' -d '{"messages":[{"role":"user","content":"Give one short title about bubbles."}],"max_tokens":60,"chat_template_kwargs":{"enable_thinking":false}}' | python -c "import json,sys; print(json.load(sys.stdin)['choices'][0]['message'])"
