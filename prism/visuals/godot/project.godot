@@ -1,0 +1,13 @@
+config_version=5
+[application]
+config/name="My Diary isolated 3D renderer"
+[display]
+window/size/viewport_width=1080
+window/size/viewport_height=1920
+window/size/window_width_override=720
+window/size/window_height_override=1280
+window/vsync/vsync_mode=0
+[rendering]
+renderer/rendering_method="gl_compatibility"
+anti_aliasing/quality/msaa_3d=1
+textures/default_filters/use_nearest_mipmap_filter=false
