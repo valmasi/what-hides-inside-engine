@@ -2,7 +2,7 @@ name: My Diary dual-renderer pilot (no publishing)
 on:
   push:
     branches: [mydiary-dual-renderer-pilot]
-    paths: ['.github/workflows/mydiary-visual-pilot.yml']
+    paths: ['.github/workflows/mydiary-visual-pilot.yml', 'prism/visuals/**']
 permissions:
   contents: read
 jobs:
