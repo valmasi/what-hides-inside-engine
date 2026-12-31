@@ -1,0 +1,55 @@
+name: My Diary adult audio pilot (no release)
+on:
+  push:
+    branches: [mydiary-adult-audio-pilot]
+    paths: ['.github/workflows/mydiary-adult-audio-pilot.yml']
+permissions:
+  contents: read
+jobs:
+  adult-audio:
+    if: github.repository == 'valmasi/what-hides-inside-engine' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Prepare existing offline tools
+        run: |
+          test ! -e PAUSE && test ! -e prism/PAUSE
+          bash prism/setup.sh
+          python -m pip install --quiet --disable-pip-version-check 'faster-whisper==1.2.1'
+      - name: Verify new and existing gates offline
+        run: |
+          python prism/test_audio_production.py
+          python prism/test_audio_review.py
+          python -I prism/test_slots.py
+          python prism/test_hybrid.py
+          python prism/test_block3d.py
+      - name: Full actual narrated master on a previously released original episode (local opt-in only)
+        run: |
+          key=2026-12-31-2
+          printf '\naudio_profile="adult-energetic-v1"\n' >> "prism/episodes/$key.py"
+          python prism/render.py "$key"
+          python prism/quality.py "$key" "mydiary-$key"
+          PYTHONPATH=prism python - <<'PY'
+          from audio_review import technical, extract, whisper, speech_checks
+          from pathlib import Path
+          import json
+          meta=json.loads(Path('meta.json').read_text())
+          assert meta['audio_profile']=='adult-energetic-v1'
+          extract('short.mp4','pilot.wav')
+          technical('pilot.wav',meta['duration'])
+          print('Pilot independent offline ASR WER:',speech_checks(meta,whisper('pilot.wav')))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: adult-audio-pilot-no-release
+          path: |
+            short.mp4
+            meta.json
+          retention-days: 1
+          if-no-files-found: error
