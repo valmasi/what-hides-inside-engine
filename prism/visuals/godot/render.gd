@@ -33,19 +33,19 @@ func produce() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.87,0.92,1.0)
-	env.ambient_light_energy = 0.85
+	env.ambient_light_energy = 0.52
 	var we = WorldEnvironment.new()
 	we.environment = env
 	world.add_child(we)
 	var sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48,-40,0)
-	sun.light_energy = 1.25
+	sun.light_energy = 0.86
 	sun.shadow_enabled = true
 	world.add_child(sun)
 	var rim = DirectionalLight3D.new()
 	rim.rotation_degrees = Vector3(-30,135,0)
 	rim.light_color = Color(1.0,0.90,0.7)
-	rim.light_energy = 0.45
+	rim.light_energy = 0.30
 	world.add_child(rim)
 	floor_mesh = MeshInstance3D.new()
 	var plane = PlaneMesh.new()

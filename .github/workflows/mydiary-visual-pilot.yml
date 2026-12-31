@@ -7,9 +7,9 @@ permissions:
   contents: read
 jobs:
   renderer:
-    if: github.repository == 'valmasi/what-hides-inside-engine' && github.event.repository.private == false
+    if: github.repository == 'valmasi/what-hides-inside-engine' && github.event.repository.private == false && github.ref == 'refs/heads/mydiary-dual-renderer-pilot'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -52,5 +52,22 @@ jobs:
           path: |
             engine-smoke.mp4
             engine-stills.jpg
+          retention-days: 1
+          if-no-files-found: error
+      - name: Prepare production-equivalent offline voice
+        run: bash prism/setup.sh
+      - name: Render full narrated V2 pilot on the assigned engine
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          python prism/visuals/full_pilot.py "$ENGINE"
+      - name: Encrypt unposted pilot for private review
+        run: |
+          tar -cf - calibration-do-not-post.mp4 meta.json | openssl cms -encrypt -binary -outform DER -aes256 -out pilot-review.cms prism/visuals/pilot-artifact-recipient.pem
+      - uses: actions/upload-artifact@v4
+        with:
+          name: visual-v2-pilot-${{ matrix.engine }}
+          path: pilot-review.cms
           retention-days: 1
           if-no-files-found: error
