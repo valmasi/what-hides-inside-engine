@@ -6,7 +6,8 @@ import wave
 
 import numpy as np
 from voice import load
-from render import youthful_take
+from audio_production import PROFILE, synthesize, load_bed, combine
+import math
 from audio_review import whisper, gemini, compare_gemini, technical, wer, RATE, MAX_ASR_WER
 
 SCRIPT='Whoa, look at those three bright blue blocks! Here is the surprise: the copper wheel moves north.'
@@ -28,13 +29,15 @@ def assert_fails(fn):
 def main():
     if Path('PAUSE').exists() or Path('prism/PAUSE').exists():raise SystemExit('Paused')
     voice=load()
-    first,sr=voice.create('Whoa, look at those three bright blue blocks!',voice='bm_george',speed=1.04,lang='en-gb')
-    last,sr2=voice.create('Here is the surprise: the copper wheel moves north.',voice='bm_george',speed=1.04,lang='en-gb')
-    if sr!=sr2 or sr!=24000:raise ValueError('Unexpected voice sample rate')
-    first=youthful_take(first,'hook');last=youthful_take(last,'takeaway')
-    good=np.concatenate([first,last])
-    # Includes the same full duration, but the conclusion is cut off and replaced with silence.
-    bad=np.concatenate([first,np.zeros_like(last)])
+    sr=24000
+    first=synthesize(voice,'Whoa, look at those three bright blue blocks!','hook')
+    last=synthesize(voice,'Here is the surprise: the copper wheel moves north.','takeaway')
+    offsets=[0,math.ceil((len(first)/sr+.25)*30)]
+    offsets.append(offsets[-1]+math.ceil((len(last)/sr+.25)*30))
+    good=combine(load_bed(),offsets,30,[first,last])
+    # Keep the explicit missing-ending/silence negative, including its original duration.
+    bad=good.copy()
+    bad[offsets[1]*sr//30:]=0
     with tempfile.TemporaryDirectory() as td:
         d=Path(td);rawg=d/'raw-good.wav';rawb=d/'raw-bad.wav';g=d/'good.wav';b=d/'bad.wav'
         save(rawg,good,sr);save(rawb,bad,sr);encode(rawg,g);encode(rawb,b)
@@ -47,9 +50,9 @@ def main():
         if wer(SCRIPT,' '.join(w for _,_,w in bad_words))<=MAX_ASR_WER:
             raise ValueError('ASR failed to detect missing conclusion')
         # Neither ASR nor the audio reviewer is given the expected script.
-        compare_gemini(SCRIPT,gemini(g))
+        compare_gemini(SCRIPT,gemini(g,PROFILE))
         # Require an actual complete service response for the defective input, not an outage.
-        bad_rating=gemini(b)
+        bad_rating=gemini(b,PROFILE)
         assert_fails(lambda:compare_gemini(SCRIPT,bad_rating))
     print('Calibration passed: good sample recognised and defective missing ending rejected by signal, ASR and audio listening checks.')
 
