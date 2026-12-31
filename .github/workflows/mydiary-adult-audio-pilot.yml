@@ -2,12 +2,19 @@ name: My Diary adult audio pilot (no release)
 on:
   push:
     branches: [mydiary-adult-audio-pilot]
+    paths: ['.github/workflows/mydiary-adult-audio-pilot.yml', 'prism/audio_*.py', 'prism/audio_assets/**', 'prism/render.py', 'prism/calibrate_audio.py', 'prism/test_audio_production.py', '.github/workflows/prism.yml']
+  pull_request:
+    branches: [main]
+    types: [synchronize]
     paths: ['.github/workflows/mydiary-adult-audio-pilot.yml']
 permissions:
   contents: read
+concurrency:
+  group: mydiary-adult-audio-pilot
+  cancel-in-progress: true
 jobs:
   adult-audio:
-    if: github.repository == 'valmasi/what-hides-inside-engine' && github.event.repository.private == false
+    if: github.repository == 'valmasi/what-hides-inside-engine' && github.event.repository.private == false && (github.event_name == 'push' || (github.head_ref == 'mydiary-adult-audio-pilot' && github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
