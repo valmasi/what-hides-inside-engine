@@ -47,6 +47,7 @@ jobs:
           python -m pip install --quiet --disable-pip-version-check 'numpy==2.2.6' 'Pillow==12.2.0'
           python prism/test_block3d.py
           python prism/test_hybrid.py
+          python prism/test_audio_production.py
       - name: Prepare offline studio
         if: steps.plan.outputs.day != ''
         run: bash prism/setup.sh
@@ -57,6 +58,7 @@ jobs:
           NAME: ${{ steps.plan.outputs.name }}
         run: |
           python prism/test_hybrid.py
+          python prism/test_audio_production.py
           if python prism/plan.py "$DAY" | grep -q "'style': 'block3d'"; then python prism/test_block3d.py; fi
           python prism/render.py "$DAY"
           python prism/quality.py "$DAY" "$NAME"
@@ -125,6 +127,7 @@ jobs:
         run: |
           test ! -e PAUSE && test ! -e prism/PAUSE
           bash prism/setup.sh
+          python prism/test_audio_production.py
           python -m pip install --quiet --disable-pip-version-check 'faster-whisper==1.2.1'
       # Calibration also exercises the exact PCM-to-ASR path used in production.
       - name: Validate real audio-review route with good and defective narration
