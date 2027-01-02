@@ -57,6 +57,10 @@ def render(day,preview):
     ep=runpy.run_path('prism/episodes/'+day+'.py')
     import hybrid
     v2=hybrid.enabled(ep,day)
+    import audio_production
+    profile=audio_production.profile(ep)
+    if profile and (not v2 or ep['style']!='block3d'):
+        raise ValueError('Adult audio profile requires V2 block3d')
     ep['verify']()
     assert ep['style']==spec['style'] and ep['lane']==spec['lane']
     assert 2<=len(ep['tags'])<=5 and len(set(ep['tags']))==len(ep['tags'])
@@ -77,13 +81,16 @@ def render(day,preview):
     for text,lines,floor in beats:
         if preview: x=np.zeros(1)
         else:
-            x,sr=voice.create(text,voice='bm_george',speed=1.04,lang='en-gb')
-            assert sr==SR and np.isfinite(x).all()
-            x=youthful_take(x,ep['stages'][len(takes)])
-            active=np.where(np.abs(x)>.009)[0]
-            x=x[max(0,active[0]-700):active[-1]+1200]
-            assert .5<len(x)/SR<6.5 and np.std(x)>.006
-            x=x*min(.79/np.max(abs(x)),.125/np.std(x))
+            if profile:
+                x=audio_production.synthesize(voice,text,ep['stages'][len(takes)])
+            else:
+                x,sr=voice.create(text,voice='bm_george',speed=1.04,lang='en-gb')
+                assert sr==SR and np.isfinite(x).all()
+                x=youthful_take(x,ep['stages'][len(takes)])
+                active=np.where(np.abs(x)>.009)[0]
+                x=x[max(0,active[0]-700):active[-1]+1200]
+                assert .5<len(x)/SR<6.5 and np.std(x)>.006
+                x=x*min(.79/np.max(abs(x)),.125/np.std(x))
         takes.append(x)
         offsets.append(offsets[-1]+math.ceil(max(floor,len(x)/SR+.23)*FPS))
     length=offsets[-1]/FPS
@@ -112,11 +119,14 @@ def render(day,preview):
     elif v2:
         def scene(t,i,p,length):
             return hybrid.picture(ep['scene'](t,i,p,length),ep['views'][i])
-    mix=soundtrack(length,[n/FPS for n in offsets[:-1]],spec["style"])*(1.8 if preview else 1)
-    if v2:hybrid.sound(mix,ep,offsets,FPS,SR,takes,preview)
-    for a,x in zip(offsets,takes):
-        pos=a*SR//FPS+1200
-        mix[pos:pos+len(x)]+=x
+    if profile:
+        mix=audio_production.combine(audio_production.load_bed(),offsets,FPS,takes,preview)
+    else:
+        mix=soundtrack(length,[n/FPS for n in offsets[:-1]],spec["style"])*(1.8 if preview else 1)
+        if v2:hybrid.sound(mix,ep,offsets,FPS,SR,takes,preview)
+        for a,x in zip(offsets,takes):
+            pos=a*SR//FPS+1200
+            mix[pos:pos+len(x)]+=x
     assert .025<np.max(abs(mix))<1.2
     with wave.open('score.wav','wb') as out:
         out.setparams((1,2,SR,0,'NONE','not compressed'))
@@ -151,6 +161,7 @@ def render(day,preview):
     print('QA passed',len(beats),'shots',length,'seconds',flush=True)
     if not preview:
         metadata={k:ep[k] for k in ['title','description','sources','tags','style','lane','query','hypothesis']}|{'day':day,'duration':length}
+        if profile:metadata['audio_profile']=profile
         if v2:
             metadata.update(hybrid.record(ep,offsets,FPS,takes,SR))
             from audio_gate import required
