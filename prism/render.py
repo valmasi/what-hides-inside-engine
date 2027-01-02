@@ -51,7 +51,11 @@ def youthful_take(samples,stage):
         raise ValueError('Check narrator audio')
     return out
 
-def render(day,preview):
+def render(day,preview,*,pilot_renderer=None):
+    if pilot_renderer is not None:
+        from visuals.route import engine_for
+        if engine_for(day) != pilot_renderer:
+            raise ValueError('Pilot renderer does not match the assigned slot')
     if Path('PAUSE').exists() or Path('prism/PAUSE').exists():raise SystemExit('Paused')
     spec=plan(day)
     ep=runpy.run_path('prism/episodes/'+day+'.py')
@@ -106,9 +110,15 @@ def render(day,preview):
         from block3d import Renderer
         if offsets[1]>3*FPS or offsets[2]>6*FPS:
             raise ValueError('3D question and answer need to finish by 3s and 6s')
-        renderer=Renderer()
-        def scene(t,i,p,length):
-            return renderer.draw(ep['scene'](t,i,p,length))
+        if pilot_renderer is None:
+            renderer=Renderer()
+            def scene(t,i,p,length):
+                return renderer.draw(ep['scene'](t,i,p,length))
+        else:
+            from visuals.backend import Batch
+            batch=Batch(pilot_renderer,ep['scene'],offsets,FPS)
+            def scene(t,i,p,length):
+                return batch.frame(offsets[i]+round(p*(offsets[i+1]-offsets[i])))
     elif v2:
         def scene(t,i,p,length):
             return hybrid.picture(ep['scene'](t,i,p,length),ep['views'][i])
@@ -155,5 +165,8 @@ def render(day,preview):
             metadata.update(hybrid.record(ep,offsets,FPS,takes,SR))
             from audio_gate import required
             if required(day):metadata['narration_script']=[spoken for spoken,_,_ in beats]
+        if pilot_renderer is not None:
+            metadata['visual_renderer']=pilot_renderer
+            metadata['pilot_only']=True
         Path('meta.json').write_text(json.dumps(metadata))
 if __name__=='__main__':render(sys.argv[1],'--preview' in sys.argv)
